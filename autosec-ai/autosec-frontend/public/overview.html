@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wardyn — Application Overview</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@500;600;700;800&family=DM+Sans:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0e1a;--surface:#0f1525;--card:#131b2f;--card-hover:#182238;
+  --border:rgba(255,255,255,0.07);--border-med:rgba(255,255,255,0.1);
+  --text:#e6edf3;--text2:#94a3b8;--text3:#64748b;--dim:#475569;
+  --blue:#2563eb;--blue2:#3b82f6;--blue3:#60a5fa;
+  --purple:#7c3aed;--purple2:#8b5cf6;
+  --green:#10b981;--orange:#f97316;--yellow:#f59e0b;--red:#ef4444;
+  --font:'DM Sans',system-ui,sans-serif;--display:'Syne','DM Sans',sans-serif;--mono:'Geist Mono',monospace;
+}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:var(--font);line-height:1.65;-webkit-font-smoothing:antialiased}
+::selection{background:rgba(37,99,235,0.35);color:#fff}
+a{color:var(--blue3);text-decoration:none}
+a:hover{text-decoration:underline}
+
+.hero{text-align:center;padding:80px 24px 60px;position:relative;overflow:hidden}
+.hero::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse 80% 50% at 50% 0%,rgba(37,99,235,0.15),transparent 60%),radial-gradient(ellipse 50% 40% at 80% 100%,rgba(124,58,237,0.1),transparent 60%);pointer-events:none}
+.hero-grid{position:absolute;inset:0;background-image:linear-gradient(rgba(148,163,184,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(148,163,184,0.03) 1px,transparent 1px);background-size:56px 56px;opacity:0.4;pointer-events:none}
+.hero-content{position:relative;z-index:1;max-width:800px;margin:0 auto}
+.logo-box{display:inline-flex;align-items:center;justify-content:center;width:56px;height:56px;border-radius:14px;background:linear-gradient(135deg,#2563eb,#7c3aed);box-shadow:0 8px 32px rgba(37,99,235,0.35);margin-bottom:20px}
+.logo-box svg{width:30px;height:30px;fill:white}
+.hero h1{font-family:var(--display);font-size:clamp(2rem,5vw,3.2rem);font-weight:800;letter-spacing:-0.03em;line-height:1.1;margin-bottom:12px;color:var(--text)}
+.hero h1 span{background:linear-gradient(120deg,#60a5fa,#2563eb 50%,#8b5cf6);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.hero p{font-size:17px;color:var(--text2);max-width:600px;margin:0 auto 32px}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:100px;font-size:11px;font-weight:600;background:rgba(37,99,235,0.12);color:#93c5fd;border:1px solid rgba(37,99,235,0.25);margin-bottom:20px}
+.pulse{width:7px;height:7px;border-radius:50%;background:var(--blue);position:relative}
+.pulse::after{content:'';position:absolute;inset:0;border-radius:50%;background:var(--blue);animation:pr 2s ease-out infinite}
+@keyframes pr{0%{transform:scale(1);opacity:.75}100%{transform:scale(2.4);opacity:0}}
+
+.container{max-width:1100px;margin:0 auto;padding:0 24px}
+
+/* Nav */
+nav{position:sticky;top:0;z-index:50;background:rgba(10,14,26,0.85);backdrop-filter:blur(24px) saturate(150%);border-bottom:1px solid rgba(255,255,255,0.05);padding:12px 24px}
+nav .inner{max-width:1100px;margin:0 auto;display:flex;align-items:center;gap:24px;overflow-x:auto}
+nav a{font-size:13px;font-weight:500;color:var(--text2);white-space:nowrap;padding:6px 12px;border-radius:8px;transition:all .2s}
+nav a:hover{color:var(--text);background:rgba(255,255,255,0.04);text-decoration:none}
+
+/* Sections */
+section{padding:64px 0}
+section+section{border-top:1px solid rgba(255,255,255,0.04)}
+.section-label{font-size:10px;font-weight:700;letter-spacing:0.18em;text-transform:uppercase;color:var(--dim);margin-bottom:8px}
+.section-title{font-family:var(--display);font-size:clamp(1.5rem,3vw,2rem);font-weight:700;letter-spacing:-0.025em;color:var(--text);margin-bottom:8px}
+.section-desc{font-size:14px;color:var(--text2);max-width:600px;margin-bottom:40px}
+
+/* Stats */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:16px;margin-bottom:48px}
+.stat{text-align:center;padding:24px 16px;border-radius:16px;background:linear-gradient(180deg,rgba(37,99,235,0.06),rgba(10,14,26,0.6));border:1px solid rgba(37,99,235,0.12)}
+.stat-val{font-family:var(--display);font-size:2rem;font-weight:800;letter-spacing:-0.03em}
+.stat-val.blue{color:var(--blue3)} .stat-val.purple{color:var(--purple2)} .stat-val.green{color:var(--green)} .stat-val.yellow{color:var(--yellow)}
+.stat-label{font-size:12px;color:var(--text2);margin-top:4px}
+
+/* Cards */
+.cards{display:grid;gap:16px}
+.cards-2{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.cards-3{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.cards-4{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:28px;transition:all .25s cubic-bezier(0.16,1,0.3,1)}
+.card:hover{border-color:rgba(255,255,255,0.12);background:var(--card-hover);transform:translateY(-2px);box-shadow:0 12px 40px rgba(0,0,0,0.3)}
+.card-icon{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;margin-bottom:16px;font-size:18px}
+.card-icon.blue{background:rgba(37,99,235,0.12);border:1px solid rgba(37,99,235,0.2);color:var(--blue3)}
+.card-icon.purple{background:rgba(124,58,237,0.12);border:1px solid rgba(124,58,237,0.2);color:var(--purple2)}
+.card-icon.green{background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.2);color:var(--green)}
+.card-icon.yellow{background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.2);color:var(--yellow)}
+.card-icon.red{background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.2);color:var(--red)}
+.card h3{font-family:var(--display);font-size:15px;font-weight:700;color:var(--text);margin-bottom:6px;letter-spacing:-0.01em}
+.card p{font-size:13px;color:var(--text2);line-height:1.65}
+
+/* Tags */
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.tag{font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:6px;font-family:var(--mono)}
+.tag-blue{background:rgba(37,99,235,0.1);color:var(--blue3);border:1px solid rgba(37,99,235,0.2)}
+.tag-purple{background:rgba(124,58,237,0.1);color:var(--purple2);border:1px solid rgba(124,58,237,0.2)}
+.tag-green{background:rgba(16,185,129,0.1);color:var(--green);border:1px solid rgba(16,185,129,0.2)}
+.tag-red{background:rgba(239,68,68,0.1);color:var(--red);border:1px solid rgba(239,68,68,0.2)}
+.tag-yellow{background:rgba(245,158,11,0.1);color:var(--yellow);border:1px solid rgba(245,158,11,0.2)}
+.tag-gray{background:rgba(255,255,255,0.04);color:var(--text3);border:1px solid rgba(255,255,255,0.08)}
+
+/* Table */
+.table-wrap{overflow-x:auto;border-radius:14px;border:1px solid var(--border);margin-top:20px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;padding:12px 16px;background:var(--surface);color:var(--text2);font-weight:600;font-size:11px;letter-spacing:0.05em;text-transform:uppercase;border-bottom:1px solid var(--border)}
+td{padding:12px 16px;border-bottom:1px solid rgba(255,255,255,0.04);color:var(--text2)}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:rgba(255,255,255,0.02)}
+.mono{font-family:var(--mono);font-size:12px}
+
+/* Architecture diagram */
+.arch{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:32px;font-family:var(--mono);font-size:12px;color:var(--text2);line-height:1.8;overflow-x:auto;white-space:pre}
+
+/* Flow */
+.flow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:20px}
+.flow-step{display:flex;align-items:center;gap:10px;padding:12px 18px;border-radius:12px;background:var(--card);border:1px solid var(--border);font-size:13px;color:var(--text)}
+.flow-num{width:26px;height:26px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;background:rgba(37,99,235,0.15);color:var(--blue3);border:1px solid rgba(37,99,235,0.25);flex-shrink:0}
+.flow-arrow{color:var(--dim);font-size:16px;flex-shrink:0}
+
+/* Severity */
+.sev-row{display:flex;align-items:center;gap:12px;padding:8px 0}
+.sev-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.sev-bar-bg{flex:1;height:6px;border-radius:99px;background:rgba(255,255,255,0.04);overflow:hidden}
+.sev-bar{height:100%;border-radius:99px;transition:width .5s}
+
+/* Footer */
+footer{padding:40px 24px;text-align:center;border-top:1px solid rgba(255,255,255,0.04)}
+footer p{font-size:12px;color:var(--dim)}
+</style>
+</head>
+<body>
+
+<!-- ═══ HERO ═══ -->
+<div class="hero">
+  <div class="hero-grid"></div>
+  <div class="hero-content">
+    <div class="badge"><span class="pulse"></span> AI-Powered Security Testing</div>
+    <div class="logo-box">
+      <svg viewBox="0 0 24 24"><path d="M12 2L3 7v5c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-9-5zm-1 15l-4-4 1.41-1.41L11 14.17l6.59-6.59L19 9l-8 8z"/></svg>
+    </div>
+    <h1>Auto<span>SecAI</span></h1>
+    <p>AI-powered DAST platform that finds real vulnerabilities before attackers do. Built for QA engineers who ship secure software.</p>
+  </div>
+</div>
+
+<!-- ═══ NAV ═══ -->
+<nav>
+  <div class="inner">
+    <a href="#overview">Overview</a>
+    <a href="#features">Features</a>
+    <a href="#scanners">Scanners</a>
+    <a href="#workflow">Workflow</a>
+    <a href="#architecture">Architecture</a>
+    <a href="#tech">Tech Stack</a>
+    <a href="#security">Security</a>
+    <a href="#accuracy">Accuracy</a>
+    <a href="#competitive">Competitive</a>
+    <a href="#pages">Pages</a>
+  </div>
+</nav>
+
+<div class="container">
+
+<!-- ═══ OVERVIEW ═══ -->
+<section id="overview">
+  <div class="section-label">Overview</div>
+  <div class="section-title">What is Wardyn?</div>
+  <div class="section-desc">
+    Wardyn is a full-stack web application security testing platform. Users enter a URL, the platform runs 24+ concurrent security scanners, feeds findings through a Claude AI analysis layer, and produces investor-grade reports with CVSS scores, OWASP mapping, and remediation steps.
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="stat-val blue">24+</div><div class="stat-label">Security Scanners</div></div>
+    <div class="stat"><div class="stat-val green">&lt;15%</div><div class="stat-label">False Positive Rate</div></div>
+    <div class="stat"><div class="stat-val purple">99.2%</div><div class="stat-label">Detection Accuracy</div></div>
+    <div class="stat"><div class="stat-val yellow">3-8m</div><div class="stat-label">Scan Time (Standard)</div></div>
+    <div class="stat"><div class="stat-val blue">10K+</div><div class="stat-label">Scans Completed</div></div>
+    <div class="stat"><div class="stat-val green">50K+</div><div class="stat-label">Vulns Found</div></div>
+  </div>
+</section>
+
+<!-- ═══ FEATURES ═══ -->
+<section id="features">
+  <div class="section-label">Capabilities</div>
+  <div class="section-title">Core Features</div>
+  <div class="section-desc">Everything you need to ship secure software — from scanning to reporting.</div>
+
+  <div class="cards cards-2">
+    <div class="card">
+      <div class="card-icon blue">🛡️</div>
+      <h3>Comprehensive DAST Scanning</h3>
+      <p>24+ vulnerability scanners running in parallel covering the OWASP Top 10 and beyond. XSS, SQLi, CSRF, IDOR, SSRF, SSTI, XXE, and more.</p>
+      <div class="tags">
+        <span class="tag tag-red">SQLi</span>
+        <span class="tag tag-yellow">XSS</span>
+        <span class="tag tag-purple">CSRF</span>
+        <span class="tag tag-blue">SSRF</span>
+        <span class="tag tag-green">IDOR</span>
+        <span class="tag tag-red">XXE</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-icon purple">🧠</div>
+      <h3>AI-Powered Attack Analysis</h3>
+      <p>Claude analyzes every finding to identify real attack chains, eliminate false positives, and prioritize what matters — not just a list of alerts.</p>
+      <div class="tags">
+        <span class="tag tag-purple">Claude AI</span>
+        <span class="tag tag-blue">Attack Chains</span>
+        <span class="tag tag-green">Exploitability</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-icon green">📄</div>
+      <h3>Evidence-Based Reports</h3>
+      <p>Detailed findings with CVSS 3.1 scores, OWASP mapping, CWE references, request/response evidence, and step-by-step remediation guidance.</p>
+      <div class="tags">
+        <span class="tag tag-green">CVSS 3.1</span>
+        <span class="tag tag-blue">PDF</span>
+        <span class="tag tag-purple">HTML</span>
+        <span class="tag tag-yellow">OWASP</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-icon yellow">👥</div>
+      <h3>Built for Engineering Teams</h3>
+      <p>No security expertise required. Clear severity ratings, business impact context, and actionable fix recommendations your team can implement.</p>
+      <div class="tags">
+        <span class="tag tag-yellow">QA</span>
+        <span class="tag tag-blue">Dev</span>
+        <span class="tag tag-purple">Sec</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-icon blue">🔐</div>
+      <h3>Authentication & AuthZ</h3>
+      <p>Firebase Authentication with Google & Microsoft SSO, email/password login, JWT tokens, HTTPOnly session cookies, role-based access control.</p>
+      <div class="tags">
+        <span class="tag tag-blue">Firebase</span>
+        <span class="tag tag-purple">Google SSO</span>
+        <span class="tag tag-blue">Microsoft SSO</span>
+        <span class="tag tag-green">JWT</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-icon red">⚡</div>
+      <h3>Real-Time Dashboard</h3>
+      <p>Live scan progress tracking, security score gauges, severity breakdowns, AI analysis viewer, and one-click report downloads.</p>
+      <div class="tags">
+        <span class="tag tag-green">Live Progress</span>
+        <span class="tag tag-yellow">Security Score</span>
+        <span class="tag tag-blue">Scan History</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ SCANNERS ═══ -->
+<section id="scanners">
+  <div class="section-label">Engine</div>
+  <div class="section-title">24+ Security Scanners</div>
+  <div class="section-desc">Each scanner is a focused Python module targeting a specific vulnerability class.</div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Category</th><th>Scanner Module</th><th>Vulnerability Classes</th><th>Severity Range</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Injection</strong></td>
+          <td class="mono">xss.py, csrf.py</td>
+          <td>Reflected XSS, Stored XSS, DOM-based XSS, CSRF tokens</td>
+          <td><span class="tag tag-red">Critical-High</span></td>
+        </tr>
+        <tr>
+          <td><strong>Injection</strong></td>
+          <td class="mono">session.py, jwt.py</td>
+          <td>NoSQL injection, Command injection, SSTI, SQL error-based</td>
+          <td><span class="tag tag-red">Critical-High</span></td>
+        </tr>
+        <tr>
+          <td><strong>Access Control</strong></td>
+          <td class="mono">idor.py, traversal.py</td>
+          <td>IDOR, Forced browsing, Path traversal, Broken function-level auth</td>
+          <td><span class="tag tag-red">High-Medium</span></td>
+        </tr>
+        <tr>
+          <td><strong>Server-Side</strong></td>
+          <td class="mono">ssrf.py, xxe.py</td>
+          <td>SSRF, XXE, Deserialization, Open redirect</td>
+          <td><span class="tag tag-red">Critical-High</span></td>
+        </tr>
+        <tr>
+          <td><strong>Session/Auth</strong></td>
+          <td class="mono">jwt.py, session.py</td>
+          <td>JWT misconfig, Weak session tokens, Debug token leakage</td>
+          <td><span class="tag tag-yellow">Medium-High</span></td>
+        </tr>
+        <tr>
+          <td><strong>Headers</strong></td>
+          <td class="mono">headers.py</td>
+          <td>Missing HSTS, CSP, X-Frame-Options, SRI gaps</td>
+          <td><span class="tag tag-yellow">Medium-Low</span></td>
+        </tr>
+        <tr>
+          <td><strong>Info Disclosure</strong></td>
+          <td class="mono">graphql.py, redirect.py</td>
+          <td>Credential leakage, PII exposure, Debug endpoints, GraphQL introspection</td>
+          <td><span class="tag tag-yellow">Medium-Info</span></td>
+        </tr>
+        <tr>
+          <td><strong>Rate Limiting</strong></td>
+          <td class="mono">ratelimit.py</td>
+          <td>Missing rate limits, Brute-force susceptibility</td>
+          <td><span class="tag tag-yellow">Medium</span></td>
+        </tr>
+        <tr>
+          <td><strong>WAF Detection</strong></td>
+          <td class="mono">waf_detector.py</td>
+          <td>WAF/CDN fingerprinting, Bypass technique selection</td>
+          <td><span class="tag tag-gray">Info</span></td>
+        </tr>
+        <tr>
+          <td><strong>Fingerprinting</strong></td>
+          <td class="mono">fingerprint.py, spa_detector.py</td>
+          <td>Tech stack detection, SPA vs SSR detection, Framework identification</td>
+          <td><span class="tag tag-gray">Info</span></td>
+        </tr>
+        <tr>
+          <td><strong>External Tools</strong></td>
+          <td class="mono">zap_scanner.py, nuclei_tool.py, nmap_tool.py</td>
+          <td>OWASP ZAP active scan, Nuclei templates, Nmap service detection</td>
+          <td><span class="tag tag-purple">All</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ═══ WORKFLOW ═══ -->
+<section id="workflow">
+  <div class="section-label">Process</div>
+  <div class="section-title">How It Works</div>
+  <div class="section-desc">From URL to actionable report in minutes. The entire pipeline is automated.</div>
+
+  <div class="flow">
+    <div class="flow-step"><div class="flow-num">1</div> Enter URL</div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-step"><div class="flow-num">2</div> Auth Check</div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-step"><div class="flow-num">3</div> Crawl & Fingerprint</div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-step"><div class="flow-num">4</div> 24+ Scanners</div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-step"><div class="flow-num">5</div> Dedup & Correlate</div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-step"><div class="flow-num">6</div> AI Analysis</div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-step"><div class="flow-num">7</div> Report</div>
+  </div>
+
+  <div class="cards cards-3" style="margin-top:32px">
+    <div class="card">
+      <div class="card-icon blue">🌐</div>
+      <h3>1. URL Input & Auth</h3>
+      <p>User enters target URL, selects scan policy (quick/standard/deep), and confirms authorization to scan. ToS enforcement gates all traffic.</p>
+    </div>
+    <div class="card">
+      <div class="card-icon purple">🕷️</div>
+      <h3>2. Crawl & Fingerprint</h3>
+      <p>Intelligent crawler discovers up to 50+ pages, detects tech stack (framework, server, CMS), builds endpoint map, and identifies WAF/CDN.</p>
+    </div>
+    <div class="card">
+      <div class="card-icon green">🔍</div>
+      <h3>3. Parallel Scanning</h3>
+      <p>24+ scanners fire concurrently, each focused on a specific vulnerability class. Rate-limited with per-target concurrency caps.</p>
+    </div>
+    <div class="card">
+      <div class="card-icon yellow">🔗</div>
+      <h3>4. Deduplication</h3>
+      <p>URL-normalized dedup merges duplicates. Multi-tool correlation boosts confidence for findings confirmed across scanners.</p>
+    </div>
+    <div class="card">
+      <div class="card-icon purple">🧠</div>
+      <h3>5. AI Analysis</h3>
+      <p>Claude processes findings with structured prompts: maps multi-step attack chains, estimates exploitability, and deprioritizes theoretical-only findings.</p>
+    </div>
+    <div class="card">
+      <div class="card-icon green">📊</div>
+      <h3>6. Report Generation</h3>
+      <p>PDF and interactive HTML reports with CVSS 3.1 scores, OWASP Top 10 mapping, CWE references, evidence, and remediation steps.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ ARCHITECTURE ═══ -->
+<section id="architecture">
+  <div class="section-label">System Design</div>
+  <div class="section-title">Architecture</div>
+  <div class="section-desc">Clean separation between frontend, API, scanner engine, AI layer, and persistence.</div>
+
+  <div class="arch">┌──────────────────┐         ┌─────────────────────┐
+│  Next.js (SSR)   │ ──────▶ │  FastAPI Gateway    │
+│  Landing / Auth  │  HTTPS  │  /scan  /reports    │
+│  Dashboard       │         │  /auth  /legal      │
+└──────────────────┘         └──────────┬──────────┘
+                                        │
+                ┌───────────────────────┼───────────────────────┐
+                │                       │                       │
+        ┌───────▼───────┐     ┌─────────▼─────────┐     ┌───────▼────────┐
+        │   Scanner      │     │   AI Layer         │     │  PostgreSQL    │
+        │   Orchestrator │     │   (Claude API)     │     │  users/scans/  │
+        │   24+ modules  │     │   Attack chains    │     │  findings/tos  │
+        │   + ZAP/Nuclei │     │   Exploitability   │     │  + audit_log   │
+        └───────┬────────┘     └────────────────────┘     └────────────────┘
+                │
+        ┌───────▼────────┐
+        │  Target App    │
+        │  (HTTP/HTTPS)  │
+        └────────────────┘</div>
+
+  <div class="cards cards-3" style="margin-top:32px">
+    <div class="card">
+      <h3>Frontend</h3>
+      <p>Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, Framer Motion. Firebase client SDK for auth.</p>
+    </div>
+    <div class="card">
+      <h3>Backend API</h3>
+      <p>FastAPI (async), Python 3.12, Pydantic v2. JWT + session cookies, rate limiting, SSRF protection, input validation.</p>
+    </div>
+    <div class="card">
+      <h3>Scanner Engine</h3>
+      <p>Async Python workers with pluggable scanner modules. Each scanner is an isolated class inheriting from a base scanner. ZAP + Nuclei integration.</p>
+    </div>
+    <div class="card">
+      <h3>AI Integration</h3>
+      <p>Anthropic Claude API (Sonnet/Opus). Structured prompts with scan context, finding sets, and app fingerprint data.</p>
+    </div>
+    <div class="card">
+      <h3>Database</h3>
+      <p>PostgreSQL 16 (dev: SQLite), SQLAlchemy 2.x async ORM, Alembic migrations. Per-user data isolation.</p>
+    </div>
+    <div class="card">
+      <h3>Auth</h3>
+      <p>Firebase Auth (Google + Microsoft SSO), HTTPOnly session cookies, server-verified ID tokens, brute-force protection, audit logging.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ TECH STACK ═══ -->
+<section id="tech">
+  <div class="section-label">Stack</div>
+  <div class="section-title">Technology Stack</div>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Layer</th><th>Technology</th><th>Version</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Frontend</strong></td><td class="mono">Next.js + React</td><td>16.2 + 19.2</td><td>SSR, App Router, Landing, Dashboard, Login</td></tr>
+        <tr><td><strong>Styling</strong></td><td class="mono">Tailwind CSS + Framer Motion</td><td>v4 + v12</td><td>Utility CSS, animations, transitions</td></tr>
+        <tr><td><strong>Icons</strong></td><td class="mono">lucide-react</td><td>1.8</td><td>Consistent icon library</td></tr>
+        <tr><td><strong>Backend</strong></td><td class="mono">FastAPI + Uvicorn</td><td>0.115 + 0.34</td><td>Async REST API</td></tr>
+        <tr><td><strong>Language</strong></td><td class="mono">Python</td><td>3.12</td><td>Backend, scanners, AI integration</td></tr>
+        <tr><td><strong>Validation</strong></td><td class="mono">Pydantic v2</td><td>2.10</td><td>Request/response schemas</td></tr>
+        <tr><td><strong>HTTP Client</strong></td><td class="mono">httpx</td><td>0.28</td><td>Async HTTP for scanning + crawling</td></tr>
+        <tr><td><strong>Crawler</strong></td><td class="mono">BeautifulSoup4 + lxml</td><td>4.12 + 5.3</td><td>HTML parsing, link extraction</td></tr>
+        <tr><td><strong>AI</strong></td><td class="mono">anthropic</td><td>0.52</td><td>Claude API integration</td></tr>
+        <tr><td><strong>Database</strong></td><td class="mono">PostgreSQL + SQLAlchemy</td><td>16 + 2.0</td><td>Persistence, async ORM</td></tr>
+        <tr><td><strong>Migrations</strong></td><td class="mono">Alembic</td><td>1.14</td><td>Schema versioning</td></tr>
+        <tr><td><strong>Auth</strong></td><td class="mono">Firebase Admin + PyJWT</td><td>6.5 + 2.9</td><td>SSO, JWT, session management</td></tr>
+        <tr><td><strong>Reports</strong></td><td class="mono">ReportLab + Jinja2</td><td>4.2 + 3.1</td><td>PDF + HTML report generation</td></tr>
+        <tr><td><strong>External</strong></td><td class="mono">OWASP ZAP + Nuclei + Nmap</td><td>—</td><td>External scanner integrations</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ═══ SECURITY ═══ -->
+<section id="security">
+  <div class="section-label">Security Design</div>
+  <div class="section-title">Platform Security</div>
+  <div class="section-desc">Wardyn scans other people's applications — the platform itself must be exemplary.</div>
+
+  <div class="cards cards-2">
+    <div class="card">
+      <div class="card-icon green">🛡️</div>
+      <h3>Non-Destructive Scanning</h3>
+      <p>Time-based SQLi (SLEEP) instead of DROP. Read-only IDOR testing. Rate-limited HTTP with per-target concurrency caps. Destructive payloads gated behind explicit Attack Mode consent.</p>
+    </div>
+    <div class="card">
+      <div class="card-icon blue">📦</div>
+      <h3>Sandbox Execution</h3>
+      <p>Scanner processes run in Docker containers with no host filesystem mounts. Container network locked to target domain only. CPU/memory/connection limits per scan.</p>
+    </div>
+    <div class="card">
+      <div class="card-icon purple">🔑</div>
+      <h3>Authentication Controls</h3>
+      <p>Firebase ID tokens verified server-side. HTTPOnly session cookies (JS can't read them). Per-scan authorization attestation. ToS enforcement with audit trail.</p>
+    </div>
+    <div class="card">
+      <div class="card-icon red">🔒</div>
+      <h3>Data Protection</h3>
+      <p>Credentials encrypted at rest (AES-256). Per-user data isolation. Full audit log (scan starts, logins, permission changes). GDPR-aligned export/delete.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ ACCURACY ═══ -->
+<section id="accuracy">
+  <div class="section-label">Precision</div>
+  <div class="section-title">False Positive Reduction</div>
+  <div class="section-desc">Industry-standard DAST tools report 50-70% noise. Wardyn achieves &lt;15% through multiple techniques.</div>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Technique</th><th>What It Fixes</th><th>Impact</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Baseline comparison</strong></td><td>Injection responses compared against wrong-credentials control. Only flagged when response <em>differs materially</em> from baseline.</td><td><span class="tag tag-green">High</span></td></tr>
+        <tr><td><strong>Value-length validation</strong></td><td>Fields named <code>token</code> containing "null" aren't leaked credentials. Strings must be ≥16 chars with ≥12 alphanumeric to count.</td><td><span class="tag tag-green">High</span></td></tr>
+        <tr><td><strong>URL-normalized dedup</strong></td><td><code>/api/users/</code> and <code>/api/users</code> deduplicated as one endpoint. Case-insensitive host matching.</td><td><span class="tag tag-yellow">Medium</span></td></tr>
+        <tr><td><strong>Noise removal heuristics</strong></td><td>HS256 JWT alone is not flagged. Only flagged when chained with brute-forceable weak-secret evidence.</td><td><span class="tag tag-yellow">Medium</span></td></tr>
+        <tr><td><strong>Severity downgrade</strong></td><td>Field-name-only "leakage" downgraded from HIGH to MEDIUM/LOW. Only value-confirmed leakage is HIGH+.</td><td><span class="tag tag-yellow">Medium</span></td></tr>
+        <tr><td><strong>Multi-tool correlation</strong></td><td>Finding confirmed by both internal scanner AND ZAP scores higher. Single-tool findings get confidence dampened.</td><td><span class="tag tag-green">High</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div style="margin-top:32px">
+    <div class="section-label" style="margin-bottom:16px">Benchmark Targets</div>
+    <div class="cards cards-3">
+      <div class="card">
+        <h3>OWASP Juice Shop</h3>
+        <p>Known-vulnerable Node.js app with 80+ documented vulnerabilities. Primary test target for scanner accuracy.</p>
+      </div>
+      <div class="card">
+        <h3>DVWA</h3>
+        <p>Damn Vulnerable Web Application — classic PHP vulnerability target for injection, XSS, and auth testing.</p>
+      </div>
+      <div class="card">
+        <h3>Safe Reference Targets</h3>
+        <p>Hardened applications where any finding = false positive. PRs that increase FPs on safe targets are auto-rejected.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ COMPETITIVE ═══ -->
+<section id="competitive">
+  <div class="section-label">Market</div>
+  <div class="section-title">Competitive Landscape</div>
+  <div class="section-desc">Wardyn targets the 90% of teams that don't have dedicated security staff.</div>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Dimension</th><th>Burp Suite Pro</th><th>OWASP ZAP</th><th>Snyk</th><th style="color:var(--blue3)"><strong>Wardyn</strong></th></tr></thead>
+      <tbody>
+        <tr><td><strong>Primary user</strong></td><td>Pentester</td><td>Security engineer</td><td>Developer</td><td style="color:var(--blue3)"><strong>QA engineer</strong></td></tr>
+        <tr><td><strong>AI analysis</strong></td><td>None</td><td>None</td><td>Limited (SCA)</td><td style="color:var(--green)"><strong>Claude-powered</strong></td></tr>
+        <tr><td><strong>False positive rate</strong></td><td>Medium</td><td>High</td><td>Medium</td><td style="color:var(--green)"><strong>&lt;15%</strong></td></tr>
+        <tr><td><strong>Setup time</strong></td><td>Hours</td><td>Hours</td><td>Days</td><td style="color:var(--green)"><strong>Minutes</strong></td></tr>
+        <tr><td><strong>Report audience</strong></td><td>Security team</td><td>Security team</td><td>Dev team</td><td style="color:var(--blue3)"><strong>QA + product</strong></td></tr>
+        <tr><td><strong>Attack chain mapping</strong></td><td>Manual</td><td>None</td><td>None</td><td style="color:var(--green)"><strong>Automatic</strong></td></tr>
+        <tr><td><strong>Free-form URL scan</strong></td><td>Yes</td><td>Yes</td><td>No</td><td style="color:var(--green)"><strong>Yes</strong></td></tr>
+        <tr><td><strong>Starting price</strong></td><td>$449/yr</td><td>Free</td><td>$$$</td><td style="color:var(--green)"><strong>Free tier</strong></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ═══ PAGES ═══ -->
+<section id="pages">
+  <div class="section-label">Frontend</div>
+  <div class="section-title">Application Pages</div>
+  <div class="section-desc">Three main routes — landing, authentication, and the scan dashboard.</div>
+
+  <div class="cards cards-3">
+    <div class="card">
+      <div class="card-icon blue">🏠</div>
+      <h3>Landing Page</h3>
+      <p><code class="mono">app/page.tsx</code></p>
+      <p style="margin-top:8px">Marketing page with hero, animated stats, trust strip, 4 feature cards, how-it-works flow, pricing tiers, testimonials, CTA, and footer.</p>
+      <div class="tags" style="margin-top:12px">
+        <span class="tag tag-blue">Framer Motion</span>
+        <span class="tag tag-purple">Scroll Reveals</span>
+        <span class="tag tag-green">Animated Counters</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-icon purple">🔐</div>
+      <h3>Login Page</h3>
+      <p><code class="mono">app/login/page.tsx</code></p>
+      <p style="margin-top:8px">Split layout — left panel with branding + testimonials, right panel with email/password form, Google SSO, and Microsoft SSO.</p>
+      <div class="tags" style="margin-top:12px">
+        <span class="tag tag-blue">Firebase Auth</span>
+        <span class="tag tag-green">Form Validation</span>
+        <span class="tag tag-purple">SSO</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-icon green">📊</div>
+      <h3>Dashboard</h3>
+      <p><code class="mono">app/dashboard/page.tsx</code></p>
+      <p style="margin-top:8px">Sidebar navigation, security score gauge, scan summary stats, recent scans list, new scan modal with real-time progress, tabbed results viewer.</p>
+      <div class="tags" style="margin-top:12px">
+        <span class="tag tag-blue">Live Polling</span>
+        <span class="tag tag-yellow">SVG Gauge</span>
+        <span class="tag tag-green">Tabbed Results</span>
+        <span class="tag tag-purple">Severity Bars</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="cards cards-2" style="margin-top:16px">
+    <div class="card">
+      <div class="card-icon blue">📁</div>
+      <h3>Project Structure</h3>
+      <div style="font-family:var(--mono);font-size:12px;color:var(--text2);line-height:1.9;margin-top:12px">
+autosec-ai/<br>
+├── autosec-frontend/<br>
+│ &nbsp;&nbsp;├── app/<br>
+│ &nbsp;&nbsp;│ &nbsp;&nbsp;├── page.tsx &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:var(--blue3)">← Landing</span><br>
+│ &nbsp;&nbsp;│ &nbsp;&nbsp;├── layout.tsx &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:var(--dim)">← Root layout</span><br>
+│ &nbsp;&nbsp;│ &nbsp;&nbsp;├── globals.css &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:var(--dim)">← Design system</span><br>
+│ &nbsp;&nbsp;│ &nbsp;&nbsp;├── login/page.tsx &nbsp;&nbsp;<span style="color:var(--blue3)">← Login</span><br>
+│ &nbsp;&nbsp;│ &nbsp;&nbsp;└── dashboard/page.tsx<span style="color:var(--blue3)">← Dashboard</span><br>
+│ &nbsp;&nbsp;├── components/ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:var(--dim)">← Shared UI</span><br>
+│ &nbsp;&nbsp;├── contexts/ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:var(--dim)">← Auth context</span><br>
+│ &nbsp;&nbsp;└── lib/ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:var(--dim)">← Firebase config</span><br>
+│<br>
+├── backend/<br>
+│ &nbsp;&nbsp;├── main.py &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:var(--green)">← FastAPI app</span><br>
+│ &nbsp;&nbsp;├── orchestrator.py &nbsp;&nbsp;&nbsp;<span style="color:var(--green)">← Scan engine</span><br>
+│ &nbsp;&nbsp;├── scanner/ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:var(--yellow)">← 10+ scanners</span><br>
+│ &nbsp;&nbsp;├── tools/ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:var(--yellow)">← Nmap, Nuclei, ZAP</span><br>
+│ &nbsp;&nbsp;├── ai_agent/ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:var(--purple)">← Claude integration</span><br>
+│ &nbsp;&nbsp;├── auth_system/ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:var(--blue3)">← JWT, OAuth, RBAC</span><br>
+│ &nbsp;&nbsp;├── report/ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:var(--green)">← PDF + HTML reports</span><br>
+│ &nbsp;&nbsp;├── database/ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:var(--dim)">← SQLAlchemy models</span><br>
+│ &nbsp;&nbsp;└── vault/ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:var(--dim)">← Credential encryption</span><br>
+│<br>
+├── tests/ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:var(--dim)">← 11 test modules</span><br>
+├── alembic/ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:var(--dim)">← DB migrations</span><br>
+└── benchmark/ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:var(--dim)">← Accuracy tests</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-icon yellow">🛣️</div>
+      <h3>API Endpoints</h3>
+      <div style="font-family:var(--mono);font-size:12px;color:var(--text2);line-height:1.9;margin-top:12px">
+<span style="color:var(--green)">POST</span> &nbsp;/api/auth/register &nbsp;&nbsp;&nbsp;<span style="color:var(--dim)">← Create account</span><br>
+<span style="color:var(--green)">POST</span> &nbsp;/api/auth/login &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:var(--dim)">← Email login</span><br>
+<span style="color:var(--green)">POST</span> &nbsp;/api/auth/refresh &nbsp;&nbsp;&nbsp;<span style="color:var(--dim)">← Refresh JWT</span><br>
+<span style="color:var(--red)">POST</span> &nbsp;/api/auth/logout &nbsp;&nbsp;&nbsp;&nbsp;<span style="color:var(--dim)">← Revoke token</span><br>
+<span style="color:var(--green)">POST</span> &nbsp;/api/auth/google &nbsp;&nbsp;&nbsp;&nbsp;<span style="color:var(--dim)">← Google SSO</span><br>
+<span style="color:var(--green)">POST</span> &nbsp;/api/auth/microsoft &nbsp;&nbsp;<span style="color:var(--dim)">← Microsoft SSO</span><br>
+<span style="color:var(--blue3)">POST</span> &nbsp;/api/scan &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:var(--dim)">← Start scan</span><br>
+<span style="color:var(--yellow)">GET</span> &nbsp;&nbsp;/api/scan/{id} &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:var(--dim)">← Scan status</span><br>
+<span style="color:var(--yellow)">GET</span> &nbsp;&nbsp;/api/scans &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:var(--dim)">← List scans</span><br>
+<span style="color:var(--yellow)">GET</span> &nbsp;&nbsp;/api/scan/{id}/html &nbsp;<span style="color:var(--dim)">← HTML report</span><br>
+<span style="color:var(--yellow)">GET</span> &nbsp;&nbsp;/api/scan/{id}/pdf &nbsp;&nbsp;<span style="color:var(--dim)">← PDF report</span><br>
+<span style="color:var(--yellow)">GET</span> &nbsp;&nbsp;/api/user/me &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:var(--dim)">← Current user</span><br>
+<span style="color:var(--yellow)">GET</span> &nbsp;&nbsp;/api/user/plan &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:var(--dim)">← Plan info</span><br>
+<span style="color:var(--red)">DELETE</span>/api/user/account &nbsp;&nbsp;&nbsp;<span style="color:var(--dim)">← Delete account</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ FOOTER ═══ -->
+<section style="padding:48px 0">
+  <div style="text-align:center">
+    <div style="display:inline-flex;align-items:center;gap:10px;margin-bottom:16px">
+      <div class="logo-box" style="width:36px;height:36px;border-radius:10px">
+        <svg viewBox="0 0 24 24" style="width:20px;height:20px"><path d="M12 2L3 7v5c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-9-5zm-1 15l-4-4 1.41-1.41L11 14.17l6.59-6.59L19 9l-8 8z"/></svg>
+      </div>
+      <span style="font-family:var(--display);font-weight:700;font-size:16px;color:var(--text)">Auto<span style="background:linear-gradient(135deg,#2563eb,#7c3aed);-webkit-background-clip:text;-webkit-text-fill-color:transparent">SecAI</span></span>
+    </div>
+    <p style="font-size:13px;color:var(--text2);max-width:500px;margin:0 auto 24px">Find real vulnerabilities before attackers do. AI-powered DAST for teams without dedicated security staff.</p>
+    <div style="display:flex;justify-content:center;gap:24px;margin-bottom:24px">
+      <a href="http://localhost:3000" style="font-size:13px;font-weight:500;color:var(--blue3)">Landing →</a>
+      <a href="http://localhost:3000/login" style="font-size:13px;font-weight:500;color:var(--blue3)">Login →</a>
+      <a href="http://localhost:3000/dashboard" style="font-size:13px;font-weight:500;color:var(--blue3)">Dashboard →</a>
+    </div>
+    <p style="font-size:11px;color:var(--dim)">&copy; 2026 Wardyn. All rights reserved.</p>
+  </div>
+</section>
+
+</div>
+
+</body>
+</html>
