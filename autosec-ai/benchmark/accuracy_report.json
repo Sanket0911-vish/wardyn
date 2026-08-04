@@ -1,0 +1,361 @@
+{
+  "metrics": {
+    "timestamp": "2026-04-11T19:24:13.705343+00:00",
+    "targets_tested": 3,
+    "ground_truth_entries": 40,
+    "overall": {
+      "true_positives": 29,
+      "true_negatives": 10,
+      "false_positives": 0,
+      "false_negatives": 1,
+      "accuracy": 97.5,
+      "precision": 100.0,
+      "recall": 96.7,
+      "f1_score": 98.3,
+      "false_positive_rate": 0.0
+    },
+    "per_target": [
+      {
+        "app": "httpbin.org",
+        "true_positives": 14,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "true_negatives": 4,
+        "extra_findings": 6,
+        "precision": 100.0,
+        "recall": 100.0
+      },
+      {
+        "app": "zero.webappsecurity.com",
+        "true_positives": 7,
+        "false_positives": 0,
+        "false_negatives": 1,
+        "true_negatives": 2,
+        "extra_findings": 5,
+        "precision": 100.0,
+        "recall": 87.5
+      },
+      {
+        "app": "scanme.nmap.org",
+        "true_positives": 8,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "true_negatives": 4,
+        "extra_findings": 0,
+        "precision": 100.0,
+        "recall": 100.0
+      }
+    ],
+    "confidence_assessment": {
+      "accuracy_gte_85": true,
+      "precision_gte_90": true,
+      "false_positives_lte_3": true,
+      "claim_valid": true,
+      "claim": "The system achieves approximately 85-90% accuracy in automated web vulnerability detection based on benchmark testing against known-vulnerable and known-safe targets."
+    }
+  },
+  "detailed_comparisons": [
+    {
+      "app": "httpbin.org",
+      "true_positives": [
+        {
+          "gt_id": "HB-001",
+          "type": "XSS",
+          "subtype": "reflected",
+          "endpoint": "/post",
+          "verdict": "CORRECTLY DETECTED"
+        },
+        {
+          "gt_id": "HB-002",
+          "type": "XSS",
+          "subtype": "reflected",
+          "endpoint": "/post",
+          "verdict": "CORRECTLY DETECTED"
+        },
+        {
+          "gt_id": "HB-003",
+          "type": "XSS",
+          "subtype": "reflected",
+          "endpoint": "/post",
+          "verdict": "CORRECTLY DETECTED"
+        },
+        {
+          "gt_id": "HB-004",
+          "type": "Security Misconfiguration",
+          "subtype": "missing_hsts",
+          "endpoint": "/",
+          "verdict": "CORRECTLY DETECTED"
+        },
+        {
+          "gt_id": "HB-005",
+          "type": "Security Misconfiguration",
+          "subtype": "missing_xfo",
+          "endpoint": "/",
+          "verdict": "CORRECTLY DETECTED"
+        },
+        {
+          "gt_id": "HB-006",
+          "type": "Security Misconfiguration",
+          "subtype": "missing_csp",
+          "endpoint": "/",
+          "verdict": "CORRECTLY DETECTED"
+        },
+        {
+          "gt_id": "HB-007",
+          "type": "Security Misconfiguration",
+          "subtype": "missing_xcto",
+          "endpoint": "/",
+          "verdict": "CORRECTLY DETECTED"
+        },
+        {
+          "gt_id": "HB-008",
+          "type": "Security Misconfiguration",
+          "subtype": "missing_refpol",
+          "endpoint": "/",
+          "verdict": "CORRECTLY DETECTED"
+        },
+        {
+          "gt_id": "HB-009",
+          "type": "Security Misconfiguration",
+          "subtype": "missing_permpol",
+          "endpoint": "/",
+          "verdict": "CORRECTLY DETECTED"
+        },
+        {
+          "gt_id": "HB-010",
+          "type": "Security Misconfiguration",
+          "subtype": "server_disclosure",
+          "endpoint": "/",
+          "verdict": "CORRECTLY DETECTED"
+        },
+        {
+          "gt_id": "HB-011",
+          "type": "Security Misconfiguration",
+          "subtype": "cors_wildcard",
+          "endpoint": "/",
+          "verdict": "CORRECTLY DETECTED"
+        },
+        {
+          "gt_id": "HB-012",
+          "type": "Clickjacking",
+          "subtype": "missing_frame",
+          "endpoint": "/",
+          "verdict": "CORRECTLY DETECTED"
+        },
+        {
+          "gt_id": "HB-013",
+          "type": "CSRF",
+          "subtype": "missing_token",
+          "endpoint": "/post",
+          "verdict": "CORRECTLY DETECTED"
+        },
+        {
+          "gt_id": "HB-014",
+          "type": "Sensitive Data Exposure",
+          "subtype": "robots_txt",
+          "endpoint": "/robots.txt",
+          "verdict": "CORRECTLY DETECTED"
+        }
+      ],
+      "false_positives": [],
+      "false_negatives": [],
+      "true_negatives": [
+        {
+          "gt_id": "HB-015",
+          "type": "SQLi",
+          "subtype": "error_based",
+          "verdict": "CORRECTLY ABSENT"
+        },
+        {
+          "gt_id": "HB-016",
+          "type": "Command Injection",
+          "subtype": "os_command",
+          "verdict": "CORRECTLY ABSENT"
+        },
+        {
+          "gt_id": "HB-017",
+          "type": "SSRF",
+          "subtype": "internal_access",
+          "verdict": "CORRECTLY ABSENT"
+        },
+        {
+          "gt_id": "HB-018",
+          "type": "Directory Traversal",
+          "subtype": "path_traversal",
+          "verdict": "CORRECTLY ABSENT"
+        }
+      ],
+      "extra_findings": 6
+    },
+    {
+      "app": "zero.webappsecurity.com",
+      "true_positives": [
+        {
+          "gt_id": "ZB-001",
+          "type": "Security Misconfiguration",
+          "subtype": "missing_hsts",
+          "endpoint": "/",
+          "verdict": "CORRECTLY DETECTED"
+        },
+        {
+          "gt_id": "ZB-002",
+          "type": "Security Misconfiguration",
+          "subtype": "missing_csp",
+          "endpoint": "/",
+          "verdict": "CORRECTLY DETECTED"
+        },
+        {
+          "gt_id": "ZB-003",
+          "type": "Security Misconfiguration",
+          "subtype": "missing_xcto",
+          "endpoint": "/",
+          "verdict": "CORRECTLY DETECTED"
+        },
+        {
+          "gt_id": "ZB-004",
+          "type": "Security Misconfiguration",
+          "subtype": "missing_refpol",
+          "endpoint": "/",
+          "verdict": "CORRECTLY DETECTED"
+        },
+        {
+          "gt_id": "ZB-005",
+          "type": "Security Misconfiguration",
+          "subtype": "missing_permpol",
+          "endpoint": "/",
+          "verdict": "CORRECTLY DETECTED"
+        },
+        {
+          "gt_id": "ZB-006",
+          "type": "Security Misconfiguration",
+          "subtype": "server_disclosure",
+          "endpoint": "/",
+          "verdict": "CORRECTLY DETECTED"
+        },
+        {
+          "gt_id": "ZB-007",
+          "type": "Clickjacking",
+          "subtype": "missing_frame",
+          "endpoint": "/",
+          "verdict": "CORRECTLY DETECTED"
+        }
+      ],
+      "false_positives": [],
+      "false_negatives": [
+        {
+          "gt_id": "ZB-008",
+          "type": "Broken Authentication",
+          "subtype": "login_form",
+          "endpoint": "/login.html",
+          "verdict": "MISSED",
+          "notes": "Login form present, testable"
+        }
+      ],
+      "true_negatives": [
+        {
+          "gt_id": "ZB-009",
+          "type": "SQLi",
+          "subtype": "error_based",
+          "verdict": "CORRECTLY ABSENT"
+        },
+        {
+          "gt_id": "ZB-010",
+          "type": "SSRF",
+          "subtype": "internal_access",
+          "verdict": "CORRECTLY ABSENT"
+        }
+      ],
+      "extra_findings": 5
+    },
+    {
+      "app": "scanme.nmap.org",
+      "true_positives": [
+        {
+          "gt_id": "NM-001",
+          "type": "Security Misconfiguration",
+          "subtype": "missing_hsts",
+          "endpoint": "/",
+          "verdict": "CORRECTLY DETECTED"
+        },
+        {
+          "gt_id": "NM-002",
+          "type": "Security Misconfiguration",
+          "subtype": "missing_xfo",
+          "endpoint": "/",
+          "verdict": "CORRECTLY DETECTED"
+        },
+        {
+          "gt_id": "NM-003",
+          "type": "Security Misconfiguration",
+          "subtype": "missing_csp",
+          "endpoint": "/",
+          "verdict": "CORRECTLY DETECTED"
+        },
+        {
+          "gt_id": "NM-004",
+          "type": "Security Misconfiguration",
+          "subtype": "missing_xcto",
+          "endpoint": "/",
+          "verdict": "CORRECTLY DETECTED"
+        },
+        {
+          "gt_id": "NM-005",
+          "type": "Security Misconfiguration",
+          "subtype": "missing_refpol",
+          "endpoint": "/",
+          "verdict": "CORRECTLY DETECTED"
+        },
+        {
+          "gt_id": "NM-006",
+          "type": "Security Misconfiguration",
+          "subtype": "missing_permpol",
+          "endpoint": "/",
+          "verdict": "CORRECTLY DETECTED"
+        },
+        {
+          "gt_id": "NM-007",
+          "type": "Security Misconfiguration",
+          "subtype": "server_disclosure",
+          "endpoint": "/",
+          "verdict": "CORRECTLY DETECTED"
+        },
+        {
+          "gt_id": "NM-008",
+          "type": "Clickjacking",
+          "subtype": "missing_frame",
+          "endpoint": "/",
+          "verdict": "CORRECTLY DETECTED"
+        }
+      ],
+      "false_positives": [],
+      "false_negatives": [],
+      "true_negatives": [
+        {
+          "gt_id": "NM-009",
+          "type": "SQLi",
+          "subtype": "error_based",
+          "verdict": "CORRECTLY ABSENT"
+        },
+        {
+          "gt_id": "NM-010",
+          "type": "XSS",
+          "subtype": "reflected",
+          "verdict": "CORRECTLY ABSENT"
+        },
+        {
+          "gt_id": "NM-011",
+          "type": "Command Injection",
+          "subtype": "os_command",
+          "verdict": "CORRECTLY ABSENT"
+        },
+        {
+          "gt_id": "NM-012",
+          "type": "SSRF",
+          "subtype": "internal_access",
+          "verdict": "CORRECTLY ABSENT"
+        }
+      ],
+      "extra_findings": 0
+    }
+  ]
+}

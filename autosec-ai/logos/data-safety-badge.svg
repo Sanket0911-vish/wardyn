@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 32" fill="none">
+  <defs>
+    <linearGradient id="badgeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" style="stop-color:#10b981"/>
+      <stop offset="100%" style="stop-color:#06b6d4"/>
+    </linearGradient>
+  </defs>
+  
+  <!-- Badge background -->
+  <rect width="120" height="32" rx="16" fill="url(#badgeGrad)" opacity="0.1"/>
+  <rect width="120" height="32" rx="16" stroke="url(#badgeGrad)" stroke-width="1" opacity="0.3"/>
+  
+  <!-- Shield icon -->
+  <path d="M16 6 L24 10 L24 16 L16 20 L16 6Z" fill="url(#badgeGrad)" opacity="0.8"/>
+  <rect x="18.5" y="13" width="3" height="3" rx="0.5" fill="white"/>
+  <path d="M19.5 13 L19.5 11.5 C19.5 10.5 21.5 10.5 21.5 11.5 L21.5 13" stroke="white" stroke-width="0.8" fill="none"/>
+  
+  <!-- Text -->
+  <text x="32" y="17" font-family="system-ui, -apple-system, sans-serif" font-size="9" font-weight="600" fill="#10b981" letter-spacing="0.5">
+    DATA SAFETY
+  </text>
+  <text x="32" y="24" font-family="system-ui, -apple-system, sans-serif" font-size="7" fill="#94a3b8">
+    Enterprise Grade
+  </text>
+</svg>

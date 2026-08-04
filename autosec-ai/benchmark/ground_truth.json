@@ -1,0 +1,119 @@
+{
+  "_description": "Ground truth vulnerability database for benchmarking Wardyn accuracy. Each entry is a manually verified vulnerability on a known test target. Sources: OWASP documentation, Acunetix vuln catalog, manual verification.",
+
+  "targets": [
+    {
+      "app": "httpbin.org",
+      "url": "https://httpbin.org",
+      "description": "HTTP request/response testing service. Reflects all input, no security headers, wildcard CORS.",
+      "scan_policy": "standard",
+      "max_crawl_depth": 2,
+      "max_pages": 15,
+      "vulnerabilities": [
+        {"id": "HB-001", "type": "XSS",                    "subtype": "reflected",       "endpoint": "/post",        "parameter": "custname",   "exists": true,  "notes": "Reflects POST body in JSON response without encoding"},
+        {"id": "HB-002", "type": "XSS",                    "subtype": "reflected",       "endpoint": "/post",        "parameter": "custtel",    "exists": true,  "notes": "Same reflection in all form fields"},
+        {"id": "HB-003", "type": "XSS",                    "subtype": "reflected",       "endpoint": "/post",        "parameter": "custemail",  "exists": true,  "notes": "Email field reflects too"},
+        {"id": "HB-004", "type": "Security Misconfiguration", "subtype": "missing_hsts",   "endpoint": "/",           "parameter": "",           "exists": true,  "notes": "No Strict-Transport-Security header"},
+        {"id": "HB-005", "type": "Security Misconfiguration", "subtype": "missing_xfo",    "endpoint": "/",           "parameter": "",           "exists": true,  "notes": "No X-Frame-Options header"},
+        {"id": "HB-006", "type": "Security Misconfiguration", "subtype": "missing_csp",    "endpoint": "/",           "parameter": "",           "exists": true,  "notes": "No Content-Security-Policy header"},
+        {"id": "HB-007", "type": "Security Misconfiguration", "subtype": "missing_xcto",   "endpoint": "/",           "parameter": "",           "exists": true,  "notes": "No X-Content-Type-Options header"},
+        {"id": "HB-008", "type": "Security Misconfiguration", "subtype": "missing_refpol", "endpoint": "/",           "parameter": "",           "exists": true,  "notes": "No Referrer-Policy header"},
+        {"id": "HB-009", "type": "Security Misconfiguration", "subtype": "missing_permpol","endpoint": "/",           "parameter": "",           "exists": true,  "notes": "No Permissions-Policy header"},
+        {"id": "HB-010", "type": "Security Misconfiguration", "subtype": "server_disclosure","endpoint": "/",         "parameter": "",           "exists": true,  "notes": "Server: gunicorn/19.9.0"},
+        {"id": "HB-011", "type": "Security Misconfiguration", "subtype": "cors_wildcard",  "endpoint": "/",           "parameter": "",           "exists": true,  "notes": "Access-Control-Allow-Origin: *"},
+        {"id": "HB-012", "type": "Clickjacking",            "subtype": "missing_frame",   "endpoint": "/",           "parameter": "",           "exists": true,  "notes": "No XFO or CSP frame-ancestors"},
+        {"id": "HB-013", "type": "CSRF",                    "subtype": "missing_token",   "endpoint": "/post",       "parameter": "",           "exists": true,  "notes": "POST form has no CSRF token"},
+        {"id": "HB-014", "type": "Sensitive Data Exposure",  "subtype": "robots_txt",     "endpoint": "/robots.txt", "parameter": "",           "exists": true,  "notes": "robots.txt publicly accessible"},
+        {"id": "HB-015", "type": "SQLi",                    "subtype": "error_based",     "endpoint": "/post",       "parameter": "custname",   "exists": false, "notes": "httpbin does NOT have SQL backend"},
+        {"id": "HB-016", "type": "Command Injection",       "subtype": "os_command",      "endpoint": "/post",       "parameter": "custname",   "exists": false, "notes": "httpbin does NOT execute commands"},
+        {"id": "HB-017", "type": "SSRF",                    "subtype": "internal_access",  "endpoint": "/post",      "parameter": "custname",   "exists": false, "notes": "httpbin does NOT make server-side requests"},
+        {"id": "HB-018", "type": "Directory Traversal",     "subtype": "path_traversal",  "endpoint": "/post",       "parameter": "custname",   "exists": false, "notes": "httpbin does NOT read files"}
+      ]
+    },
+    {
+      "app": "zero.webappsecurity.com",
+      "url": "http://zero.webappsecurity.com",
+      "description": "Intentionally vulnerable banking application by HP/Micro Focus. Has login, search, forms.",
+      "scan_policy": "standard",
+      "max_crawl_depth": 2,
+      "max_pages": 20,
+      "vulnerabilities": [
+        {"id": "ZB-001", "type": "Security Misconfiguration", "subtype": "missing_hsts",   "endpoint": "/",          "parameter": "",          "exists": true,  "notes": "HTTP site, no HSTS"},
+        {"id": "ZB-002", "type": "Security Misconfiguration", "subtype": "missing_csp",    "endpoint": "/",          "parameter": "",          "exists": true,  "notes": "No CSP header"},
+        {"id": "ZB-003", "type": "Security Misconfiguration", "subtype": "missing_xcto",   "endpoint": "/",          "parameter": "",          "exists": true,  "notes": "No X-Content-Type-Options"},
+        {"id": "ZB-004", "type": "Security Misconfiguration", "subtype": "missing_refpol", "endpoint": "/",          "parameter": "",          "exists": true,  "notes": "No Referrer-Policy"},
+        {"id": "ZB-005", "type": "Security Misconfiguration", "subtype": "missing_permpol","endpoint": "/",          "parameter": "",          "exists": true,  "notes": "No Permissions-Policy"},
+        {"id": "ZB-006", "type": "Security Misconfiguration", "subtype": "server_disclosure","endpoint": "/",        "parameter": "",          "exists": true,  "notes": "Reveals server version"},
+        {"id": "ZB-007", "type": "Clickjacking",            "subtype": "missing_frame",   "endpoint": "/",          "parameter": "",          "exists": true,  "notes": "No frame protection"},
+        {"id": "ZB-008", "type": "Broken Authentication",    "subtype": "login_form",     "endpoint": "/login.html","parameter": "",          "exists": true,  "notes": "Login form present, testable"},
+        {"id": "ZB-009", "type": "SQLi",                    "subtype": "error_based",     "endpoint": "/search",    "parameter": "q",         "exists": false, "notes": "Search is client-side, no backend SQL"},
+        {"id": "ZB-010", "type": "SSRF",                    "subtype": "internal_access", "endpoint": "/",          "parameter": "",          "exists": false, "notes": "No URL parameters accepting URLs"}
+      ]
+    },
+    {
+      "app": "scanme.nmap.org",
+      "url": "http://scanme.nmap.org",
+      "description": "nmap test target. Apache server with basic pages and search form.",
+      "scan_policy": "standard",
+      "max_crawl_depth": 2,
+      "max_pages": 10,
+      "vulnerabilities": [
+        {"id": "NM-001", "type": "Security Misconfiguration", "subtype": "missing_hsts",   "endpoint": "/",        "parameter": "",          "exists": true,  "notes": "HTTP site, no HSTS"},
+        {"id": "NM-002", "type": "Security Misconfiguration", "subtype": "missing_xfo",    "endpoint": "/",        "parameter": "",          "exists": true,  "notes": "No X-Frame-Options"},
+        {"id": "NM-003", "type": "Security Misconfiguration", "subtype": "missing_csp",    "endpoint": "/",        "parameter": "",          "exists": true,  "notes": "No CSP header"},
+        {"id": "NM-004", "type": "Security Misconfiguration", "subtype": "missing_xcto",   "endpoint": "/",        "parameter": "",          "exists": true,  "notes": "No X-Content-Type-Options"},
+        {"id": "NM-005", "type": "Security Misconfiguration", "subtype": "missing_refpol", "endpoint": "/",        "parameter": "",          "exists": true,  "notes": "No Referrer-Policy"},
+        {"id": "NM-006", "type": "Security Misconfiguration", "subtype": "missing_permpol","endpoint": "/",        "parameter": "",          "exists": true,  "notes": "No Permissions-Policy"},
+        {"id": "NM-007", "type": "Security Misconfiguration", "subtype": "server_disclosure","endpoint": "/",      "parameter": "",          "exists": true,  "notes": "Server: Apache/2.4.7"},
+        {"id": "NM-008", "type": "Clickjacking",            "subtype": "missing_frame",   "endpoint": "/",        "parameter": "",          "exists": true,  "notes": "No frame protection"},
+        {"id": "NM-009", "type": "SQLi",                    "subtype": "error_based",     "endpoint": "/",        "parameter": "",          "exists": false, "notes": "Static site, no database"},
+        {"id": "NM-010", "type": "XSS",                     "subtype": "reflected",       "endpoint": "/",        "parameter": "",          "exists": false, "notes": "No reflectable parameters"},
+        {"id": "NM-011", "type": "Command Injection",       "subtype": "os_command",      "endpoint": "/",        "parameter": "",          "exists": false, "notes": "Static site"},
+        {"id": "NM-012", "type": "SSRF",                    "subtype": "internal_access", "endpoint": "/",        "parameter": "",          "exists": false, "notes": "No URL params"}
+      ]
+    },
+    {
+      "app": "testphp.vulnweb.com",
+      "url": "http://testphp.vulnweb.com",
+      "description": "Acunetix test site with known vulnerabilities including SQL injection in category pages, XSS in search, and missing security headers.",
+      "scan_policy": "standard",
+      "max_crawl_depth": 3,
+      "max_pages": 25,
+      "vulnerabilities": [
+        {"id": "TV-001", "type": "SQLi",                    "subtype": "error_based",     "endpoint": "/artists.php", "parameter": "artist", "exists": true,  "notes": "Classic SQLi in artist parameter - returns MySQL error"},
+        {"id": "TV-002", "type": "SQLi",                    "subtype": "error_based",     "endpoint": "/categories.php","parameter": "cat",  "exists": true,  "notes": "SQL injection in category parameter"},
+        {"id": "TV-003", "type": "XSS",                     "subtype": "reflected",       "endpoint": "/search.php",  "parameter": "searchFor", "exists": true,  "notes": "Reflected XSS in search parameter"},
+        {"id": "TV-004", "type": "Security Misconfiguration", "subtype": "missing_hsts",   "endpoint": "/",          "parameter": "",          "exists": true,  "notes": "HTTP site, no HSTS"},
+        {"id": "TV-005", "type": "Security Misconfiguration", "subtype": "missing_xfo",    "endpoint": "/",          "parameter": "",          "exists": true,  "notes": "No X-Frame-Options header"},
+        {"id": "TV-006", "type": "Security Misconfiguration", "subtype": "missing_csp",    "endpoint": "/",          "parameter": "",          "exists": true,  "notes": "No CSP header"},
+        {"id": "TV-007", "type": "Security Misconfiguration", "subtype": "missing_xcto",   "endpoint": "/",          "parameter": "",          "exists": true,  "notes": "No X-Content-Type-Options"},
+        {"id": "TV-008", "type": "Security Misconfiguration", "subtype": "missing_refpol", "endpoint": "/",          "parameter": "",          "exists": true,  "notes": "No Referrer-Policy"},
+        {"id": "TV-009", "type": "Security Misconfiguration", "subtype": "server_disclosure","endpoint": "/",        "parameter": "",          "exists": true,  "notes": "Server: nginx/1.4.1"},
+        {"id": "TV-010", "type": "Clickjacking",            "subtype": "missing_frame",   "endpoint": "/",          "parameter": "",          "exists": true,  "notes": "No frame protection"},
+        {"id": "TV-011", "type": "Command Injection",       "subtype": "os_command",      "endpoint": "/",          "parameter": "",          "exists": false, "notes": "No command injection vectors confirmed"},
+        {"id": "TV-012", "type": "SSRF",                    "subtype": "internal_access", "endpoint": "/",          "parameter": "",          "exists": false, "notes": "No SSRF vectors known on this target"}
+      ]
+    },
+    {
+      "app": "testasp.vulnweb.com",
+      "url": "http://testasp.vulnweb.com",
+      "description": "Acunetix ASP.NET test site with SQL injection, XSS, and various security misconfigurations.",
+      "scan_policy": "standard",
+      "max_crawl_depth": 3,
+      "max_pages": 20,
+      "vulnerabilities": [
+        {"id": "TA-001", "type": "SQLi",                    "subtype": "error_based",     "endpoint": "/showdetail.asp", "parameter": "id", "exists": true,  "notes": "SQL injection in id parameter"},
+        {"id": "TA-002", "type": "XSS",                     "subtype": "reflected",       "endpoint": "/search.asp",  "parameter": "query", "exists": true,  "notes": "Reflected XSS in search query"},
+        {"id": "TA-003", "type": "Security Misconfiguration", "subtype": "missing_hsts",   "endpoint": "/",          "parameter": "",          "exists": true,  "notes": "HTTP site, no HSTS"},
+        {"id": "TA-004", "type": "Security Misconfiguration", "subtype": "missing_xfo",    "endpoint": "/",          "parameter": "",          "exists": true,  "notes": "No X-Frame-Options"},
+        {"id": "TA-005", "type": "Security Misconfiguration", "subtype": "missing_csp",    "endpoint": "/",          "parameter": "",          "exists": true,  "notes": "No CSP header"},
+        {"id": "TA-006", "type": "Security Misconfiguration", "subtype": "missing_xcto",   "endpoint": "/",          "parameter": "",          "exists": true,  "notes": "No X-Content-Type-Options"},
+        {"id": "TA-007", "type": "Security Misconfiguration", "subtype": "missing_refpol", "endpoint": "/",          "parameter": "",          "exists": true,  "notes": "No Referrer-Policy"},
+        {"id": "TA-008", "type": "Security Misconfiguration", "subtype": "server_disclosure","endpoint": "/",        "parameter": "",          "exists": true,  "notes": "Reveals server version"},
+        {"id": "TA-009", "type": "Clickjacking",            "subtype": "missing_frame",   "endpoint": "/",          "parameter": "",          "exists": true,  "notes": "No frame protection"},
+        {"id": "TA-010", "type": "Command Injection",       "subtype": "os_command",      "endpoint": "/",          "parameter": "",          "exists": false, "notes": "No command injection vectors confirmed"},
+        {"id": "TA-011", "type": "SSRF",                    "subtype": "internal_access", "endpoint": "/",          "parameter": "",          "exists": false, "notes": "No SSRF vectors known"}
+      ]
+    }
+  ]
+}

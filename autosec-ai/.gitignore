@@ -1,0 +1,31 @@
+# Environment — NEVER commit credentials
+.env
+firebase-service-account.json
+firebase-*.json
+
+# Database files
+data/autosecai.db
+data/*.db
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+venv/
+.venv/
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+logs/*.log
+logs/*.gz
+
+# Reports (contain security findings)
+data/report_*.json
+data/report_*.pdf
+
+# OS
+.DS_Store
+Thumbs.db

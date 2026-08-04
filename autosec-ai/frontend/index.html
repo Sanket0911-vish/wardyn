@@ -1,0 +1,2056 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wardyn — Security Dashboard</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNDAgMjQwIj4KICA8cG9seWdvbiBwb2ludHM9IjYwLDIwIDE4MCwyMCAyMjAsNjAgMjIwLDE4MCAxODAsMjIwIDYwLDIyMCAyMCwxODAgMjAsNjAiIGZpbGw9IiMxRTExNDciLz4KICA8cG9seWdvbiBwb2ludHM9IjY4LDM0IDE3MiwzNCAyMDYsNjggMjA2LDE3MiAxNzIsMjA2IDY4LDIwNiAzNCwxNzIgMzQsNjgiIGZpbGw9IiM1QjNERTAiLz4KICA8cG9seWdvbiBwb2ludHM9IjY4LDM0IDE3MiwzNCAxMjAsOTUiIGZpbGw9IiNBNzhCRkEiLz4KICA8Y2lyY2xlIGN4PSIyMDYiIGN5PSI2OCIgcj0iNiIgZmlsbD0iI0E3OEJGQSIvPgogIDxwYXRoIGQ9Ik05NywxMDggTDk3LDg2IFE5Nyw1NCAxMjAsNTQgUTE0Myw1NCAxNDMsODYgTDE0MywxMDgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI0YzRUVGRiIgc3Ryb2tlLXdpZHRoPSIxNyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgPHJlY3QgeD0iODIiIHk9IjEwMCIgd2lkdGg9Ijc2IiBoZWlnaHQ9IjY0IiByeD0iMTIiIGZpbGw9IiNGM0VFRkYiLz4KICA8cGF0aCBkPSJNOTAsMTA4IEwxMDMsMTUwIEwxMjAsMTI0IEwxMzcsMTUwIEwxNTAsMTA4IiBmaWxsPSJub25lIiBzdHJva2U9IiM1QjNERTAiIHN0cm9rZS13aWR0aD0iMTMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgo8L3N2Zz4="/>
+<script>
+  // Inline BEFORE stylesheets to prevent flash of wrong theme
+  (function () {
+    try {
+      var saved = localStorage.getItem('autosec-theme');
+      if (saved === 'light' || saved === 'dark') {
+        document.documentElement.setAttribute('data-theme', saved);
+      } else {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
+    } catch (e) {
+      document.documentElement.setAttribute('data-theme', 'dark');
+    }
+  })();
+</script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ════════════════════════════════════════════════════════════
+   DESIGN SYSTEM
+   ════════════════════════════════════════════════════════════ */
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  /* Backgrounds */
+  --bg:#0a0f1c;--bg2:#060a14;--surface:#131a2b;--surface-hi:#1c2538;--surface2:#232d45;
+  --border:#232d45;--border-hi:#334155;
+  /* Text */
+  --text:#f8fafc;--dim:#94a3b8;--muted:#64748b;--subtle:#475569;
+  /* Brand (unchanged across themes — keep identity consistent) */
+  --primary:#3b82f6;--primary-h:#60a5fa;--primary-d:#2563eb;
+  --purple:#8b5cf6;--purple-h:#a78bfa;
+  --gradient:linear-gradient(135deg,#3b82f6 0%,#8b5cf6 100%);
+  --gradient-text:linear-gradient(135deg,#60a5fa 0%,#a78bfa 100%);
+  /* Severity */
+  --critical:#ef4444;--high:#f97316;--medium:#eab308;--low:#3b82f6;--info:#64748b;--success:#10b981;
+  --critical-bg:rgba(239,68,68,0.1);--high-bg:rgba(249,115,22,0.1);--medium-bg:rgba(234,179,8,0.08);
+  --low-bg:rgba(59,130,246,0.1);--success-bg:rgba(16,185,129,0.1);
+  /* Surface aliases used by elevated UI chrome */
+  --topbar-bg:rgba(10,15,28,0.85);
+  --code-color:#67e8f9;
+  --chart-track:#232d45;
+  /* Effects */
+  --glow:0 0 32px rgba(59,130,246,0.2);
+  --shadow-sm:0 1px 3px rgba(0,0,0,0.2);
+  --shadow:0 4px 16px rgba(0,0,0,0.25);
+  --shadow-lg:0 8px 32px rgba(0,0,0,0.4);
+  /* Radii */
+  --r-sm:6px;--r:10px;--r-lg:14px;--r-xl:18px;
+  /* Spacing */
+  --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:20px;--s6:24px;--s8:32px;--s10:40px;
+}
+
+/* ── Light theme override — activated when <html data-theme="light"> ── */
+:root[data-theme="light"]{
+  --bg:#f8fafc;--bg2:#eef2f7;--surface:#ffffff;--surface-hi:#f1f5f9;--surface2:#e2e8f0;
+  --border:#e2e8f0;--border-hi:#cbd5e1;
+  --text:#0f172a;--dim:#475569;--muted:#64748b;--subtle:#94a3b8;
+  --topbar-bg:rgba(255,255,255,0.85);
+  --code-color:#0369a1;
+  --chart-track:#e2e8f0;
+  /* Severity backgrounds stay transparent so they still blend on white */
+  --critical-bg:rgba(239,68,68,0.08);--high-bg:rgba(249,115,22,0.08);--medium-bg:rgba(234,179,8,0.1);
+  --low-bg:rgba(59,130,246,0.08);--success-bg:rgba(16,185,129,0.08);
+  --shadow-sm:0 1px 3px rgba(15,23,42,0.06);
+  --shadow:0 4px 16px rgba(15,23,42,0.08);
+  --shadow-lg:0 8px 32px rgba(15,23,42,0.12);
+  --glow:0 0 32px rgba(59,130,246,0.12);
+}
+
+html{transition:background-color .25s ease, color .25s ease}
+body{font-family:'Inter',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;line-height:1.5;transition:background-color .25s ease, color .25s ease}
+.sb,.topbar,.score-card,.card,.panel,.vuln-item,.modal-card{transition:background-color .25s ease, border-color .25s ease, color .25s ease}
+code,.mono{font-family:'JetBrains Mono',monospace}
+::selection{background:rgba(59,130,246,0.3);color:white}
+::-webkit-scrollbar{width:7px;height:7px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+::-webkit-scrollbar-thumb:hover{background:var(--border-hi)}
+button,input,select,textarea{font-family:inherit}
+button{cursor:pointer;border:none;background:none;color:inherit}
+
+/* Animations */
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes fadeInNow{from{opacity:0}to{opacity:1}}
+@keyframes slideRight{from{opacity:0;transform:translateX(-12px)}to{opacity:1;transform:translateX(0)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes shimmer{0%{background-position:-200px 0}100%{background-position:200px 0}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.5}}
+@keyframes drawDash{to{stroke-dashoffset:0}}
+
+.fade-in{animation:fadeIn .4s ease backwards}
+
+/* ════════════════════════════════════════════════════════════
+   LAYOUT
+   ════════════════════════════════════════════════════════════ */
+.layout{display:flex;min-height:100vh}
+.sidebar{width:240px;background:var(--bg2);border-right:1px solid var(--border);position:fixed;top:0;left:0;bottom:0;display:flex;flex-direction:column;z-index:100}
+.main{margin-left:240px;flex:1;min-height:100vh;position:relative}
+
+/* ── Sidebar ────────────────── */
+.sb-brand{padding:22px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:14px}
+.sb-shield{width:50px;height:50px;background:var(--gradient);border-radius:14px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 24px rgba(59,130,246,0.3);position:relative;overflow:hidden}
+.sb-shield::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,transparent,rgba(255,255,255,0.15));}
+.sb-shield svg{width:30px;height:30px;fill:white;position:relative;z-index:1}
+.sb-name{font-size:19px;font-weight:800;letter-spacing:-0.3px}
+.sb-name span{background:var(--gradient-text);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+
+.sb-nav{padding:14px 10px;flex:1;overflow-y:auto}
+.sb-section{font-size:9px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);padding:14px 12px 6px;font-weight:700}
+.sb-item{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:var(--r);color:var(--dim);font-size:13px;font-weight:500;cursor:pointer;transition:all .2s ease;margin-bottom:2px;position:relative;border-left:2px solid transparent}
+.sb-item:hover{background:var(--surface);color:var(--text)}
+.sb-item.active{background:rgba(59,130,246,0.08);color:var(--primary-h);border-left-color:var(--primary)}
+.sb-item .ico{width:18px;font-size:15px;text-align:center}
+.sb-item .badge{margin-left:auto;background:var(--primary);color:white;font-size:9px;padding:2px 8px;border-radius:10px;font-weight:700}
+.sb-item .badge.danger{background:var(--critical)}
+
+.sb-footer{padding:14px;border-top:1px solid var(--border);position:relative}
+.sb-user{display:flex;align-items:center;gap:11px;cursor:pointer;padding:6px;border-radius:var(--r);transition:background .2s}
+.sb-user:hover{background:var(--surface)}
+.sb-avatar{width:34px;height:34px;background:var(--gradient);border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:white;flex-shrink:0;box-shadow:var(--shadow-sm)}
+.sb-user-info{flex:1;min-width:0}
+.sb-user-name{font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sb-user-role{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px;margin-top:1px}
+
+.profile-drop{display:none;position:absolute;bottom:64px;left:10px;right:10px;background:var(--surface);border:1px solid var(--border-hi);border-radius:var(--r-lg);box-shadow:var(--shadow-lg);overflow:hidden;z-index:200}
+.profile-drop.show{display:block;animation:fadeIn .2s ease}
+.pd-header{padding:14px 16px}
+.pd-name{font-size:13px;font-weight:600}.pd-email{font-size:11px;color:var(--muted);margin-top:2px}
+.pd-divider{height:1px;background:var(--border)}
+.pd-item{padding:11px 16px;font-size:12px;color:var(--dim);cursor:pointer;transition:all .15s;display:flex;align-items:center;gap:10px}
+.pd-item:hover{background:var(--bg2);color:var(--text)}
+.pd-danger:hover{color:var(--critical);background:var(--critical-bg)}
+
+/* ── Topbar ────────────────── */
+.topbar{padding:18px 40px;border-bottom:1px solid var(--border);background:var(--topbar-bg);backdrop-filter:blur(16px);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:50}
+.topbar-right{display:flex;align-items:center;gap:14px}
+.theme-toggle{width:36px;height:36px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--dim);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .2s}
+.theme-toggle:hover{border-color:var(--primary);color:var(--primary-h);transform:translateY(-1px)}
+.theme-toggle svg{width:18px;height:18px}
+.theme-toggle .icon-moon{display:none}
+.theme-toggle .icon-sun{display:block}
+:root[data-theme="light"] .theme-toggle .icon-sun{display:none}
+:root[data-theme="light"] .theme-toggle .icon-moon{display:block}
+.topbar h2{font-size:17px;font-weight:700;letter-spacing:-0.2px}
+.topbar .subtle{font-size:12px;color:var(--muted);margin-top:2px;font-weight:400}
+.health-text{font-size:11px;color:var(--dim);display:flex;align-items:center;gap:6px;padding:6px 12px;background:var(--surface);border-radius:20px;border:1px solid var(--border)}
+.health-dot{width:7px;height:7px;border-radius:50%;background:var(--success);box-shadow:0 0 8px var(--success);display:inline-block;animation:pulse 2s infinite}
+
+/* ── Content ───────────────── */
+.content{padding:32px 40px;width:100%;max-width:1600px}
+.page{display:none;animation:fadeIn .3s ease}
+.page.active{display:block}
+
+/* ════════════════════════════════════════════════════════════
+   CARDS & COMPONENTS
+   ════════════════════════════════════════════════════════════ */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-xl);padding:26px 30px;margin-bottom:24px;transition:border-color .2s;box-shadow:var(--shadow-sm)}
+.card:hover{border-color:var(--border-hi)}
+.card-title{font-size:15px;font-weight:700;margin-bottom:6px;display:flex;align-items:center;gap:10px;letter-spacing:-0.1px}
+.card-subtitle{font-size:13px;color:var(--dim);margin-bottom:22px;font-weight:400}
+
+/* Grid system */
+.grid{display:grid;gap:20px}
+.grid-2{grid-template-columns:1fr 1fr}
+.grid-3{grid-template-columns:repeat(3,1fr)}
+.grid-4{grid-template-columns:repeat(4,1fr)}
+.grid-5{grid-template-columns:repeat(5,1fr)}
+@media(max-width:1100px){.grid-5{grid-template-columns:repeat(3,1fr)}.grid-4{grid-template-columns:repeat(2,1fr)}}
+
+/* ════════════════════════════════════════════════════════════
+   DASHBOARD — SECURITY SCORE + HERO
+   ════════════════════════════════════════════════════════════ */
+.hero{display:grid;grid-template-columns:320px 1fr;gap:24px;margin-bottom:24px}
+@media(max-width:900px){.hero{grid-template-columns:1fr}}
+
+.score-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-xl);padding:28px;text-align:center;position:relative;overflow:hidden}
+.score-card::before{content:'';position:absolute;top:-40%;right:-40%;width:300px;height:300px;background:radial-gradient(circle,rgba(59,130,246,0.08) 0%,transparent 70%);border-radius:50%}
+.score-label{font-size:10px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);font-weight:700;margin-bottom:16px;position:relative}
+.score-ring{position:relative;width:180px;height:180px;margin:0 auto 20px}
+.score-ring svg{transform:rotate(-90deg)}
+.score-ring circle{fill:none;stroke-width:10;stroke-linecap:round}
+.score-ring .bg{stroke:var(--surface2)}
+.score-ring .fg{stroke-dasharray:503;stroke-dashoffset:503;transition:stroke-dashoffset 1.5s cubic-bezier(0.4,0,0.2,1),stroke 0.3s}
+.score-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.score-value{font-size:46px;font-weight:900;line-height:1;letter-spacing:-2px;font-feature-settings:'tnum'}
+.score-max{font-size:13px;color:var(--muted);margin-top:4px;font-weight:500}
+.score-verdict{display:inline-block;padding:6px 16px;border-radius:20px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px}
+.vr-excellent{background:var(--success-bg);color:var(--success);border:1px solid rgba(16,185,129,0.3)}
+.vr-good{background:var(--low-bg);color:var(--low);border:1px solid rgba(59,130,246,0.3)}
+.vr-fair{background:var(--medium-bg);color:var(--medium);border:1px solid rgba(234,179,8,0.3)}
+.vr-poor{background:var(--high-bg);color:var(--high);border:1px solid rgba(249,115,22,0.3)}
+.vr-critical{background:var(--critical-bg);color:var(--critical);border:1px solid rgba(239,68,68,0.3)}
+
+/* Severity donut + quick stats */
+.severity-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-xl);padding:28px;display:flex;align-items:center;gap:32px}
+.donut{flex-shrink:0;width:160px;height:160px;position:relative}
+.donut svg{transform:rotate(-90deg)}
+.donut .slice{fill:none;stroke-width:18;transition:stroke-dashoffset 1.2s cubic-bezier(0.4,0,0.2,1)}
+.donut-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.donut-total{font-size:32px;font-weight:900;line-height:1}
+.donut-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;font-weight:600;margin-top:4px}
+.donut-legend{flex:1;display:flex;flex-direction:column;gap:10px}
+.legend-item{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--bg2);border-radius:var(--r);transition:all .2s}
+.legend-item:hover{background:var(--surface-hi);transform:translateX(2px)}
+.legend-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.legend-label{font-size:12px;color:var(--dim);flex:1;font-weight:500}
+.legend-count{font-size:13px;font-weight:700;color:var(--text);font-family:'JetBrains Mono',monospace}
+
+/* Top findings */
+.top-findings{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-xl);padding:26px 30px}
+.tf-item{display:flex;align-items:flex-start;gap:14px;padding:14px 16px;background:var(--bg2);border-radius:var(--r);margin-bottom:10px;transition:all .2s;cursor:pointer;border-left:3px solid transparent}
+.tf-item:hover{background:var(--surface-hi);transform:translateX(3px)}
+.tf-item.critical{border-left-color:var(--critical)}
+.tf-item.high{border-left-color:var(--high)}
+.tf-item.medium{border-left-color:var(--medium)}
+.tf-icon{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:14px;font-weight:700}
+.tf-icon.critical{background:var(--critical-bg);color:var(--critical)}
+.tf-icon.high{background:var(--high-bg);color:var(--high)}
+.tf-icon.medium{background:var(--medium-bg);color:var(--medium)}
+.tf-body{flex:1;min-width:0}
+.tf-name{font-size:13px;font-weight:600;margin-bottom:2px}
+.tf-meta{font-size:11px;color:var(--muted);font-family:'JetBrains Mono',monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tf-cvss{font-size:12px;font-weight:700;color:var(--text);font-family:'JetBrains Mono',monospace;flex-shrink:0;padding:4px 10px;background:var(--surface-hi);border-radius:6px}
+
+/* OWASP breakdown bars */
+.owasp-bars{padding:0}
+.owasp-row{display:flex;align-items:center;gap:14px;padding:10px 0;font-size:12px}
+.owasp-label{width:260px;color:var(--dim);font-weight:500;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.owasp-bar-wrap{flex:1;height:8px;background:var(--bg2);border-radius:4px;overflow:hidden}
+.owasp-bar-fill{height:100%;background:var(--gradient);border-radius:4px;transition:width 1s cubic-bezier(0.4,0,0.2,1);width:0}
+.owasp-count{font-family:'JetBrains Mono',monospace;font-weight:700;width:30px;text-align:right;flex-shrink:0}
+
+/* Scan trend sparkline */
+.trend-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.trend-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;font-weight:700}
+.trend-delta{font-size:12px;font-weight:700;display:flex;align-items:center;gap:4px}
+.trend-delta.up{color:var(--critical)}.trend-delta.down{color:var(--success)}
+
+/* Metric cards (severity summary) */
+.metrics{display:grid;grid-template-columns:repeat(5,1fr);gap:16px;margin-bottom:28px}
+.met{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:20px;text-align:left;position:relative;overflow:hidden;transition:all .25s ease}
+.met::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:var(--border)}
+.met:hover{transform:translateY(-3px);border-color:var(--border-hi);box-shadow:var(--shadow)}
+.met .val{font-size:34px;font-weight:900;line-height:1;letter-spacing:-1px;font-feature-settings:'tnum'}
+.met .lbl{font-size:10px;text-transform:uppercase;letter-spacing:1.2px;color:var(--muted);margin-top:6px;font-weight:700}
+.mc::before{background:var(--critical)}.mc .val{color:var(--critical)}
+.mh::before{background:var(--high)}.mh .val{color:var(--high)}
+.mm::before{background:var(--medium)}.mm .val{color:var(--medium)}
+.ml::before{background:var(--low)}.ml .val{color:var(--low)}
+.mi::before{background:var(--info)}.mi .val{color:var(--info)}
+
+/* ════════════════════════════════════════════════════════════
+   SCAN PAGE
+   ════════════════════════════════════════════════════════════ */
+.scan-row{display:flex;gap:8px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:5px;transition:all .2s}
+.scan-row:focus-within{border-color:var(--primary);box-shadow:var(--glow)}
+.scan-row .proto{padding:11px 14px;color:var(--muted);font-size:12px;font-weight:700;border-right:1px solid var(--border);display:flex;align-items:center;font-family:'JetBrains Mono',monospace}
+.scan-row input{flex:1;background:transparent;border:none;color:var(--text);font-size:15px;padding:13px 14px;outline:none;font-family:inherit;min-width:0;font-weight:500}
+.scan-row input::placeholder{color:var(--muted)}
+.scan-btn{padding:12px 36px;background:var(--gradient);border:none;border-radius:var(--r-sm);color:white;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap;transition:all .25s ease;letter-spacing:0.2px}
+.scan-btn:hover{box-shadow:0 4px 20px rgba(59,130,246,0.4);transform:translateY(-1px)}
+.scan-btn:active{transform:translateY(0)}
+.scan-btn:disabled{opacity:.4;cursor:not-allowed;transform:none;box-shadow:none}
+
+.scan-options{margin-top:18px;display:flex;gap:22px;flex-wrap:wrap;align-items:center}
+.scan-opt{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--dim)}
+.scan-opt select,.scan-opt input[type=number]{background:var(--bg2);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:6px 10px;font-size:11px;outline:none;transition:border-color .2s}
+.scan-opt select:focus,.scan-opt input[type=number]:focus{border-color:var(--primary)}
+.adv-toggle{font-size:12px;color:var(--primary-h);cursor:pointer;margin-left:auto;font-weight:600;display:flex;align-items:center;gap:4px}
+.adv-toggle:hover{text-decoration:underline}
+
+.adv-panel{display:none;margin-top:18px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:20px}
+.adv-panel.show{display:block;animation:fadeIn .2s ease}
+.adv-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+@media(max-width:900px){.adv-grid{grid-template-columns:1fr 1fr}}
+.fg label{display:block;font-size:10px;text-transform:uppercase;letter-spacing:0.7px;color:var(--muted);font-weight:700;margin-bottom:4px}
+.fg input{width:100%;padding:9px 12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-sm);color:var(--text);font-size:12px;outline:none;transition:border-color .2s}
+.fg input:focus{border-color:var(--primary)}
+.check{display:flex;align-items:center;gap:7px;margin-top:14px;font-size:12px;color:var(--dim)}
+.check input{accent-color:var(--primary);width:15px;height:15px;cursor:pointer}
+
+/* ── Progress ───────────────── */
+.progress-card{display:none}.progress-card.show{display:block}
+.track{background:var(--bg2);border-radius:6px;height:8px;overflow:hidden;margin-bottom:14px;box-shadow:inset 0 1px 3px rgba(0,0,0,0.3)}
+.fill{height:100%;border-radius:6px;background:var(--gradient);box-shadow:0 0 14px rgba(59,130,246,0.6);transition:width .8s cubic-bezier(0.4,0,0.2,1);width:0%;position:relative}
+.fill::after{content:'';position:absolute;top:0;right:0;width:50px;height:100%;background:linear-gradient(90deg,transparent,rgba(255,255,255,0.2));animation:shimmer 1.8s infinite}
+.prog-row{display:flex;justify-content:space-between;align-items:center}
+.prog-phase{font-size:13px;color:var(--primary-h);font-weight:600;display:flex;align-items:center;gap:10px}
+.prog-pct{font-size:22px;font-weight:900;color:var(--primary-h);font-family:'JetBrains Mono',monospace;letter-spacing:-1px}
+.prog-target{font-size:11px;color:var(--muted);font-family:'JetBrains Mono',monospace}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--border);border-top-color:var(--primary);border-radius:50%;animation:spin .7s linear infinite}
+.prog-stages{display:flex;gap:5px;margin-top:12px}
+.prog-dot{width:9px;height:9px;border-radius:50%;background:var(--surface2);transition:all .4s}
+.prog-dot.done{background:var(--success);box-shadow:0 0 6px var(--success)}
+.prog-dot.active{background:var(--primary);box-shadow:0 0 10px var(--primary);animation:pulse 1.5s infinite}
+
+/* ════════════════════════════════════════════════════════════
+   VULNERABILITIES PAGE
+   ════════════════════════════════════════════════════════════ */
+.vuln-toolbar{display:flex;gap:12px;margin-bottom:18px;flex-wrap:wrap;align-items:center}
+.search-box{flex:1;min-width:240px;position:relative}
+.search-box input{width:100%;padding:11px 14px 11px 38px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);color:var(--text);font-size:13px;outline:none;transition:all .2s}
+.search-box input:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(59,130,246,0.1)}
+.search-box .search-ico{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:14px;pointer-events:none}
+.filter-group{display:flex;gap:4px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:4px}
+.fbtn{padding:7px 14px;border-radius:6px;font-size:11px;font-weight:600;color:var(--dim);cursor:pointer;transition:all .2s;white-space:nowrap}
+.fbtn:hover{color:var(--text)}
+.fbtn.active{background:var(--primary);color:white;box-shadow:var(--shadow-sm)}
+
+/* Vuln table */
+.vuln-table-wrap{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-xl);overflow:hidden}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;padding:14px 18px;background:var(--bg2);font-size:10px;text-transform:uppercase;letter-spacing:1.2px;color:var(--muted);font-weight:700;border-bottom:1px solid var(--border)}
+td{padding:16px 18px;font-size:13px;border-bottom:1px solid var(--border);vertical-align:top}
+tbody tr{cursor:pointer;transition:all .15s}
+tbody tr:hover td{background:var(--bg2)}
+tbody tr:last-child td{border-bottom:none}
+
+.pill{display:inline-block;padding:3px 10px;border-radius:12px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.3px}
+/* Confidence badges (right below severity pill) */
+.conf{display:inline-block;padding:2px 8px;border-radius:10px;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.3px;margin-top:4px}
+.conf-high{background:rgba(16,185,129,0.12);color:var(--success);border:1px solid rgba(16,185,129,0.3)}
+.conf-medium{background:rgba(234,179,8,0.1);color:var(--medium);border:1px solid rgba(234,179,8,0.3)}
+.conf-low{background:rgba(249,115,22,0.1);color:var(--high);border:1px solid rgba(249,115,22,0.3)}
+/* Confidence warning boxes in detail panel */
+.conf-warn{padding:12px 16px;border-radius:var(--r);margin-bottom:14px;font-size:12px;line-height:1.6;border-left:3px solid}
+.conf-warn-high{background:rgba(16,185,129,0.06);border-color:var(--success);color:var(--dim)}
+.conf-warn-high strong{color:var(--success)}
+.conf-warn-med{background:rgba(234,179,8,0.06);border-color:var(--medium);color:var(--dim)}
+.conf-warn-med strong{color:var(--medium)}
+.conf-warn-low{background:rgba(249,115,22,0.08);border-color:var(--high);color:var(--dim)}
+.conf-warn-low strong{color:var(--high)}
+.p-critical{background:var(--critical-bg);color:var(--critical)}
+.p-high{background:var(--high-bg);color:var(--high)}
+.p-medium{background:var(--medium-bg);color:var(--medium)}
+.p-low{background:var(--low-bg);color:var(--low)}
+.p-info{background:rgba(100,116,139,0.12);color:var(--info)}
+
+.vn{font-weight:600;color:var(--text);font-size:13px}
+.vu{font-size:11px;color:var(--muted);font-family:'JetBrains Mono',monospace;word-break:break-all;max-width:380px;display:block;margin-top:3px}
+.vs{font-size:10px;color:var(--dim);background:var(--bg2);padding:3px 9px;border-radius:5px;font-weight:600}
+.det-row td{padding:0 18px;background:var(--bg2)}
+.det{max-height:0;overflow:hidden;transition:max-height .3s ease}
+.det.open{max-height:800px;padding:16px 0;overflow-y:auto}
+.df{margin-bottom:12px}
+.df .dl{font-size:10px;text-transform:uppercase;letter-spacing:0.7px;color:var(--muted);margin-bottom:3px;font-weight:700}
+.df .dv{font-size:12px;color:var(--text);line-height:1.6;white-space:pre-wrap;word-break:break-word}
+.df .dv.code{font-family:'JetBrains Mono',monospace;font-size:11px;background:var(--surface);padding:10px 12px;border-radius:var(--r-sm);color:var(--code-color);border:1px solid var(--border)}
+.df .explain-btn{margin-top:4px;padding:6px 12px;background:rgba(59,130,246,0.1);border:1px solid rgba(59,130,246,0.25);border-radius:6px;color:var(--primary-h);font-size:11px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+.df .explain-btn:hover{background:rgba(59,130,246,0.18);border-color:var(--primary)}
+
+/* ════════════════════════════════════════════════════════════
+   REPORTS PAGE
+   ════════════════════════════════════════════════════════════ */
+.st{display:inline-block;padding:3px 10px;border-radius:12px;font-size:10px;font-weight:700}
+.st-completed{background:var(--success-bg);color:var(--success)}
+.st-scanning,.st-crawling,.st-analyzing{background:rgba(59,130,246,0.1);color:var(--primary-h)}
+.st-queued{background:rgba(100,116,139,0.1);color:var(--info)}
+.st-failed{background:var(--critical-bg);color:var(--critical)}
+
+.dl-btns{display:flex;gap:6px}
+.dl-btn{padding:7px 16px;border:1px solid var(--border);background:transparent;border-radius:var(--r-sm);color:var(--dim);font-size:11px;cursor:pointer;font-weight:600;transition:all .2s}
+.dl-btn:hover{border-color:var(--primary);color:var(--primary-h);background:rgba(59,130,246,0.05);transform:translateY(-1px)}
+
+/* ════════════════════════════════════════════════════════════
+   CRAWL CHIPS
+   ════════════════════════════════════════════════════════════ */
+.chips{display:flex;gap:14px;margin-bottom:28px;flex-wrap:wrap}
+.chip{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:14px 20px;display:flex;align-items:center;gap:10px;flex:1;min-width:120px;transition:all .2s}
+.chip:hover{border-color:var(--border-hi);transform:translateY(-1px)}
+.chip .cv{font-size:22px;font-weight:900;color:var(--primary-h);font-family:'JetBrains Mono',monospace}
+.chip .cl{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px;font-weight:700}
+
+/* ════════════════════════════════════════════════════════════
+   AI ANALYSIS BLOCKS
+   ════════════════════════════════════════════════════════════ */
+.ai-block{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden;margin-bottom:12px;transition:border-color .2s}
+.ai-block:hover{border-color:var(--border-hi)}
+.ai-hdr{padding:14px 22px;background:var(--bg2);display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none}
+.ai-hdr h3{font-size:13px;font-weight:700;flex:1}
+.ai-hdr .arr{font-size:11px;color:var(--muted);transition:transform .3s}
+.ai-hdr.open .arr{transform:rotate(180deg)}
+.ai-body{padding:18px 22px;display:none;border-top:1px solid var(--border)}
+.ai-body.open{display:block;animation:fadeIn .2s ease}
+.ai-body p{font-size:13px;color:var(--dim);line-height:1.7;margin-bottom:10px}
+.ai-body ul{padding-left:18px;margin-bottom:10px}
+.ai-body li{font-size:12px;color:var(--dim);line-height:1.9}
+.ai-body li.green{color:var(--success)}
+.ai-body li.mono{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--code-color)}
+.narrative{border-left:3px solid var(--high);padding:12px 16px;background:var(--bg2);border-radius:0 var(--r-sm) var(--r-sm) 0;font-style:italic;font-size:13px;line-height:1.7;color:var(--dim);margin:10px 0}
+.risk-tag{display:inline-flex;padding:4px 12px;border-radius:20px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:10px}
+.rt-Critical{background:var(--critical-bg);color:var(--critical)}
+.rt-High{background:var(--high-bg);color:var(--high)}
+.rt-Medium{background:var(--medium-bg);color:var(--medium)}
+.rt-Low{background:var(--low-bg);color:var(--low)}
+
+/* ════════════════════════════════════════════════════════════
+   RECOVERY BANNER
+   ════════════════════════════════════════════════════════════ */
+.recovery-banner{display:none;background:linear-gradient(135deg,rgba(59,130,246,0.1),rgba(139,92,246,0.08));border:1px solid rgba(59,130,246,0.25);border-radius:var(--r-lg);padding:18px 22px;margin-bottom:22px;align-items:center;gap:16px}
+.recovery-banner.show{display:flex;animation:fadeIn .3s ease}
+.rb-text{flex:1;font-size:13px;color:var(--dim)}
+.rb-text strong{color:var(--text)}
+.rb-btn{padding:9px 20px;border-radius:var(--r-sm);font-size:12px;font-weight:700;cursor:pointer;transition:all .2s}
+.rb-resume{background:var(--primary);color:white}
+.rb-resume:hover{background:var(--primary-h)}
+.rb-dismiss{background:transparent;border:1px solid var(--border);color:var(--dim)}
+.rb-dismiss:hover{border-color:var(--primary);color:var(--text)}
+
+/* ════════════════════════════════════════════════════════════
+   WELCOME STATE
+   ════════════════════════════════════════════════════════════ */
+.welcome{text-align:center;padding:60px 20px;animation:fadeIn .5s ease}
+.welcome-icon{width:80px;height:80px;background:var(--gradient);border-radius:20px;display:flex;align-items:center;justify-content:center;margin:0 auto 24px;box-shadow:0 0 40px rgba(59,130,246,0.3);font-size:36px}
+.welcome h2{font-size:26px;font-weight:800;margin-bottom:10px;letter-spacing:-0.5px}
+.welcome p{font-size:14px;color:var(--dim);max-width:440px;margin:0 auto 24px;line-height:1.7}
+
+/* Empty state */
+.empty{text-align:center;padding:40px 20px;color:var(--muted)}
+.empty-ico{font-size:32px;margin-bottom:10px;opacity:0.4}
+.empty p{font-size:13px}
+
+/* ════════════════════════════════════════════════════════════
+   SKELETON LOADERS
+   ════════════════════════════════════════════════════════════ */
+.skeleton{background:linear-gradient(90deg,var(--surface) 0%,var(--surface-hi) 50%,var(--surface) 100%);background-size:400px 100%;border-radius:6px;animation:shimmer 1.4s linear infinite;display:inline-block;height:14px;width:100%}
+.skeleton.sk-lg{height:24px}.skeleton.sk-xl{height:40px}
+.skeleton.sk-circle{border-radius:50%}
+
+/* ════════════════════════════════════════════════════════════
+   AI ASSISTANT — Floating button + Chat panel
+   ════════════════════════════════════════════════════════════ */
+.fab{position:fixed;bottom:24px;right:24px;width:56px;height:56px;border-radius:50%;background:var(--gradient);color:white;font-size:22px;cursor:pointer;box-shadow:0 8px 32px rgba(59,130,246,0.4);transition:all .3s cubic-bezier(0.4,0,0.2,1);z-index:500;display:flex;align-items:center;justify-content:center}
+.fab:hover{transform:scale(1.08) rotate(5deg);box-shadow:0 12px 40px rgba(59,130,246,0.5)}
+.fab::before{content:'';position:absolute;inset:-4px;border-radius:50%;background:var(--gradient);opacity:0.3;z-index:-1;animation:pulse 2s infinite}
+
+.chat-panel{position:fixed;bottom:92px;right:24px;width:400px;max-width:calc(100vw - 48px);height:560px;max-height:calc(100vh - 120px);background:var(--surface);border:1px solid var(--border-hi);border-radius:var(--r-xl);box-shadow:var(--shadow-lg);display:none;flex-direction:column;overflow:hidden;z-index:501}
+.chat-panel.show{display:flex;animation:fadeIn .25s ease}
+.chat-hdr{padding:18px 22px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px;background:var(--bg2)}
+.chat-avatar{width:36px;height:36px;background:var(--gradient);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;box-shadow:0 0 16px rgba(59,130,246,0.3)}
+.chat-hdr-info{flex:1}
+.chat-hdr-name{font-size:13px;font-weight:700}
+.chat-hdr-status{font-size:10px;color:var(--success);display:flex;align-items:center;gap:4px;margin-top:2px}
+.chat-hdr-status::before{content:'';width:6px;height:6px;background:var(--success);border-radius:50%;box-shadow:0 0 6px var(--success)}
+.chat-close{color:var(--muted);font-size:20px;padding:4px 10px;border-radius:6px;cursor:pointer;transition:all .2s}
+.chat-close:hover{background:var(--surface-hi);color:var(--text)}
+
+.chat-messages{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:12px}
+.chat-msg{max-width:85%;padding:12px 16px;border-radius:14px;font-size:13px;line-height:1.55;animation:fadeIn .3s ease}
+.chat-msg.user{background:var(--primary);color:white;align-self:flex-end;border-bottom-right-radius:4px}
+.chat-msg.bot{background:var(--bg2);color:var(--dim);align-self:flex-start;border-bottom-left-radius:4px;border:1px solid var(--border)}
+.chat-msg.bot strong{color:var(--text)}
+.chat-msg .mini{font-size:11px;color:var(--muted);margin-top:6px}
+
+.chat-quick{display:flex;flex-wrap:wrap;gap:8px;padding:12px 20px;border-top:1px solid var(--border);background:var(--bg2)}
+.quick-btn{padding:7px 13px;background:var(--surface);border:1px solid var(--border);border-radius:20px;color:var(--dim);font-size:11px;font-weight:600;cursor:pointer;transition:all .2s}
+.quick-btn:hover{border-color:var(--primary);color:var(--primary-h);background:rgba(59,130,246,0.05)}
+
+.chat-input{padding:14px 20px;border-top:1px solid var(--border);display:flex;gap:10px;align-items:center;background:var(--surface)}
+.chat-input input{flex:1;background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:10px 14px;color:var(--text);font-size:12px;outline:none;transition:border-color .2s}
+.chat-input input:focus{border-color:var(--primary)}
+.chat-send{width:36px;height:36px;background:var(--gradient);border-radius:10px;color:white;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;transition:all .2s}
+.chat-send:hover{transform:scale(1.05);box-shadow:0 4px 16px rgba(59,130,246,0.3)}
+
+/* ════════════════════════════════════════════════════════════
+   TOAST
+   ════════════════════════════════════════════════════════════ */
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);padding:12px 22px;border-radius:var(--r);font-size:13px;font-weight:600;z-index:999;opacity:0;transition:all .3s;box-shadow:var(--shadow-lg);max-width:420px}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast-error{background:var(--critical);color:white}
+.toast-success{background:var(--success);color:white}
+.toast-info{background:var(--primary);color:white}
+.toast-warning{background:#f97316;color:white}
+
+/* ════════════════════════════════════════════════════════════
+   RESPONSIVE
+   ════════════════════════════════════════════════════════════ */
+@media(max-width:1100px){
+  .metrics{grid-template-columns:repeat(3,1fr)}
+  .grid-3{grid-template-columns:1fr 1fr}
+  .severity-panel{flex-direction:column;gap:24px;text-align:center}
+  .donut-legend{width:100%}
+}
+@media(max-width:900px){
+  .sidebar{width:60px}
+  .sb-name,.sb-section,.sb-item span:not(.ico),.sb-user-info,.sb-item .badge{display:none}
+  .sb-brand{justify-content:center;padding:16px 8px}
+  .sb-item{justify-content:center;padding:12px 8px}
+  .main{margin-left:60px}
+  .content{padding:24px 20px}
+  .topbar{padding:14px 20px}
+  .hero{grid-template-columns:1fr}
+  .metrics{grid-template-columns:1fr 1fr}
+  .grid-2,.grid-3{grid-template-columns:1fr}
+  .chat-panel{width:calc(100vw - 48px);right:24px;left:24px}
+  .owasp-label{width:180px}
+}
+@media(max-width:640px){
+  .sidebar{display:none}
+  .main{margin-left:0}
+  .metrics{grid-template-columns:1fr 1fr}
+  .content{padding:16px}
+  .topbar{padding:14px 16px}
+  .card{padding:20px}
+  .adv-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+
+<body>
+<div class="layout">
+
+<!-- ═══════════════ SIDEBAR ═══════════════ -->
+<aside class="sidebar">
+  <div class="sb-brand">
+    <div class="sb-shield">
+      <svg viewBox="0 0 24 24"><path d="M12 2L3 7v5c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-9-5zm-1 15l-4-4 1.41-1.41L11 14.17l6.59-6.59L19 9l-8 8z"/></svg>
+    </div>
+    <div class="sb-name">Wardyn</div>
+  </div>
+
+  <nav class="sb-nav">
+    <div class="sb-section">Platform</div>
+    <div class="sb-item active" data-route="dashboard"><span class="ico">&#x25A0;</span><span>Dashboard</span></div>
+    <div class="sb-item" data-route="scan"><span class="ico">&#x25B6;</span><span>New Scan</span></div>
+    <div class="sb-section">Security</div>
+    <div class="sb-item" data-route="vulnerabilities"><span class="ico">&#x26A0;</span><span>Vulnerabilities</span><span class="badge" id="navBadge">0</span></div>
+    <div class="sb-item" data-route="reports"><span class="ico">&#x25A6;</span><span>Reports</span></div>
+    <div class="sb-section">Intelligence</div>
+    <div class="sb-item" data-route="assistant"><span class="ico">&#x2732;</span><span>AI Assistant</span></div>
+  </nav>
+
+  <div class="sb-footer">
+    <!-- Plan + usage indicator -->
+    <div id="planBox" style="display:none;margin-bottom:12px;padding:10px 12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);font-size:10px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <span style="color:var(--muted);text-transform:uppercase;letter-spacing:0.7px;font-weight:700">Plan</span>
+        <span id="planName" style="color:var(--primary-h);font-weight:700">Free</span>
+      </div>
+      <div style="height:4px;background:var(--bg2);border-radius:2px;overflow:hidden;margin-bottom:4px">
+        <div id="planBar" style="height:100%;background:var(--gradient);width:0%;transition:width 0.6s ease"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;color:var(--muted);font-size:10px">
+        <span id="planUsage">0/0 scans</span>
+        <a href="#" id="upgradeLink" onclick="event.preventDefault();showPlans()" style="color:var(--primary-h);text-decoration:none">Upgrade</a>
+      </div>
+    </div>
+    <div class="sb-user" onclick="event.stopPropagation();document.getElementById('profileDrop').classList.toggle('show')">
+      <div class="sb-avatar" id="userAvatar">?</div>
+      <div class="sb-user-info">
+        <div class="sb-user-name" id="userName">Loading...</div>
+        <div class="sb-user-role" id="userRole">user</div>
+      </div>
+    </div>
+    <div class="profile-drop" id="profileDrop">
+      <div class="pd-header"><div class="pd-name" id="pdName">User</div><div class="pd-email" id="pdEmail">user@email.com</div></div>
+      <div class="pd-divider"></div>
+      <div class="pd-item" id="myPlanItem" onclick="showPlans()">&#x25CB; My Plan</div>
+      <div class="pd-item" onclick="showTos()">&#x25CB; Terms of Service</div>
+      <div class="pd-item pd-danger" onclick="logout()">&#x2715; Sign Out</div>
+    </div>
+  </div>
+</aside>
+
+<!-- ═══════════════ MAIN ═══════════════ -->
+<div class="main">
+
+  <div class="topbar">
+    <div>
+      <h2 id="pageTitle">Security Dashboard</h2>
+      <div class="subtle" id="pageSubtitle">Real-time security posture overview</div>
+    </div>
+    <div class="topbar-right">
+      <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()" aria-label="Toggle theme" title="Toggle light / dark theme">
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
+      <div class="health-text"><span class="health-dot" id="hDot"></span><span id="hText">Connecting...</span></div>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <!-- ────── DASHBOARD PAGE ────── -->
+    <div class="page active" id="page-dashboard">
+      <div class="recovery-banner" id="recoveryBanner">
+        <span style="font-size:22px">&#x27F3;</span>
+        <div class="rb-text"><strong>Active scan detected.</strong> A scan for <span id="rbTarget">—</span> is still in progress.</div>
+        <button class="rb-btn rb-resume" onclick="resumeScan()">Resume Tracking</button>
+        <button class="rb-btn rb-dismiss" onclick="dismissRecovery()">Dismiss</button>
+      </div>
+
+      <div id="dashWelcome" style="display:none">
+        <div class="welcome">
+          <div class="welcome-icon">&#x25B2;</div>
+          <h2>Welcome to Wardyn</h2>
+          <p>Start your first security scan to identify vulnerabilities in your web application. Get a security score, prioritized findings, and AI-powered remediation guidance.</p>
+          <button class="scan-btn" onclick="navigate('scan')">Start Your First Scan</button>
+        </div>
+      </div>
+
+      <div id="dashMain" style="display:none">
+        <!-- Hero: Security Score + Severity Donut -->
+        <div class="hero">
+          <div class="score-card">
+            <div class="score-label">Security Score</div>
+            <div class="score-ring">
+              <svg width="180" height="180">
+                <circle class="bg" cx="90" cy="90" r="80"></circle>
+                <circle class="fg" cx="90" cy="90" r="80" id="scoreRing"></circle>
+              </svg>
+              <div class="score-center">
+                <div class="score-value" id="scoreValue">--</div>
+                <div class="score-max">/ 100</div>
+              </div>
+            </div>
+            <div class="score-verdict" id="scoreVerdict">Calculating...</div>
+          </div>
+
+          <div class="severity-panel">
+            <div class="donut">
+              <svg width="160" height="160" id="donutSvg">
+                <circle cx="80" cy="80" r="62" fill="none" stroke="var(--surface2)" stroke-width="18"/>
+              </svg>
+              <div class="donut-center">
+                <div class="donut-total" id="donutTotal">0</div>
+                <div class="donut-label">Findings</div>
+              </div>
+            </div>
+            <div class="donut-legend" id="donutLegend"></div>
+          </div>
+        </div>
+
+        <!-- Metric cards -->
+        <div class="metrics" id="metricsRow"></div>
+
+        <!-- Crawl stats -->
+        <div class="chips" id="chipRow"></div>
+
+        <!-- 2-col: Top findings + OWASP breakdown -->
+        <div class="grid grid-2">
+          <div class="top-findings">
+            <div class="card-title">&#x25B2; Top Priority Findings</div>
+            <div class="card-subtitle">Fix these first for maximum risk reduction</div>
+            <div id="topFindings"></div>
+          </div>
+          <div class="card" style="margin-bottom:0">
+            <div class="card-title">&#x2261; OWASP Top 10 Breakdown</div>
+            <div class="card-subtitle">Findings grouped by OWASP category</div>
+            <div class="owasp-bars" id="owaspBars"></div>
+          </div>
+        </div>
+
+        <!-- AI analysis -->
+        <div id="aiArea" style="margin-top:24px"></div>
+      </div>
+    </div>
+
+    <!-- ────── SCAN PAGE ────── -->
+    <div class="page" id="page-scan">
+      <div class="card">
+        <div class="card-title">Start Security Scan with Wardyn</div>
+        <div class="card-subtitle">Find vulnerabilities before they find you</div>
+
+        <div class="scan-row">
+          <div class="proto">https://</div>
+          <input type="text" id="targetUrl" placeholder="Enter target URL (e.g. example.com)" autocomplete="off"/>
+          <button class="scan-btn" id="scanBtn" onclick="startScan()">Scan</button>
+        </div>
+
+        <div class="scan-options">
+          <div class="scan-opt"><label>Policy:</label>
+            <select id="scanPolicy">
+              <option value="quick">Quick</option>
+              <option value="standard" selected>Standard</option>
+              <option value="deep">Deep</option>
+            </select>
+          </div>
+          <div class="scan-opt"><label>Mode:</label>
+            <select id="scanMode" title="Safe: passive checks only&#10;Moderate: injection tests, user enumeration&#10;Attack: full testing including credentials and file uploads">
+              <option value="safe">Safe</option>
+              <option value="moderate" selected>Moderate</option>
+              <option value="attack">Attack</option>
+            </select>
+          </div>
+          <div class="scan-opt"><label>Depth:</label><input type="number" id="maxDepth" value="3" min="1" max="10" style="width:54px"/></div>
+          <div class="scan-opt"><label>Pages:</label><input type="number" id="maxPages" value="50" min="1" max="500" style="width:64px"/></div>
+          <div class="adv-toggle" onclick="document.getElementById('advP').classList.toggle('show')">Advanced Options &#x25BE;</div>
+        </div>
+
+        <div class="adv-panel" id="advP">
+          <div class="adv-grid">
+            <div class="fg"><label>Auth URL</label><input type="text" id="authUrl" placeholder="https://target/login"/></div>
+            <div class="fg"><label>Auth Token</label><input type="text" id="authToken" placeholder="Bearer eyJ..."/></div>
+            <div class="fg"><label>Username</label><input type="text" id="authUser" placeholder="admin"/></div>
+            <div class="fg"><label>Password</label><input type="password" id="authPass" placeholder="password"/></div>
+          </div>
+          <div class="check"><input type="checkbox" id="zapOn"/><label for="zapOn">OWASP ZAP Integration</label></div>
+          <div class="check"><input type="checkbox" id="aiOn" checked/><label for="aiOn">AI-Powered Analysis</label></div>
+        </div>
+
+        <!-- Attack mode active banner — shown only when attack mode is confirmed -->
+        <div id="attackModeBanner" style="display:none;margin-top:14px;padding:10px 14px;
+          background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.4);border-radius:var(--r);
+          display:none;align-items:center;gap:10px">
+          <span style="font-size:16px">&#9888;&#65039;</span>
+          <span style="font-size:12px;color:#ef4444;font-weight:600">Attack Mode Active</span>
+          <span style="font-size:12px;color:var(--dim);flex:1">Full penetration-test mode — blind SQLi, credential testing, file uploads, and cloud metadata probes enabled.</span>
+          <button onclick="_cancelAttackMode()" style="font-size:11px;color:var(--muted);background:none;border:1px solid var(--border);border-radius:5px;padding:3px 9px;cursor:pointer">Disable</button>
+        </div>
+
+        <!-- Authorization consent — REQUIRED -->
+        <div style="margin-top:18px;padding:16px 18px;background:rgba(239,68,68,0.06);border:1px solid rgba(239,68,68,0.2);border-radius:var(--r)">
+          <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;font-size:12px;color:var(--dim);line-height:1.6">
+            <input type="checkbox" id="authConfirmed" style="margin-top:3px;accent-color:var(--primary);width:16px;height:16px;flex-shrink:0"/>
+            <span><strong style="color:var(--text)">I am authorized to scan this target.</strong> I confirm I own this system or have explicit written permission to perform security testing. I understand that scanning without authorization may violate applicable laws and I accept sole responsibility. <a href="#" onclick="event.preventDefault();showTos()" style="color:var(--primary-h)">View Terms of Service</a></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="card progress-card" id="progCard">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+          <div class="prog-phase"><span class="spin" id="progSpin"></span><span id="progPhase">Initializing...</span></div>
+          <div style="display:flex;align-items:center;gap:12px">
+            <div class="prog-pct" id="progPct">0%</div>
+            <button id="stopScanBtn" onclick="stopScan()" style="
+              background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.35);
+              color:#ef4444;border-radius:6px;padding:4px 12px;font-size:12px;
+              cursor:pointer;font-weight:600;letter-spacing:.3px;transition:all .2s;
+            " onmouseover="this.style.background='rgba(239,68,68,0.22)'"
+               onmouseout="this.style.background='rgba(239,68,68,0.12)'">
+              &#9632; Stop
+            </button>
+          </div>
+        </div>
+        <div class="track"><div class="fill" id="progBar"></div></div>
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-top:12px">
+          <div>
+            <div class="prog-stages">
+              <div class="prog-dot" id="pd0"></div><div class="prog-dot" id="pd1"></div>
+              <div class="prog-dot" id="pd2"></div><div class="prog-dot" id="pd3"></div>
+              <div class="prog-dot" id="pd4"></div>
+            </div>
+          </div>
+          <div class="prog-target" id="progTarget"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ────── VULNERABILITIES PAGE ────── -->
+    <div class="page" id="page-vulnerabilities">
+      <div class="vuln-toolbar">
+        <div class="search-box">
+          <span class="search-ico">&#x2315;</span>
+          <input type="text" id="vulnSearch" placeholder="Search vulnerabilities by name, URL, parameter..."/>
+        </div>
+        <div class="filter-group" id="vulnFilters">
+          <div class="fbtn active" data-sev="all">All</div>
+          <div class="fbtn" data-sev="critical">Critical</div>
+          <div class="fbtn" data-sev="high">High</div>
+          <div class="fbtn" data-sev="medium">Medium</div>
+          <div class="fbtn" data-sev="low">Low</div>
+        </div>
+      </div>
+      <div class="vuln-table-wrap">
+        <table>
+          <thead><tr><th style="width:90px">Severity</th><th>Finding</th><th>URL</th><th style="width:90px">CVSS</th><th style="width:100px">Scanner</th><th style="width:40px"></th></tr></thead>
+          <tbody id="vBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ────── REPORTS PAGE ────── -->
+    <div class="page" id="page-reports">
+      <div class="card">
+        <div class="card-title">Scan Reports</div>
+        <div class="card-subtitle">View and download past security assessments</div>
+
+        <div id="reportExports" style="display:none;margin-bottom:20px">
+          <div class="dl-btns">
+            <button class="dl-btn" onclick="rescan()">Rescan Current</button>
+            <button class="dl-btn" onclick="downloadHTML()">HTML Report</button>
+            <button class="dl-btn" onclick="downloadJSON()">JSON Export</button>
+            <button class="dl-btn" onclick="downloadPDF()">PDF Report</button>
+          </div>
+        </div>
+
+        <table>
+          <thead><tr><th>Scan ID</th><th>Target</th><th>Status</th><th style="width:120px">Findings</th></tr></thead>
+          <tbody id="hBody"><tr><td colspan="4"><div class="empty"><div class="empty-ico">&#x25A1;</div><p>Loading scan history...</p></div></td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ────── AI ASSISTANT PAGE ────── -->
+    <div class="page" id="page-assistant">
+      <div class="card" style="text-align:center;padding:48px 32px">
+        <div class="welcome-icon" style="margin-bottom:20px">&#x2732;</div>
+        <h2 style="font-size:22px;font-weight:800;margin-bottom:10px">AI Security Assistant</h2>
+        <p style="font-size:13px;color:var(--dim);max-width:480px;margin:0 auto 24px">Ask questions about your scan results, get remediation guidance, and understand vulnerabilities in plain language.</p>
+        <button class="scan-btn" onclick="openChat()">Open Chat Assistant</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ═══════════════ FLOATING AI ASSISTANT ═══════════════ -->
+<button class="fab" id="fabBtn" onclick="toggleChat()" title="AI Assistant">&#x2732;</button>
+
+<div class="chat-panel" id="chatPanel">
+  <div class="chat-hdr">
+    <div class="chat-avatar">&#x2732;</div>
+    <div class="chat-hdr-info">
+      <div class="chat-hdr-name">Security Assistant</div>
+      <div class="chat-hdr-status">Online</div>
+    </div>
+    <button class="chat-close" onclick="toggleChat()">&#x2715;</button>
+  </div>
+  <div class="chat-messages" id="chatMessages"></div>
+  <div class="chat-quick">
+    <button class="quick-btn" onclick="chatAsk('score')">Explain my score</button>
+    <button class="quick-btn" onclick="chatAsk('priority')">What to fix first?</button>
+    <button class="quick-btn" onclick="chatAsk('risk')">Biggest risk?</button>
+    <button class="quick-btn" onclick="chatAsk('summary')">Scan summary</button>
+    <button class="quick-btn" onclick="chatAsk('owasp')">OWASP coverage</button>
+    <button class="quick-btn" onclick="chatAsk('chain')">Attack chains</button>
+  </div>
+  <div class="chat-input">
+    <input type="text" id="chatInput" placeholder="Ask anything about security..." onkeydown="if(event.key==='Enter' && !event.shiftKey)chatSubmit()"/>
+    <button class="chat-send" id="chatSendBtn" onclick="chatSubmit()" title="Send">&#x21E7;</button>
+  </div>
+</div>
+
+<!-- Modal overlay for ToS + Plans -->
+<div id="modalOverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.75);backdrop-filter:blur(4px);z-index:1000;align-items:center;justify-content:center;padding:24px">
+  <div id="modalBox" style="background:var(--surface);border:1px solid var(--border-hi);border-radius:var(--r-xl);max-width:720px;width:100%;max-height:85vh;display:flex;flex-direction:column;box-shadow:var(--shadow-lg)">
+    <div style="padding:20px 28px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between">
+      <h2 id="modalTitle" style="font-size:17px;font-weight:700">Title</h2>
+      <button onclick="closeModal()" style="color:var(--muted);font-size:20px;padding:4px 10px;border-radius:6px" onmouseover="this.style.color='var(--text)'" onmouseout="this.style.color='var(--muted)'">&#x2715;</button>
+    </div>
+    <div id="modalBody" style="padding:24px 28px;overflow-y:auto;flex:1;font-size:13px;line-height:1.7;color:var(--dim)"></div>
+    <div id="modalFooter" style="padding:16px 28px;border-top:1px solid var(--border);display:flex;gap:10px;justify-content:flex-end"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+</div>
+
+<script>
+/* ════════════════════════════════════════════════════════════
+   STATE & CONSTANTS
+   ════════════════════════════════════════════════════════════ */
+const API = location.origin;
+let sid = null;        // current scan ID
+let poll = null;       // polling interval
+let recoveredScanId = null;
+let lastTarget = '';
+let currentScanData = null;  // cached scan results for cross-page access
+let vulnFilter = 'all';
+let vulnSearchTerm = '';
+let attackModeAgreed = false; // true only after user completes the attack mode policy consent
+const esc = s => s ? s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;') : '';
+
+const STAGES = ['queued','crawling','scanning','analyzing','completed'];
+const STAGE_LABELS = {queued:'Initializing...',crawling:'Crawling endpoints...',scanning:'Running vulnerability scans...',analyzing:'Analyzing with AI...',completed:'Assessment complete!',failed:'Scan failed',cancelled:'Scan stopped by user'};
+const STAGE_PCT = {queued:5,crawling:25,scanning:50,analyzing:75,completed:100,failed:100,cancelled:100};
+
+const SEV_COLORS = {critical:'#ef4444',high:'#f97316',medium:'#eab308',low:'#3b82f6',info:'#64748b'};
+const SEV_ORDER = {critical:0,high:1,medium:2,low:3,info:4};
+
+/* ════════════════════════════════════════════════════════════
+   ROUTER — hash-based navigation
+   ════════════════════════════════════════════════════════════ */
+const ROUTES = {
+  dashboard: {title:'Security Dashboard', subtitle:'Real-time security posture overview'},
+  scan: {title:'New Scan', subtitle:'Launch a new security assessment'},
+  vulnerabilities: {title:'Vulnerabilities', subtitle:'Findings from your latest scan'},
+  reports: {title:'Reports', subtitle:'Scan history and exports'},
+  assistant: {title:'AI Assistant', subtitle:'Ask questions about your security posture'},
+};
+
+function navigate(route) {
+  if (!ROUTES[route]) route = 'dashboard';
+  location.hash = '#/' + route;
+}
+
+function handleRoute() {
+  const route = (location.hash.replace('#/','') || 'dashboard').split('?')[0];
+  const r = ROUTES[route] || ROUTES.dashboard;
+  document.getElementById('pageTitle').textContent = r.title;
+  document.getElementById('pageSubtitle').textContent = r.subtitle;
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.sb-item').forEach(i => i.classList.remove('active'));
+  const page = document.getElementById('page-' + route);
+  if (page) page.classList.add('active');
+  const navItem = document.querySelector('.sb-item[data-route="' + route + '"]');
+  if (navItem) navItem.classList.add('active');
+  // Load data for page
+  if (route === 'vulnerabilities') renderVulnsPage();
+  if (route === 'reports') { loadHistory(); toggleReportExports(); }
+}
+
+window.addEventListener('hashchange', handleRoute);
+document.querySelectorAll('.sb-item[data-route]').forEach(el => {
+  el.addEventListener('click', () => navigate(el.dataset.route));
+});
+
+/* ════════════════════════════════════════════════════════════
+   AUTH INIT
+   ════════════════════════════════════════════════════════════ */
+(async () => {
+  try {
+    const r = await fetch(API + '/auth/me', {credentials:'include'});
+    if (!r.ok) { if (r.status === 401) location.href = '/login'; return; }
+    const u = await r.json();
+    const name = u.name || u.email;
+    document.getElementById('userName').textContent = name;
+    document.getElementById('userRole').textContent = u.role;
+    document.getElementById('userAvatar').textContent = name[0].toUpperCase();
+    document.getElementById('pdName').textContent = name;
+    document.getElementById('pdEmail').textContent = u.email;
+  } catch { location.href = '/login'; return; }
+
+  // Check for interrupted scan
+  try {
+    const r = await fetch(API + '/scans/active', {credentials:'include'});
+    if (r.ok) {
+      const d = await r.json();
+      if (d.scan_id) {
+        recoveredScanId = d.scan_id;
+        document.getElementById('rbTarget').textContent = d.target_url;
+        document.getElementById('recoveryBanner').classList.add('show');
+      }
+    }
+  } catch {}
+
+  // Load most recent scan for dashboard
+  await loadLatestScan();
+  handleRoute();
+  checkHealth();
+  setInterval(checkHealth, 30000);
+})();
+
+async function loadLatestScan() {
+  try {
+    const r = await fetch(API + '/scans', {credentials:'include'});
+    if (!r.ok) return;
+    const scans = await r.json();
+    const completed = scans.filter(s => s.status === 'completed').reverse();
+    if (completed.length === 0) {
+      document.getElementById('dashWelcome').style.display = 'block';
+      document.getElementById('dashMain').style.display = 'none';
+      return;
+    }
+    document.getElementById('dashWelcome').style.display = 'none';
+    document.getElementById('dashMain').style.display = 'block';
+    // Fetch full data for the latest
+    const full = await fetch(API + '/scan/' + completed[0].scan_id, {credentials:'include'});
+    if (full.ok) {
+      currentScanData = await full.json();
+      sid = currentScanData.scan_id;
+      lastTarget = currentScanData.target_url;
+      renderDashboard(currentScanData);
+    }
+  } catch (e) { console.error(e); }
+}
+
+/* ════════════════════════════════════════════════════════════
+   GLOBAL CLICK HANDLERS
+   ════════════════════════════════════════════════════════════ */
+document.addEventListener('click', e => {
+  // Close profile dropdown on outside click
+  const d = document.getElementById('profileDrop');
+  if (d.classList.contains('show') && !e.target.closest('.sb-footer')) d.classList.remove('show');
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('targetUrl')?.addEventListener('keydown', e => { if (e.key === 'Enter') startScan(); });
+  document.getElementById('vulnSearch')?.addEventListener('input', e => { vulnSearchTerm = e.target.value.toLowerCase(); renderVulnsPage(); });
+  document.querySelectorAll('#vulnFilters .fbtn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#vulnFilters .fbtn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      vulnFilter = btn.dataset.sev;
+      renderVulnsPage();
+    });
+  });
+});
+
+/* ════════════════════════════════════════════════════════════
+   HEALTH & TOAST
+   ════════════════════════════════════════════════════════════ */
+async function checkHealth() {
+  try {
+    const r = await fetch(API + '/health');
+    const d = await r.json();
+    document.getElementById('hDot').style.background = 'var(--success)';
+    document.getElementById('hText').textContent = 'Healthy · ' + d.available_slots + ' slots';
+  } catch {
+    document.getElementById('hDot').style.background = 'var(--critical)';
+    document.getElementById('hText').textContent = 'Offline';
+  }
+}
+
+function toast(m, t='error') {
+  const e = document.getElementById('toast');
+  e.textContent = m;
+  e.className = 'toast toast-' + t + ' show';
+  setTimeout(() => e.classList.remove('show'), 3500);
+}
+
+/* ════════════════════════════════════════════════════════════
+   SCAN — launch, poll, recovery
+   ════════════════════════════════════════════════════════════ */
+function resumeScan() {
+  if (!recoveredScanId) return;
+  sid = recoveredScanId;
+  dismissRecovery();
+  navigate('scan');
+  document.getElementById('progCard').classList.add('show');
+  document.getElementById('progTarget').textContent = document.getElementById('rbTarget').textContent;
+  setProg('scanning', 50);
+  poll = setInterval(() => pollScan(sid), 2000);
+  toast('Reconnected to scan', 'success');
+}
+
+function dismissRecovery() {
+  document.getElementById('recoveryBanner').classList.remove('show');
+  recoveredScanId = null;
+}
+
+async function startScan(url) {
+  const raw = url || document.getElementById('targetUrl').value.trim();
+  if (!raw) { toast('Please enter a target URL'); return; }
+
+  // REQUIRED: authorization confirmation
+  const authConfirmed = document.getElementById('authConfirmed')?.checked;
+  if (!authConfirmed) {
+    navigate('scan');
+    toast('You must confirm authorization to scan this target');
+    const cb = document.getElementById('authConfirmed');
+    if (cb) {
+      cb.focus();
+      cb.parentElement.parentElement.style.animation = 'none';
+      setTimeout(() => { cb.parentElement.parentElement.style.animation = 'fadeIn .3s ease'; }, 10);
+    }
+    return;
+  }
+
+  navigate('scan');
+  const btn = document.getElementById('scanBtn');
+  btn.disabled = true;
+  btn.textContent = 'Starting...';
+  lastTarget = raw.includes('://') ? raw : 'https://' + raw;
+
+  const body = {
+    target_url: lastTarget,
+    scan_policy: document.getElementById('scanPolicy').value,
+    scan_mode: document.getElementById('scanMode').value,
+    max_crawl_depth: +document.getElementById('maxDepth').value || 3,
+    max_pages: +document.getElementById('maxPages').value || 50,
+    zap_enabled: document.getElementById('zapOn').checked,
+    ai_enabled: document.getElementById('aiOn').checked,
+    authorization_confirmed: document.getElementById('authConfirmed')?.checked || false,
+    attack_mode_authorized: attackModeAgreed,
+    terms_accepted: true,
+  };
+  ['authUrl','authToken','authUser','authPass'].forEach(id => {
+    const v = document.getElementById(id).value.trim();
+    if (v) body[{authUrl:'auth_url',authToken:'auth_token',authUser:'auth_username',authPass:'auth_password'}[id]] = v;
+  });
+
+  try {
+    const r = await fetch(API + '/scan', {method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify(body)});
+    if (!r.ok) {
+      const e = await r.json();
+      if (r.status === 402) {
+        toast(e.detail || 'Plan limit reached');
+        showPlans();
+      } else if (r.status === 403 && (e.detail || '').includes('Terms of Service')) {
+        toast('Please accept the Terms of Service to continue');
+        showTos(true, lastTarget);
+      } else {
+        toast(e.detail || 'Scan failed to start');
+      }
+      btn.disabled = false;
+      btn.textContent = 'Scan';
+      return;
+    }
+    const d = await r.json();
+    sid = d.scan_id;
+    dismissRecovery();
+    document.getElementById('progCard').classList.add('show');
+    document.getElementById('progTarget').textContent = raw;
+    const sb = document.getElementById('stopScanBtn');
+    if (sb) { sb.style.display = ''; sb.disabled = false; sb.textContent = '■ Stop'; }
+    setProg('queued', 5);
+    toast('Scan started', 'success');
+    poll = setInterval(() => pollScan(sid), 2000);
+    checkHealth();
+    loadUsage();
+  } catch { toast('Network error. Please check your connection.'); }
+  btn.disabled = false;
+  btn.textContent = 'Scan';
+}
+
+function rescan() {
+  if (lastTarget) startScan(lastTarget);
+  else toast('No previous target to rescan');
+}
+
+async function pollScan(id) {
+  try {
+    const r = await fetch(API + '/scan/' + id, {credentials:'include'});
+    if (!r.ok) {
+      if (r.status === 401) {
+        clearInterval(poll); poll = null;
+        toast('Session expired. Please log in again.');
+        setTimeout(() => location.href = '/login', 1500);
+      }
+      return;
+    }
+    const d = await r.json();
+    setProg(d.status, STAGE_PCT[d.status] || 50);
+    if (d.status === 'completed' || d.status === 'failed' || d.status === 'cancelled') {
+      clearInterval(poll); poll = null;
+      // Hide stop button once scan is done
+      const stopBtn = document.getElementById('stopScanBtn');
+      if (stopBtn) stopBtn.style.display = 'none';
+      setTimeout(() => {
+        document.getElementById('progCard').classList.remove('show');
+        if (d.status === 'completed') {
+          currentScanData = d;
+          sid = d.scan_id;
+          lastTarget = d.target_url;
+          renderDashboard(d);
+          document.getElementById('dashMain').style.display = 'block';
+          document.getElementById('dashWelcome').style.display = 'none';
+          navigate('dashboard');
+          toast('Scan complete · ' + d.vulnerabilities.length + ' findings', 'success');
+        } else if (d.status === 'cancelled') {
+          if (d.vulnerabilities && d.vulnerabilities.length > 0) {
+            // Show partial results on dashboard
+            currentScanData = d;
+            sid = d.scan_id;
+            lastTarget = d.target_url;
+            renderDashboard(d);
+            document.getElementById('dashMain').style.display = 'block';
+            document.getElementById('dashWelcome').style.display = 'none';
+            navigate('dashboard');
+            toast('Scan stopped · ' + d.vulnerabilities.length + ' partial findings shown', 'warning');
+          } else {
+            navigate('scan');
+            toast('Scan stopped — no findings collected yet.');
+          }
+        } else {
+          toast('Scan failed: ' + (d.errors[0] || 'Unknown error'));
+        }
+        checkHealth();
+      }, 600);
+    }
+  } catch (e) { console.error(e); }
+}
+
+async function stopScan() {
+  if (!sid) return;
+  const btn = document.getElementById('stopScanBtn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Stopping...'; }
+  try {
+    const r = await fetch(API + '/scan/' + sid, {method:'DELETE', credentials:'include'});
+    if (r.ok) {
+      const d = await r.json();
+      if (d.partial_results) {
+        toast('Scan stopped · collecting partial results…', 'warning');
+      } else {
+        toast('Scan stopped.');
+      }
+    } else if (r.status === 403) {
+      toast('Not authorized to stop this scan.');
+    } else {
+      toast('Could not stop scan — it may have already finished.');
+    }
+  } catch { toast('Network error while stopping scan.'); }
+  finally {
+    if (btn) { btn.disabled = false; btn.textContent = '■ Stop'; }
+  }
+}
+
+function setProg(s, p) {
+  document.getElementById('progBar').style.width = p + '%';
+  document.getElementById('progPhase').textContent = STAGE_LABELS[s] || s;
+  document.getElementById('progPct').textContent = p + '%';
+  const idx = STAGES.indexOf(s);
+  for (let i = 0; i < 5; i++) {
+    const dot = document.getElementById('pd' + i);
+    if (dot) dot.className = 'prog-dot' + (i < idx ? ' done' : i === idx ? ' active' : '');
+  }
+}
+
+/* ════════════════════════════════════════════════════════════
+   DASHBOARD RENDERING
+   ════════════════════════════════════════════════════════════ */
+function calcSecurityScore(summary) {
+  const s = 100 - (summary.critical * 20 + summary.high * 10 + summary.medium * 5 + summary.low * 2);
+  return Math.max(0, Math.min(100, s));
+}
+
+function scoreVerdict(score) {
+  if (score >= 90) return {label:'Excellent',cls:'vr-excellent',color:'#10b981'};
+  if (score >= 70) return {label:'Good',cls:'vr-good',color:'#3b82f6'};
+  if (score >= 50) return {label:'Fair',cls:'vr-fair',color:'#eab308'};
+  if (score >= 30) return {label:'Poor',cls:'vr-poor',color:'#f97316'};
+  return {label:'Critical',cls:'vr-critical',color:'#ef4444'};
+}
+
+function renderDashboard(d) {
+  const s = d.severity_summary;
+  const score = calcSecurityScore(s);
+  const v = scoreVerdict(score);
+
+  // Security score ring
+  const circumference = 2 * Math.PI * 80; // ~503
+  const offset = circumference - (score / 100) * circumference;
+  const ring = document.getElementById('scoreRing');
+  ring.style.stroke = v.color;
+  setTimeout(() => { ring.style.strokeDashoffset = offset; }, 100);
+  document.getElementById('scoreValue').textContent = score;
+  document.getElementById('scoreValue').style.color = v.color;
+  const verdictEl = document.getElementById('scoreVerdict');
+  verdictEl.textContent = v.label;
+  verdictEl.className = 'score-verdict ' + v.cls;
+
+  // Severity donut + legend
+  renderDonut(s);
+
+  // Metric cards
+  document.getElementById('metricsRow').innerHTML = [
+    ['mc','Critical',s.critical],['mh','High',s.high],
+    ['mm','Medium',s.medium],['ml','Low',s.low],['mi','Info',s.info]
+  ].map(([c,l,val]) => '<div class="met '+c+'"><div class="val">'+val+'</div><div class="lbl">'+l+'</div></div>').join('');
+
+  // Crawl chips
+  if (d.crawl_result) {
+    const cr = d.crawl_result;
+    document.getElementById('chipRow').innerHTML = [
+      [cr.discovered_urls.length,'Pages'],[cr.endpoints.length,'Endpoints'],
+      [cr.forms.length,'Forms'],[cr.external_urls.length,'External'],
+      [cr.crawl_duration_seconds+'s','Duration']
+    ].map(([val,lbl]) => '<div class="chip"><div class="cv">'+val+'</div><div class="cl">'+lbl+'</div></div>').join('');
+  }
+
+  // Top findings
+  renderTopFindings(d.vulnerabilities);
+
+  // OWASP breakdown
+  renderOwaspBars(d.vulnerabilities);
+
+  // AI Analysis
+  renderAIAnalysis(d.ai_analysis);
+
+  // Nav badge
+  document.getElementById('navBadge').textContent = d.vulnerabilities.length;
+  const critCount = s.critical + s.high;
+  const badge = document.getElementById('navBadge');
+  if (critCount > 0) badge.classList.add('danger');
+  else badge.classList.remove('danger');
+}
+
+/* ──── Donut chart (inline SVG) ──── */
+function renderDonut(s) {
+  const total = s.critical + s.high + s.medium + s.low + s.info;
+  document.getElementById('donutTotal').textContent = total;
+
+  const svg = document.getElementById('donutSvg');
+  const trackColor = getComputedStyle(document.documentElement).getPropertyValue('--chart-track').trim() || '#232d45';
+  svg.innerHTML = '<circle cx="80" cy="80" r="62" fill="none" stroke="' + trackColor + '" stroke-width="18"/>';
+
+  if (total === 0) {
+    document.getElementById('donutLegend').innerHTML = '<div class="empty" style="padding:20px"><p>No findings to display</p></div>';
+    return;
+  }
+
+  const segments = [
+    ['critical',s.critical,SEV_COLORS.critical],
+    ['high',s.high,SEV_COLORS.high],
+    ['medium',s.medium,SEV_COLORS.medium],
+    ['low',s.low,SEV_COLORS.low],
+    ['info',s.info,SEV_COLORS.info],
+  ].filter(seg => seg[1] > 0);
+
+  const C = 2 * Math.PI * 62;
+  let offset = 0;
+  segments.forEach(([name, count, color]) => {
+    const frac = count / total;
+    const len = frac * C;
+    const circle = document.createElementNS('http://www.w3.org/2000/svg','circle');
+    circle.setAttribute('cx','80'); circle.setAttribute('cy','80'); circle.setAttribute('r','62');
+    circle.setAttribute('fill','none'); circle.setAttribute('stroke',color);
+    circle.setAttribute('stroke-width','18');
+    circle.setAttribute('stroke-dasharray', len + ' ' + C);
+    circle.setAttribute('stroke-dashoffset', -offset);
+    circle.style.transition = 'stroke-dasharray 1s cubic-bezier(0.4,0,0.2,1)';
+    svg.appendChild(circle);
+    offset += len;
+  });
+
+  document.getElementById('donutLegend').innerHTML = [
+    ['Critical',s.critical,SEV_COLORS.critical],
+    ['High',s.high,SEV_COLORS.high],
+    ['Medium',s.medium,SEV_COLORS.medium],
+    ['Low',s.low,SEV_COLORS.low],
+    ['Info',s.info,SEV_COLORS.info],
+  ].map(([l,c,col]) => '<div class="legend-item"><div class="legend-dot" style="background:'+col+'"></div><div class="legend-label">'+l+'</div><div class="legend-count">'+c+'</div></div>').join('');
+}
+
+/* ──── Top findings ──── */
+function renderTopFindings(vulns) {
+  const top = [...vulns].sort((a,b) => (SEV_ORDER[a.severity] ?? 5) - (SEV_ORDER[b.severity] ?? 5)).slice(0, 5);
+  if (top.length === 0) {
+    document.getElementById('topFindings').innerHTML = '<div class="empty"><div class="empty-ico">&#x2713;</div><p>No findings yet</p></div>';
+    return;
+  }
+  document.getElementById('topFindings').innerHTML = top.map(v => {
+    const sev = v.severity === 'info' ? 'medium' : v.severity;
+    return '<div class="tf-item '+sev+'" onclick="navigate(\'vulnerabilities\')">'+
+      '<div class="tf-icon '+sev+'">'+v.severity[0].toUpperCase()+'</div>'+
+      '<div class="tf-body"><div class="tf-name">'+esc(v.name)+'</div><div class="tf-meta">'+esc(v.url)+'</div></div>'+
+      '<div class="tf-cvss">'+(v.cvss_score || 0).toFixed(1)+'</div>'+
+    '</div>';
+  }).join('');
+}
+
+/* ──── OWASP breakdown ──── */
+function renderOwaspBars(vulns) {
+  const counts = {};
+  vulns.forEach(v => {
+    if (v.owasp_category) counts[v.owasp_category] = (counts[v.owasp_category] || 0) + 1;
+  });
+  const sorted = Object.entries(counts).sort((a,b) => b[1] - a[1]);
+  if (sorted.length === 0) {
+    document.getElementById('owaspBars').innerHTML = '<div class="empty"><p>No OWASP-mapped findings</p></div>';
+    return;
+  }
+  const max = sorted[0][1];
+  document.getElementById('owaspBars').innerHTML = sorted.map(([cat, n]) => {
+    const pct = (n / max) * 100;
+    return '<div class="owasp-row"><div class="owasp-label">'+esc(cat)+'</div>'+
+      '<div class="owasp-bar-wrap"><div class="owasp-bar-fill" style="width:'+pct+'%"></div></div>'+
+      '<div class="owasp-count">'+n+'</div></div>';
+  }).join('');
+}
+
+/* ──── AI Analysis rendering ──── */
+function renderAIAnalysis(ai) {
+  if (!ai || !ai.summary) { document.getElementById('aiArea').innerHTML = ''; return; }
+  let h = '';
+  h += aiBlock('AI Security Summary',
+    '<div class="risk-tag rt-'+ai.risk_rating+'">'+ai.risk_rating+' Risk</div><p>'+esc(ai.summary)+'</p>', true);
+  if (ai.attacker_narrative)
+    h += aiBlock('Attacker Narrative', '<div class="narrative">'+esc(ai.attacker_narrative)+'</div>');
+  if (ai.attack_chains?.length)
+    h += aiBlock('Attack Chains', '<ul>'+ai.attack_chains.map(c=>'<li>'+esc(c)+'</li>').join('')+'</ul>');
+  if (ai.quick_wins?.length)
+    h += aiBlock('Quick Wins', '<ul>'+ai.quick_wins.map(w=>'<li class="green">'+esc(w)+'</li>').join('')+'</ul>');
+  if (ai.missed_attack_surfaces?.length)
+    h += aiBlock('Missed Attack Surfaces', '<ul>'+ai.missed_attack_surfaces.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ul>');
+  if (ai.suggested_next_tests?.length)
+    h += aiBlock('Recommended Next Steps', '<ul>'+ai.suggested_next_tests.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ul>');
+  if (ai.payload_ideas?.length)
+    h += aiBlock('Safe Payload Ideas', '<ul>'+ai.payload_ideas.map(s=>'<li class="mono">'+esc(s)+'</li>').join('')+'</ul>');
+  document.getElementById('aiArea').innerHTML = h;
+}
+
+function aiBlock(title, body, open = false) {
+  return '<div class="ai-block"><div class="ai-hdr'+(open?' open':'')+'" onclick="toggleAi(this)">'+
+    '<h3>'+title+'</h3><span class="arr">&#x25BC;</span></div>'+
+    '<div class="ai-body'+(open?' open':'')+'">'+body+'</div></div>';
+}
+function toggleAi(el) { el.classList.toggle('open'); el.nextElementSibling.classList.toggle('open'); }
+
+/* ════════════════════════════════════════════════════════════
+   VULNERABILITIES PAGE
+   ════════════════════════════════════════════════════════════ */
+function renderVulnsPage() {
+  const tb = document.getElementById('vBody');
+  if (!currentScanData || !currentScanData.vulnerabilities.length) {
+    tb.innerHTML = '<tr><td colspan="6"><div class="empty"><div class="empty-ico">&#x2713;</div><p>No vulnerabilities found. Start a scan to see results.</p></div></td></tr>';
+    return;
+  }
+  let list = [...currentScanData.vulnerabilities];
+  if (vulnFilter !== 'all') list = list.filter(v => v.severity === vulnFilter);
+  if (vulnSearchTerm) {
+    list = list.filter(v =>
+      (v.name || '').toLowerCase().includes(vulnSearchTerm) ||
+      (v.url || '').toLowerCase().includes(vulnSearchTerm) ||
+      (v.parameter || '').toLowerCase().includes(vulnSearchTerm) ||
+      (v.category || '').toLowerCase().includes(vulnSearchTerm)
+    );
+  }
+  list.sort((a,b) => (SEV_ORDER[a.severity] ?? 5) - (SEV_ORDER[b.severity] ?? 5));
+  if (list.length === 0) {
+    tb.innerHTML = '<tr><td colspan="6"><div class="empty"><p>No matches for current filters</p></div></td></tr>';
+    return;
+  }
+  tb.innerHTML = '';
+  list.forEach((v, i) => {
+    const tr = document.createElement('tr');
+    tr.onclick = () => toggleV(i);
+    const conf = (v.confidence || 'medium').toLowerCase();
+    const confLabel = conf.charAt(0).toUpperCase() + conf.slice(1);
+    const confBadge = '<span class="conf conf-'+conf+'">'+confLabel+'</span>';
+    tr.innerHTML =
+      '<td><span class="pill p-'+v.severity+'">'+v.severity+'</span><br>'+confBadge+'</td>'+
+      '<td><span class="vn">'+esc(v.name)+'</span>'+(v.owasp_category?'<br><span style="font-size:10px;color:var(--muted);margin-top:4px;display:inline-block">'+esc(v.owasp_category)+'</span>':'')+'</td>'+
+      '<td><span class="vu">'+esc(v.url)+'</span></td>'+
+      '<td><span class="mono" style="font-size:12px;font-weight:700">'+(v.cvss_score || 0).toFixed(1)+'</span></td>'+
+      '<td><span class="vs">'+esc(v.scanner)+'</span></td>'+
+      '<td style="color:var(--muted);font-size:11px">&#x25BE;</td>';
+    tb.appendChild(tr);
+    const dr = document.createElement('tr');
+    dr.className = 'det-row';
+    const confWarning = conf === 'low'
+      ? '<div class="conf-warn conf-warn-low">&#x26A0; <strong>Low Confidence Finding.</strong> This detection may be a false positive. Manually verify before acting on it.</div>'
+      : conf === 'medium'
+      ? '<div class="conf-warn conf-warn-med">&#x2139; <strong>Medium Confidence Finding.</strong> Detection heuristic triggered but should be manually verified in some cases.</div>'
+      : '<div class="conf-warn conf-warn-high">&#x2713; <strong>High Confidence Finding.</strong> Detection confirmed via deterministic signal (error pattern, marker reflection, or known signature).</div>';
+    dr.innerHTML = '<td colspan="6"><div class="det" id="vd'+i+'">'+
+      confWarning +
+      dF('Category',v.category)+dF('OWASP',v.owasp_category)+dF('CWE',v.cwe_id)+
+      dF('CVSS',v.cvss_score?v.cvss_score+' ('+v.cvss_vector+')':'')+
+      dF('Confidence',confLabel)+
+      dF('Parameter',v.parameter)+dF('Payload',v.payload,1)+dF('Evidence',v.evidence,1)+
+      dF('Description',v.description)+dF('Impact',v.impact)+dF('Remediation',v.recommendation)+
+      '<button class="explain-btn" onclick="event.stopPropagation();explainVuln('+i+')">&#x2732; Ask AI to explain</button>'+
+      '</div></td>';
+    tb.appendChild(dr);
+  });
+}
+
+function dF(l, v, c=0) {
+  if (!v) return '';
+  return '<div class="df"><div class="dl">'+l+'</div><div class="dv'+(c?' code':'')+'">'+esc(String(v))+'</div></div>';
+}
+function toggleV(i) { document.getElementById('vd'+i).classList.toggle('open'); }
+
+function explainVuln(idx) {
+  if (!currentScanData) return;
+  const list = [...currentScanData.vulnerabilities].sort((a,b) => (SEV_ORDER[a.severity] ?? 5) - (SEV_ORDER[b.severity] ?? 5));
+  let filtered = list;
+  if (vulnFilter !== 'all') filtered = filtered.filter(v => v.severity === vulnFilter);
+  if (vulnSearchTerm) filtered = filtered.filter(v =>
+    (v.name || '').toLowerCase().includes(vulnSearchTerm) ||
+    (v.url || '').toLowerCase().includes(vulnSearchTerm)
+  );
+  const v = filtered[idx];
+  if (!v) return;
+  openChat();
+  chatMessage('user', 'Explain this vulnerability: ' + v.name);
+  const explain = '<strong>' + esc(v.name) + '</strong><br><br>'+
+    '<strong>Severity:</strong> ' + v.severity.toUpperCase() + ' (CVSS ' + (v.cvss_score || 0).toFixed(1) + ')<br>'+
+    '<strong>What it is:</strong> ' + esc((v.description || '').substring(0, 400)) + '<br><br>'+
+    '<strong>Impact:</strong> ' + esc((v.impact || 'Not specified').substring(0, 300)) + '<br><br>'+
+    '<strong>Fix:</strong> ' + esc((v.recommendation || 'Not specified').substring(0, 400));
+  setTimeout(() => chatMessage('bot', explain), 400);
+}
+
+/* ════════════════════════════════════════════════════════════
+   REPORTS PAGE
+   ════════════════════════════════════════════════════════════ */
+function toggleReportExports() {
+  document.getElementById('reportExports').style.display = currentScanData ? 'block' : 'none';
+}
+
+function downloadJSON() { if (sid) window.open(API + '/scan/' + sid, '_blank'); }
+function downloadPDF() { if (sid) window.open(API + '/scan/' + sid + '/pdf', '_blank'); }
+function downloadHTML() { if (sid) window.open(API + '/scan/' + sid + '/html', '_blank'); }
+
+async function loadHistory() {
+  try {
+    const r = await fetch(API + '/scans', {credentials:'include'});
+    if (!r.ok) return;
+    const s = await r.json();
+    const tb = document.getElementById('hBody');
+    if (!s.length) {
+      tb.innerHTML = '<tr><td colspan="4"><div class="empty"><div class="empty-ico">&#x25A1;</div><p>No scans yet. Start your first scan.</p></div></td></tr>';
+      return;
+    }
+    tb.innerHTML = '';
+    s.reverse().forEach(scan => {
+      const tr = document.createElement('tr');
+      tr.onclick = () => loadScan(scan.scan_id);
+      tr.innerHTML =
+        '<td class="mono" style="font-size:11px">'+scan.scan_id+'</td>'+
+        '<td>'+esc(scan.target_url)+'</td>'+
+        '<td><span class="st st-'+scan.status+'">'+scan.status+'</span></td>'+
+        '<td>'+scan.vulnerabilities_found+'</td>';
+      tb.appendChild(tr);
+    });
+  } catch (e) { console.error(e); }
+}
+
+async function loadScan(id) {
+  try {
+    const r = await fetch(API + '/scan/' + id, {credentials:'include'});
+    if (!r.ok) return;
+    const d = await r.json();
+    sid = id;
+    if (d.status === 'completed') {
+      currentScanData = d;
+      lastTarget = d.target_url;
+      renderDashboard(d);
+      toggleReportExports();
+      navigate('dashboard');
+    } else if (d.status === 'failed') {
+      toast('This scan failed: ' + (d.errors[0] || 'Unknown'));
+    } else {
+      navigate('scan');
+      document.getElementById('progCard').classList.add('show');
+      document.getElementById('progTarget').textContent = d.target_url;
+      setProg(d.status, STAGE_PCT[d.status] || 50);
+      if (!poll) poll = setInterval(() => pollScan(id), 2000);
+    }
+  } catch { toast('Failed to load scan'); }
+}
+
+/* ════════════════════════════════════════════════════════════
+   THEME
+   ════════════════════════════════════════════════════════════ */
+function toggleTheme() {
+  const current = document.documentElement.getAttribute('data-theme') || 'dark';
+  const next = current === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  try { localStorage.setItem('autosec-theme', next); } catch {}
+  // Redraw any charts that baked colors in on first render
+  try { if (typeof refreshCharts === 'function') refreshCharts(); } catch {}
+  try { if (typeof currentScanData !== 'undefined' && currentScanData) renderDonut(currentScanData.summary); } catch {}
+}
+
+/* ════════════════════════════════════════════════════════════
+   LOGOUT
+   ════════════════════════════════════════════════════════════ */
+async function logout() {
+  try { await fetch(API + '/auth/logout', {method:'POST',credentials:'include'}); } catch {}
+  location.href = '/login';
+}
+
+/* ════════════════════════════════════════════════════════════
+   AI CHAT ASSISTANT — rule-based
+   ════════════════════════════════════════════════════════════ */
+function _chatWelcome() {
+  const hasScan = !!currentScanData;
+  chatMessage('bot',
+    "Hi! I'm your <strong>Wardyn Security Assistant</strong> powered by Claude AI. ✦<br><br>" +
+    (hasScan
+      ? "I have your latest scan results loaded. Ask me about your findings, vulnerabilities, remediation steps, or any web security topic."
+      : "Run a scan first to get contextual insights — or ask me about XSS, SQLi, OWASP Top 10, security headers, CVEs, and more.")
+  );
+}
+
+function toggleChat() {
+  const panel = document.getElementById('chatPanel');
+  const isOpen = panel.classList.toggle('show');
+  if (isOpen && document.getElementById('chatMessages').children.length === 0) {
+    _chatWelcome();
+  }
+}
+
+function openChat() {
+  document.getElementById('chatPanel').classList.add('show');
+  if (document.getElementById('chatMessages').children.length === 0) _chatWelcome();
+}
+
+function chatMessage(role, html) {
+  const box = document.getElementById('chatMessages');
+  const msg = document.createElement('div');
+  msg.className = 'chat-msg ' + role;
+  msg.innerHTML = html;
+  box.appendChild(msg);
+  box.scrollTop = box.scrollHeight;
+}
+
+// ── AI Chat state ─────────────────────────────────────────────────
+let chatHistory = [];   // [{role:'user'|'assistant', content:str}]
+let chatBusy = false;
+
+function _buildScanContext() {
+  if (!currentScanData) return null;
+  const d = currentScanData;
+  return {
+    target_url: d.target_url || '',
+    severity_summary: d.severity_summary || {},
+    vulnerabilities: (d.vulnerabilities || []).slice(0, 15).map(v => ({
+      name: v.name, severity: v.severity, url: v.url,
+      parameter: v.parameter, cvss_score: v.cvss_score,
+      impact: (v.impact || '').substring(0, 200),
+      recommendation: (v.recommendation || '').substring(0, 200),
+    })),
+    ai_analysis: d.ai_analysis ? {
+      summary: d.ai_analysis.summary,
+      risk_rating: d.ai_analysis.risk_rating,
+    } : null,
+  };
+}
+
+function _chatTyping() {
+  const el = document.createElement('div');
+  el.className = 'chat-msg bot';
+  el.id = 'chatTyping';
+  el.innerHTML = '<span style="display:inline-flex;gap:4px;align-items:center">'
+    + '<span style="width:6px;height:6px;background:var(--muted);border-radius:50%;animation:pulse 1s infinite"></span>'
+    + '<span style="width:6px;height:6px;background:var(--muted);border-radius:50%;animation:pulse 1s .2s infinite"></span>'
+    + '<span style="width:6px;height:6px;background:var(--muted);border-radius:50%;animation:pulse 1s .4s infinite"></span>'
+    + '</span>';
+  const msgs = document.getElementById('chatMessages');
+  msgs.appendChild(el);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function _removeTyping() {
+  document.getElementById('chatTyping')?.remove();
+}
+
+async function _sendToAI(text) {
+  if (chatBusy) return;
+  chatBusy = true;
+
+  const sendBtn = document.getElementById('chatSendBtn');
+  if (sendBtn) { sendBtn.disabled = true; sendBtn.style.opacity = '0.4'; }
+
+  _chatTyping();
+
+  try {
+    const r = await fetch(API + '/chat', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      credentials: 'include',
+      body: JSON.stringify({
+        message: text,
+        history: chatHistory.slice(-10),
+        scan_context: _buildScanContext(),
+      }),
+    });
+    _removeTyping();
+
+    if (!r.ok) throw new Error('Chat API error ' + r.status);
+    const d = await r.json();
+    const reply = d.reply || 'Sorry, I could not generate a response.';
+
+    // Add AI badge if Claude answered
+    const badge = d.used_ai
+      ? ' <span style="font-size:10px;opacity:.55;margin-left:4px">✦ Claude</span>'
+      : '';
+    chatMessage('bot', reply + badge);
+
+    // Update history
+    chatHistory.push({role: 'user', content: text});
+    chatHistory.push({role: 'assistant', content: reply});
+    if (chatHistory.length > 20) chatHistory = chatHistory.slice(-20);
+
+  } catch (e) {
+    _removeTyping();
+    chatMessage('bot', 'Connection error. Please try again.');
+  } finally {
+    chatBusy = false;
+    if (sendBtn) { sendBtn.disabled = false; sendBtn.style.opacity = ''; }
+  }
+}
+
+function chatAsk(action) {
+  const q = {
+    score: 'Explain my security score',
+    priority: 'What should I fix first?',
+    risk: "What's my biggest risk?",
+    summary: 'Give me a scan summary',
+    owasp: 'Which OWASP Top 10 issues did we find?',
+    chain: 'Are there any attack chains I should worry about?',
+  }[action];
+  if (!q) return;
+  chatMessage('user', q);
+  _sendToAI(q);
+}
+
+function chatSubmit() {
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if (!text || chatBusy) return;
+  chatMessage('user', esc(text));
+  input.value = '';
+  _sendToAI(text);
+}
+
+/* ════════════════════════════════════════════════════════════
+   MODAL (ToS + Plans) + USAGE TRACKING
+   ════════════════════════════════════════════════════════════ */
+let currentUsage = null;
+let runtimeConfig = { subscription_enabled: false, auth_enabled: true, env: 'development' };
+
+async function loadRuntimeConfig() {
+  try {
+    const r = await fetch(API + '/config', {credentials:'include'});
+    if (r.ok) runtimeConfig = await r.json();
+  } catch (e) { /* keep defaults */ }
+  // Hide subscription UI entirely when disabled
+  if (!runtimeConfig.subscription_enabled) {
+    const myPlan = document.getElementById('myPlanItem');
+    if (myPlan) myPlan.style.display = 'none';
+    const upgradeLink = document.getElementById('upgradeLink');
+    if (upgradeLink) upgradeLink.style.display = 'none';
+  }
+}
+
+async function loadUsage() {
+  try {
+    const r = await fetch(API + '/me/usage', {credentials:'include'});
+    if (!r.ok) return;
+    const d = await r.json();
+    currentUsage = d;
+    document.getElementById('planBox').style.display = 'block';
+    document.getElementById('planName').textContent = d.plan_display || d.plan || 'Free';
+    const used = d.scans_used || 0;
+    const unlimited = (d.scans_limit == null) || !runtimeConfig.subscription_enabled;
+    if (unlimited) {
+      document.getElementById('planBar').style.width = '100%';
+      document.getElementById('planBar').style.background = 'var(--success, #10b981)';
+      document.getElementById('planUsage').textContent = used + ' scans (unmetered)';
+    } else {
+      const limit = d.scans_limit || 5;
+      const pct = Math.min(100, (used / limit) * 100);
+      document.getElementById('planBar').style.width = pct + '%';
+      document.getElementById('planUsage').textContent = used + '/' + limit + ' scans';
+      if (pct >= 90) document.getElementById('planBar').style.background = 'var(--critical)';
+      else if (pct >= 70) document.getElementById('planBar').style.background = 'var(--high)';
+    }
+    // Prompt ToS only when subscription/billing flow is active
+    if (runtimeConfig.subscription_enabled && !d.tos_accepted && d.plan !== 'dev') {
+      setTimeout(() => showTos(true), 800);
+    }
+  } catch (e) { console.error('loadUsage:', e); }
+}
+
+function openModal(title, bodyHtml, footerHtml) {
+  document.getElementById('modalTitle').innerHTML = title;
+  document.getElementById('modalBody').innerHTML = bodyHtml;
+  document.getElementById('modalFooter').innerHTML = footerHtml || '';
+  const overlay = document.getElementById('modalOverlay');
+  overlay.style.display = 'flex';
+}
+function closeModal() {
+  document.getElementById('modalOverlay').style.display = 'none';
+}
+document.getElementById('modalOverlay').addEventListener('click', e => {
+  if (e.target.id === 'modalOverlay') closeModal();
+});
+
+function showAttackModeConsent() {
+  const body = `
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;padding:14px 16px;
+      background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.3);border-radius:10px">
+      <span style="font-size:28px;flex-shrink:0">&#9888;&#65039;</span>
+      <div>
+        <div style="font-size:13px;font-weight:700;color:#ef4444;margin-bottom:4px">Full Penetration-Test Mode</div>
+        <div style="font-size:12px;color:var(--dim);line-height:1.6">
+          Attack mode sends real exploit payloads against the target. Only use on systems you own or have <strong style="color:var(--text)">explicit written authorization</strong> to test.
+        </div>
+      </div>
+    </div>
+
+    <div style="font-size:12px;color:var(--dim);margin-bottom:14px;font-weight:600;text-transform:uppercase;letter-spacing:.5px">
+      What attack mode enables:
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:20px;font-size:12px">
+      ${[
+        ['&#x1F4A3;', 'Blind & time-based SQLi', 'SLEEP(5) / WAITFOR DELAY payloads'],
+        ['&#x1F511;', 'Default credential testing', 'admin/admin, root/root, 20+ pairs'],
+        ['&#x1F4C2;', 'File upload exploitation', 'Uploads .php/.jsp/.aspx test shells'],
+        ['&#x2601;&#xFE0F;', 'Cloud metadata SSRF', 'AWS/GCP/Azure IMDSv2 probes'],
+        ['&#x23F1;&#xFE0F;', 'Time-based command injection', 'sleep / timeout delay confirmation'],
+        ['&#x1F50D;', 'Extended rate-limit testing', '15 rapid requests per endpoint'],
+      ].map(([icon, title, desc]) =>
+        `<div style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:10px 12px">
+          <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px">
+            <span>${icon}</span>
+            <span style="font-weight:600;color:var(--text)">${title}</span>
+          </div>
+          <div style="color:var(--muted);font-size:11px">${desc}</div>
+        </div>`
+      ).join('')}
+    </div>
+
+    <div style="font-size:12px;color:var(--dim);margin-bottom:12px;font-weight:600;text-transform:uppercase;letter-spacing:.5px">
+      You must confirm all three statements:
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;font-size:12.5px;color:var(--dim);line-height:1.6;
+        background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:12px 14px">
+        <input type="checkbox" id="attackCb1" style="margin-top:2px;accent-color:#ef4444;width:15px;height:15px;flex-shrink:0"/>
+        <span>I <strong style="color:var(--text)">own this system or have explicit written authorization</strong> from the system owner to perform penetration testing. I am not targeting a system I do not have permission to test.</span>
+      </label>
+      <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;font-size:12.5px;color:var(--dim);line-height:1.6;
+        background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:12px 14px">
+        <input type="checkbox" id="attackCb2" style="margin-top:2px;accent-color:#ef4444;width:15px;height:15px;flex-shrink:0"/>
+        <span>I understand that attack mode sends <strong style="color:var(--text)">real exploit payloads</strong> including credential brute-force, file uploads, and time-based injections that may cause disruption to unstable or production systems.</span>
+      </label>
+      <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;font-size:12.5px;color:var(--dim);line-height:1.6;
+        background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:12px 14px">
+        <input type="checkbox" id="attackCb3" style="margin-top:2px;accent-color:#ef4444;width:15px;height:15px;flex-shrink:0"/>
+        <span>I accept <strong style="color:var(--text)">sole legal responsibility</strong> for this scan. Unauthorized use of attack mode may violate the Computer Fraud and Abuse Act (CFAA), GDPR, and other applicable laws.</span>
+      </label>
+    </div>
+  `;
+  const footer = `
+    <button class="dl-btn" onclick="_cancelAttackMode()">Cancel</button>
+    <button id="attackConfirmBtn" onclick="_confirmAttackMode()"
+      style="background:linear-gradient(135deg,#ef4444,#dc2626);color:#fff;border:none;
+        border-radius:8px;padding:10px 22px;font-size:13px;font-weight:700;cursor:pointer;
+        opacity:0.4;pointer-events:none;transition:opacity .2s"
+      disabled>
+      I Agree — Enable Attack Mode
+    </button>
+  `;
+  openModal('&#x26A0;&#xFE0F;&nbsp; Attack Mode Authorization Required', body, footer);
+
+  // Enable confirm button only when all 3 boxes are checked
+  ['attackCb1','attackCb2','attackCb3'].forEach(id => {
+    document.getElementById(id).addEventListener('change', () => {
+      const allChecked = ['attackCb1','attackCb2','attackCb3'].every(i => document.getElementById(i).checked);
+      const btn = document.getElementById('attackConfirmBtn');
+      btn.disabled = !allChecked;
+      btn.style.opacity = allChecked ? '1' : '0.4';
+      btn.style.pointerEvents = allChecked ? '' : 'none';
+    });
+  });
+}
+
+function _confirmAttackMode() {
+  attackModeAgreed = true;
+  closeModal();
+  toast('Attack mode enabled — use responsibly', 'warning');
+  const sel = document.getElementById('scanMode');
+  if (sel) {
+    sel.style.borderColor = 'rgba(239,68,68,0.6)';
+    sel.style.color = '#ef4444';
+    sel.style.fontWeight = '700';
+  }
+  const banner = document.getElementById('attackModeBanner');
+  if (banner) banner.style.display = 'flex';
+}
+
+function _cancelAttackMode() {
+  attackModeAgreed = false;
+  closeModal();
+  const sel = document.getElementById('scanMode');
+  if (sel) {
+    sel.value = 'moderate';
+    sel.style.borderColor = '';
+    sel.style.color = '';
+    sel.style.fontWeight = '';
+  }
+  const banner = document.getElementById('attackModeBanner');
+  if (banner) banner.style.display = 'none';
+}
+
+// Tracks which scan URL (if any) should auto-start after acceptance.
+let _tosPendingTarget = null;
+// Prevents double-clicks on "I Agree".
+let _tosInFlight = false;
+
+async function showTos(requireAccept = false, pendingTarget = null) {
+  _tosPendingTarget = pendingTarget;
+  try {
+    const r = await fetch(API + '/legal/tos');
+    const d = await r.json();
+
+    const termsPre = '<pre style="white-space:pre-wrap;font-family:inherit;font-size:12px;line-height:1.7;color:var(--dim);margin:0 0 16px">' + esc(d.text) + '</pre>';
+
+    // Accept-required body: terms + acceptance checkbox + hint
+    const acceptanceUI = `
+      <label id="tosAcceptLabel" style="
+        display:flex;align-items:flex-start;gap:12px;padding:14px 16px;
+        background:rgba(37,99,235,0.06);border:1px solid rgba(37,99,235,0.22);
+        border-radius:10px;cursor:pointer;font-size:13px;color:var(--text);
+        transition:background .15s ease,border-color .15s ease">
+        <input type="checkbox" id="tosAcceptCb" style="margin-top:2px;flex-shrink:0;width:16px;height:16px;cursor:pointer;accent-color:#2563eb"
+          onchange="_onTosCheck(this.checked)" />
+        <span>
+          I have read and accept the
+          <strong style="color:var(--text)">Terms of Service (v${esc(d.version)})</strong>.
+          I understand that I am responsible for ensuring I have authorization to scan any target I submit.
+        </span>
+      </label>
+      <div id="tosHint" style="margin-top:10px;font-size:12px;color:#ef4444;display:none">
+        &#x26A0;&#xFE0F;&nbsp; You must accept the Terms to continue.
+      </div>
+      <div id="tosError" style="margin-top:10px;padding:10px 12px;font-size:12px;color:#fca5a5;
+        background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.25);border-radius:8px;display:none"></div>
+    `;
+
+    const body = requireAccept
+      ? '<div style="max-height:45vh;overflow-y:auto;padding-right:8px">' + termsPre + '</div>' + acceptanceUI
+      : termsPre;
+
+    const footer = requireAccept
+      ? '<button id="tosLaterBtn" class="dl-btn" onclick="closeModal()">Later</button>' +
+        '<button id="tosAgreeBtn" class="scan-btn" style="padding:10px 24px;opacity:.4;cursor:not-allowed" disabled onclick="acceptTos()">I Agree &amp; Continue</button>'
+      : '<button class="dl-btn" onclick="closeModal()">Close</button>';
+
+    openModal('Terms of Service — v' + d.version, body, footer);
+  } catch (e) {
+    toast('Failed to load Terms of Service');
+  }
+}
+
+// Enable/disable the "I Agree" button based on checkbox state.
+function _onTosCheck(checked) {
+  const btn = document.getElementById('tosAgreeBtn');
+  const hint = document.getElementById('tosHint');
+  if (!btn) return;
+  if (checked) {
+    btn.disabled = false;
+    btn.style.opacity = '1';
+    btn.style.cursor = 'pointer';
+    if (hint) hint.style.display = 'none';
+  } else {
+    btn.disabled = true;
+    btn.style.opacity = '.4';
+    btn.style.cursor = 'not-allowed';
+  }
+}
+
+async function acceptTos() {
+  if (_tosInFlight) return;
+
+  const cb   = document.getElementById('tosAcceptCb');
+  const btn  = document.getElementById('tosAgreeBtn');
+  const hint = document.getElementById('tosHint');
+  const err  = document.getElementById('tosError');
+
+  if (cb && !cb.checked) {
+    if (hint) hint.style.display = 'block';
+    if (cb)   cb.focus();
+    return;
+  }
+
+  _tosInFlight = true;
+  if (err) err.style.display = 'none';
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Recording…';
+    btn.style.opacity = '.7';
+    btn.style.cursor = 'wait';
+  }
+
+  try {
+    const r = await fetch(API + '/auth/accept-tos', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ version: '1.0' }),
+    });
+    if (!r.ok) {
+      let msg = 'Failed to record acceptance. Please try again.';
+      try { const e = await r.json(); msg = e.detail || msg; } catch {}
+      if (err) { err.textContent = msg; err.style.display = 'block'; }
+      if (btn) { btn.disabled = false; btn.textContent = 'I Agree & Continue'; btn.style.opacity = '1'; btn.style.cursor = 'pointer'; }
+      _tosInFlight = false;
+      return;
+    }
+
+    toast('Terms accepted', 'success');
+    closeModal();
+    loadUsage();
+
+    // Auto-resume any scan that was blocked by the ToS gate.
+    const pending = _tosPendingTarget;
+    _tosPendingTarget = null;
+    if (pending) {
+      setTimeout(() => startScan(pending), 150);
+    }
+  } catch {
+    if (err) { err.textContent = 'Network error. Check your connection and try again.'; err.style.display = 'block'; }
+    if (btn) { btn.disabled = false; btn.textContent = 'I Agree & Continue'; btn.style.opacity = '1'; btn.style.cursor = 'pointer'; }
+  } finally {
+    _tosInFlight = false;
+  }
+}
+
+async function showPlans() {
+  if (!runtimeConfig.subscription_enabled) {
+    openModal(
+      'Subscription',
+      '<div style="padding:20px;text-align:center;color:var(--dim);line-height:1.7;font-size:13px">' +
+      '<div style="font-size:32px;margin-bottom:12px">&#x1F6E0;</div>' +
+      '<div style="font-weight:700;font-size:15px;color:var(--text);margin-bottom:8px">Development Mode</div>' +
+      'Subscription features will be available in the production version.<br>' +
+      'All capabilities are currently unlocked for development and testing.' +
+      '</div>',
+      '<button class="dl-btn" onclick="closeModal()">Close</button>'
+    );
+    return;
+  }
+  try {
+    const r = await fetch(API + '/plans');
+    const plans = await r.json();
+    const current = currentUsage?.plan || 'free';
+    const body = '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px">' +
+      Object.entries(plans).map(([key, p]) => {
+        const price = p.price_per_month_cents === 0 ? 'Free' : '$' + (p.price_per_month_cents / 100).toFixed(0) + '/mo';
+        const isCurrent = key === current;
+        const border = isCurrent ? 'border:2px solid var(--primary)' : 'border:1px solid var(--border)';
+        return '<div style="background:var(--bg2);'+border+';border-radius:var(--r);padding:20px">' +
+          '<div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;font-weight:700">' + esc(p.display_name) + '</div>' +
+          '<div style="font-size:28px;font-weight:900;margin:8px 0">' + price + '</div>' +
+          '<div style="font-size:11px;color:var(--dim);margin-bottom:14px">' + p.scans_per_month + ' scans/mo</div>' +
+          '<ul style="list-style:none;padding:0;font-size:11px;color:var(--dim);line-height:1.9">' +
+            p.features.map(f => '<li>&#x2713; ' + esc(f) + '</li>').join('') +
+          '</ul>' +
+          (isCurrent ? '<div style="margin-top:14px;padding:8px;background:rgba(59,130,246,0.1);border-radius:6px;text-align:center;font-size:11px;color:var(--primary-h);font-weight:600">Current Plan</div>' : '') +
+        '</div>';
+      }).join('') + '</div>';
+    openModal('Subscription Plans', body, '<button class="dl-btn" onclick="closeModal()">Close</button>');
+  } catch { toast('Failed to load plans'); }
+}
+
+// Load runtime config, then usage
+setTimeout(async () => { await loadRuntimeConfig(); loadUsage(); }, 500);
+
+// ── Attack mode dropdown gate ──────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  const modeSelect = document.getElementById('scanMode');
+  if (!modeSelect) return;
+  modeSelect.addEventListener('change', () => {
+    if (modeSelect.value === 'attack') {
+      if (!attackModeAgreed) {
+        showAttackModeConsent();
+      }
+    } else {
+      // User switched away from attack — reset consent + styling
+      attackModeAgreed = false;
+      modeSelect.style.borderColor = '';
+      modeSelect.style.color = '';
+      modeSelect.style.fontWeight = '';
+      const banner = document.getElementById('attackModeBanner');
+      if (banner) banner.style.display = 'none';
+    }
+  });
+});
+</script>
+</body>
+</html>

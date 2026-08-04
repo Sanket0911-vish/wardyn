@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wardyn - Sign In</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNDAgMjQwIj4KICA8cG9seWdvbiBwb2ludHM9IjYwLDIwIDE4MCwyMCAyMjAsNjAgMjIwLDE4MCAxODAsMjIwIDYwLDIyMCAyMCwxODAgMjAsNjAiIGZpbGw9IiMxRTExNDciLz4KICA8cG9seWdvbiBwb2ludHM9IjY4LDM0IDE3MiwzNCAyMDYsNjggMjA2LDE3MiAxNzIsMjA2IDY4LDIwNiAzNCwxNzIgMzQsNjgiIGZpbGw9IiM1QjNERTAiLz4KICA8cG9seWdvbiBwb2ludHM9IjY4LDM0IDE3MiwzNCAxMjAsOTUiIGZpbGw9IiNBNzhCRkEiLz4KICA8Y2lyY2xlIGN4PSIyMDYiIGN5PSI2OCIgcj0iNiIgZmlsbD0iI0E3OEJGQSIvPgogIDxwYXRoIGQ9Ik05NywxMDggTDk3LDg2IFE5Nyw1NCAxMjAsNTQgUTE0Myw1NCAxNDMsODYgTDE0MywxMDgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI0YzRUVGRiIgc3Ryb2tlLXdpZHRoPSIxNyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgPHJlY3QgeD0iODIiIHk9IjEwMCIgd2lkdGg9Ijc2IiBoZWlnaHQ9IjY0IiByeD0iMTIiIGZpbGw9IiNGM0VFRkYiLz4KICA8cGF0aCBkPSJNOTAsMTA4IEwxMDMsMTUwIEwxMjAsMTI0IEwxMzcsMTUwIEwxNTAsMTA4IiBmaWxsPSJub25lIiBzdHJva2U9IiM1QjNERTAiIHN0cm9rZS13aWR0aD0iMTMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgo8L3N2Zz4="/>
+<script>
+  (function () {
+    try {
+      var saved = localStorage.getItem('autosec-theme');
+      document.documentElement.setAttribute('data-theme', saved === 'light' ? 'light' : 'dark');
+    } catch (e) { document.documentElement.setAttribute('data-theme', 'dark'); }
+  })();
+</script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0f172a;--surface:#1e293b;--surface2:#334155;--border:#475569;--text:#f1f5f9;--dim:#94a3b8;--muted:#64748b;--primary:#2563eb;--purple:#7c3aed;--gradient:linear-gradient(135deg,#2563eb,#7c3aed);--danger:#ef4444;--success:#22c55e;--glow:0 0 40px rgba(37,99,235,0.15)}
+:root[data-theme="light"]{--bg:#f1f5f9;--surface:#ffffff;--surface2:#e2e8f0;--border:#cbd5e1;--text:#0f172a;--dim:#475569;--muted:#64748b}
+html,body{transition:background-color .25s ease, color .25s ease}
+body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;display:flex}
+.theme-toggle-login{position:fixed;top:20px;right:20px;width:38px;height:38px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--dim);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .2s;z-index:100}
+.theme-toggle-login:hover{border-color:var(--primary);color:var(--primary)}
+.theme-toggle-login svg{width:18px;height:18px}
+.theme-toggle-login .icon-moon{display:none}
+:root[data-theme="light"] .theme-toggle-login .icon-sun{display:none}
+:root[data-theme="light"] .theme-toggle-login .icon-moon{display:block}
+/* Brand panel always has dark bg — lock its CSS vars to dark-theme values so
+   text stays readable regardless of the global theme */
+.brand-panel{width:480px;background:linear-gradient(135deg,#1e293b 0%,#0f172a 50%,#1a1040 100%);display:flex;flex-direction:column;justify-content:center;padding:60px;position:relative;overflow:hidden;
+  --text:#f1f5f9;--dim:#94a3b8;--muted:#64748b;color:#f1f5f9}
+.brand-panel::before{content:'';position:absolute;top:-200px;right:-200px;width:500px;height:500px;background:radial-gradient(circle,rgba(37,99,235,0.08) 0%,transparent 70%);border-radius:50%}
+.brand-content{position:relative;z-index:1}
+.logo-area{display:flex;align-items:center;gap:16px;margin-bottom:40px}
+.logo-shield{width:64px;height:64px;display:flex;align-items:center;justify-content:center}
+.logo-shield svg{width:64px;height:64px}
+.logo-text{font-size:28px;font-weight:800;letter-spacing:-0.5px}
+.brand-headline{font-size:36px;font-weight:800;line-height:1.2;letter-spacing:-1px;margin-bottom:16px}.brand-headline em{font-style:normal;background:var(--gradient);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.brand-sub{font-size:16px;color:var(--dim);line-height:1.8;margin-bottom:40px}
+.brand-sub .accent{font-style:normal;font-weight:700;color:var(--text)}
+.features{display:flex;flex-direction:column;gap:16px}
+.feature{display:flex;align-items:flex-start;gap:12px}
+.feature-icon{width:32px;height:32px;background:rgba(37,99,235,0.1);border:1px solid rgba(37,99,235,0.2);border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:14px}
+.feature-text{font-size:13px;color:var(--dim);line-height:1.5}.feature-text strong{color:var(--text);font-weight:600}
+.login-panel{flex:1;display:flex;align-items:center;justify-content:center;padding:40px}
+.login-card{width:100%;max-width:400px}
+.login-logo{display:flex;align-items:center;gap:12px;margin-bottom:20px}
+.login-logo svg{width:40px;height:40px}
+.login-logo-text{font-size:22px;font-weight:800;letter-spacing:-0.5px}
+.login-header{margin-bottom:32px}.login-header h2{font-size:24px;font-weight:700;margin-bottom:6px}.login-header p{font-size:14px;color:var(--dim)}
+.alert{padding:12px 16px;border-radius:10px;font-size:13px;margin-bottom:20px;display:none}.alert.show{display:flex;align-items:center;gap:8px}
+.alert-error{background:rgba(239,68,68,0.1);color:var(--danger);border:1px solid rgba(239,68,68,0.2)}
+.alert-success{background:rgba(34,197,94,0.1);color:var(--success);border:1px solid rgba(34,197,94,0.2)}
+/* SSO buttons */
+.sso-buttons{display:flex;flex-direction:column;gap:10px;margin-bottom:24px}
+.sso-btn{width:100%;padding:12px;border:1px solid var(--surface2);background:var(--surface);border-radius:10px;color:var(--text);font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:10px;transition:all 0.2s;position:relative}
+.sso-btn:hover{border-color:var(--primary);background:rgba(37,99,235,0.05)}
+.sso-btn:disabled{opacity:0.5;cursor:not-allowed}
+.sso-btn svg{width:18px;height:18px;flex-shrink:0}
+.sso-btn .sso-loading{display:none;width:16px;height:16px;border:2px solid var(--surface2);border-top-color:var(--primary);border-radius:50%;animation:spin .7s linear infinite}
+.sso-btn.loading .sso-text{opacity:0.5}
+.sso-btn.loading .sso-loading{display:inline-block}
+.sso-unavail{font-size:10px;color:var(--muted);text-align:center;margin-top:-4px;display:none}
+.sso-unavail.show{display:block}
+@keyframes spin{to{transform:rotate(360deg)}}
+.divider{display:flex;align-items:center;gap:14px;margin:20px 0;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:1px}
+.divider::before,.divider::after{content:'';flex:1;height:1px;background:var(--surface2)}
+.tabs{display:flex;margin-bottom:24px;background:var(--surface);border-radius:10px;padding:3px}
+.tab{flex:1;padding:9px;text-align:center;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;border-radius:8px;transition:all 0.2s}
+.tab.active{background:var(--primary);color:white}
+.field{margin-bottom:16px}
+.field label{display:block;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.8px;color:var(--muted);margin-bottom:6px}
+.field input{width:100%;padding:12px 14px;background:var(--surface);border:1px solid var(--surface2);border-radius:10px;color:var(--text);font-size:14px;outline:none;font-family:inherit;transition:all 0.2s}
+.field input:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(37,99,235,0.15)}
+.field input::placeholder{color:var(--muted)}
+.field .hint{font-size:10px;color:var(--muted);margin-top:4px;line-height:1.4}
+/* Password show/hide toggle */
+.pwd-wrap{position:relative}
+.pwd-wrap input{padding-right:44px}
+.pwd-toggle{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:transparent;border:none;cursor:pointer;padding:6px;color:var(--muted);display:flex;align-items:center;justify-content:center;border-radius:6px;transition:color .15s, background .15s}
+.pwd-toggle:hover{color:var(--primary);background:rgba(37,99,235,0.1)}
+.pwd-toggle:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.pwd-toggle svg{width:18px;height:18px;display:block}
+.pwd-toggle .icon-off{display:none}
+.pwd-toggle.showing .icon-on{display:none}
+.pwd-toggle.showing .icon-off{display:block}
+.submit-btn{width:100%;padding:13px;background:var(--gradient);border:none;border-radius:10px;color:white;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;transition:all 0.2s;position:relative;overflow:hidden}
+.submit-btn:hover{opacity:0.9;box-shadow:0 4px 20px rgba(37,99,235,0.3)}
+.submit-btn:disabled{opacity:0.4;cursor:not-allowed}
+.forgot-row{margin-top:14px;text-align:center}
+.forgot-link{color:var(--dim);font-size:12px;text-decoration:none;font-weight:500;cursor:pointer;background:none;border:none;font-family:inherit;padding:4px 8px;border-radius:6px;transition:all 0.15s}
+.forgot-link:hover{color:var(--primary);background:rgba(37,99,235,0.08)}
+.back-link{display:inline-block;margin-bottom:14px;color:var(--dim);font-size:12px;text-decoration:none;cursor:pointer;background:none;border:none;font-family:inherit;padding:4px 0}
+.back-link:hover{color:var(--text)}
+.dev-note{margin-top:14px;padding:10px 12px;background:rgba(37,99,235,0.06);border:1px dashed rgba(37,99,235,0.25);border-radius:8px;font-size:11px;color:var(--dim);line-height:1.6;word-break:break-all}
+.dev-note strong{color:var(--text)}
+.dev-note a{color:var(--primary);text-decoration:none;font-weight:600}
+.dev-note a:hover{text-decoration:underline}
+.login-footer{margin-top:28px;text-align:center;font-size:11px;color:var(--muted);line-height:1.6}
+@media(max-width:960px){.brand-panel{display:none}.login-panel{padding:24px}}
+
+/* ── Light theme overrides for the login form panel ── */
+:root[data-theme="light"] .login-panel{background:var(--bg)}
+:root[data-theme="light"] .login-card{background:#ffffff;border:1px solid #e2e8f0;border-radius:18px;padding:36px;box-shadow:0 4px 32px rgba(15,23,42,0.08)}
+:root[data-theme="light"] .field input{background:#f8fafc;border-color:#cbd5e1}
+:root[data-theme="light"] .field input:focus{background:#fff;border-color:var(--primary);box-shadow:0 0 0 3px rgba(37,99,235,0.12)}
+:root[data-theme="light"] .sso-btn{background:#fff;border-color:#cbd5e1}
+:root[data-theme="light"] .sso-btn:hover{background:#f8fafc;border-color:var(--primary)}
+:root[data-theme="light"] .tabs{background:#e2e8f0;border:1px solid #cbd5e1}
+:root[data-theme="light"] .tab{color:#334155;font-weight:600}
+:root[data-theme="light"] .tab:hover{background:rgba(255,255,255,0.6);color:#0f172a}
+:root[data-theme="light"] .divider::before,:root[data-theme="light"] .divider::after{background:#cbd5e1}
+:root[data-theme="light"] .theme-toggle-login{background:#fff;border-color:#e2e8f0;box-shadow:0 1px 4px rgba(15,23,42,0.06)}
+:root[data-theme="light"] .login-footer strong{color:#0f172a}
+</style>
+</head>
+<body>
+<button class="theme-toggle-login" id="themeToggle" aria-label="Toggle theme" title="Toggle light / dark theme" onclick="toggleTheme()">
+  <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+  <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+</button>
+<div class="brand-panel">
+  <div class="brand-content">
+    <div class="logo-area"><div class="logo-shield"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNDAgMjQwIj4KICA8cG9seWdvbiBwb2ludHM9IjYwLDIwIDE4MCwyMCAyMjAsNjAgMjIwLDE4MCAxODAsMjIwIDYwLDIyMCAyMCwxODAgMjAsNjAiIGZpbGw9IiMxRTExNDciLz4KICA8cG9seWdvbiBwb2ludHM9IjY4LDM0IDE3MiwzNCAyMDYsNjggMjA2LDE3MiAxNzIsMjA2IDY4LDIwNiAzNCwxNzIgMzQsNjgiIGZpbGw9IiM1QjNERTAiLz4KICA8cG9seWdvbiBwb2ludHM9IjY4LDM0IDE3MiwzNCAxMjAsOTUiIGZpbGw9IiNBNzhCRkEiLz4KICA8Y2lyY2xlIGN4PSIyMDYiIGN5PSI2OCIgcj0iNiIgZmlsbD0iI0E3OEJGQSIvPgogIDxwYXRoIGQ9Ik05NywxMDggTDk3LDg2IFE5Nyw1NCAxMjAsNTQgUTE0Myw1NCAxNDMsODYgTDE0MywxMDgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI0YzRUVGRiIgc3Ryb2tlLXdpZHRoPSIxNyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgPHJlY3QgeD0iODIiIHk9IjEwMCIgd2lkdGg9Ijc2IiBoZWlnaHQ9IjY0IiByeD0iMTIiIGZpbGw9IiNGM0VFRkYiLz4KICA8cGF0aCBkPSJNOTAsMTA4IEwxMDMsMTUwIEwxMjAsMTI0IEwxMzcsMTUwIEwxNTAsMTA4IiBmaWxsPSJub25lIiBzdHJva2U9IiM1QjNERTAiIHN0cm9rZS13aWR0aD0iMTMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgo8L3N2Zz4=" alt="Wardyn" width="64" height="64"/></div><div class="logo-text">Wardyn</div></div>
+    <h1 class="brand-headline">AI-Powered <em>Security Testing</em> Platform</h1>
+    <p class="brand-sub">Think like an <em class="accent">attacker</em>. Identify <em class="accent">vulnerabilities</em>. <em class="accent">Secure</em> your applications before they're exploited.</p>
+    <div class="features">
+      <div class="feature"><div class="feature-icon">&#x1f50d;</div><div class="feature-text"><strong>24+ Security Scanners</strong><br>XSS, SQLi, CSRF, IDOR, SSRF, SSTI, XXE, JWT, NoSQLi, and more</div></div>
+      <div class="feature"><div class="feature-icon">&#x1f9e0;</div><div class="feature-text"><strong>AI Pentester Analysis</strong><br>Attack chains, exploitation paths, risk prioritization</div></div>
+      <div class="feature"><div class="feature-icon">&#x1f4c4;</div><div class="feature-text"><strong>VAPT Reports</strong><br>OWASP Top 10, CVSS scoring, compliance mapping</div></div>
+      <div class="feature"><div class="feature-icon">&#x1f512;</div><div class="feature-text"><strong>~85–90% Detection Accuracy</strong><br>Validated against known-vulnerable &amp; known-safe targets</div></div>
+    </div>
+  </div>
+</div>
+<div class="login-panel">
+  <div class="login-card">
+    <div class="login-logo"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNDAgMjQwIj4KICA8cG9seWdvbiBwb2ludHM9IjYwLDIwIDE4MCwyMCAyMjAsNjAgMjIwLDE4MCAxODAsMjIwIDYwLDIyMCAyMCwxODAgMjAsNjAiIGZpbGw9IiMxRTExNDciLz4KICA8cG9seWdvbiBwb2ludHM9IjY4LDM0IDE3MiwzNCAyMDYsNjggMjA2LDE3MiAxNzIsMjA2IDY4LDIwNiAzNCwxNzIgMzQsNjgiIGZpbGw9IiM1QjNERTAiLz4KICA8cG9seWdvbiBwb2ludHM9IjY4LDM0IDE3MiwzNCAxMjAsOTUiIGZpbGw9IiNBNzhCRkEiLz4KICA8Y2lyY2xlIGN4PSIyMDYiIGN5PSI2OCIgcj0iNiIgZmlsbD0iI0E3OEJGQSIvPgogIDxwYXRoIGQ9Ik05NywxMDggTDk3LDg2IFE5Nyw1NCAxMjAsNTQgUTE0Myw1NCAxNDMsODYgTDE0MywxMDgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI0YzRUVGRiIgc3Ryb2tlLXdpZHRoPSIxNyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgPHJlY3QgeD0iODIiIHk9IjEwMCIgd2lkdGg9Ijc2IiBoZWlnaHQ9IjY0IiByeD0iMTIiIGZpbGw9IiNGM0VFRkYiLz4KICA8cGF0aCBkPSJNOTAsMTA4IEwxMDMsMTUwIEwxMjAsMTI0IEwxMzcsMTUwIEwxNTAsMTA4IiBmaWxsPSJub25lIiBzdHJva2U9IiM1QjNERTAiIHN0cm9rZS13aWR0aD0iMTMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgo8L3N2Zz4=" alt="Wardyn" width="40" height="40"/><span class="login-logo-text">Wardyn</span></div>
+    <div class="login-header"><h2>Welcome back</h2><p>Sign in to your security dashboard</p></div>
+    <div class="alert" id="alert"></div>
+
+    <!-- SSO Buttons — dynamically enabled based on /auth/providers -->
+    <div class="sso-buttons">
+      <button class="sso-btn" id="googleBtn" onclick="ssoLogin('google')" style="display:none">
+        <svg viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 01-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+        <span class="sso-text">Continue with Google</span><span class="sso-loading"></span>
+      </button>
+      <button class="sso-btn" id="msBtn" onclick="ssoLogin('microsoft')" style="display:none">
+        <svg viewBox="0 0 21 21"><rect x="1" y="1" width="9" height="9" fill="#f25022"/><rect x="11" y="1" width="9" height="9" fill="#7fba00"/><rect x="1" y="11" width="9" height="9" fill="#00a4ef"/><rect x="11" y="11" width="9" height="9" fill="#ffb900"/></svg>
+        <span class="sso-text">Continue with Microsoft</span><span class="sso-loading"></span>
+      </button>
+    </div>
+    <div class="sso-unavail" id="ssoUnavail">SSO not configured — use email login below</div>
+
+    <div class="divider">or sign in with email</div>
+
+    <div class="tabs">
+      <div class="tab active" onclick="showTab('login')">Sign In</div>
+      <div class="tab" onclick="showTab('register')">Create Account</div>
+    </div>
+
+    <div id="loginSection">
+      <form onsubmit="handleLogin(event)">
+        <div class="field"><label>Email</label><input type="email" id="loginEmail" placeholder="you@company.com" required autocomplete="email"/></div>
+        <div class="field"><label>Password</label>
+          <div class="pwd-wrap">
+            <input type="password" id="loginPass" placeholder="Enter password" required autocomplete="current-password"/>
+            <button type="button" class="pwd-toggle" onclick="togglePwd('loginPass',this)" aria-label="Show password" tabindex="-1">
+              <svg class="icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="icon-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+            </button>
+          </div>
+        </div>
+        <button type="submit" class="submit-btn" id="loginBtn">Sign In</button>
+        <div class="forgot-row">
+          <button type="button" class="forgot-link" onclick="showForgot()">Forgot your password?</button>
+        </div>
+      </form>
+    </div>
+    <div id="registerSection" style="display:none">
+      <form onsubmit="handleRegister(event)">
+        <div class="field"><label>Full Name</label><input type="text" id="regName" placeholder="Your name" autocomplete="name"/></div>
+        <div class="field"><label>Email</label><input type="email" id="regEmail" placeholder="you@company.com" required autocomplete="email"/></div>
+        <div class="field"><label>Password</label>
+          <div class="pwd-wrap">
+            <input type="password" id="regPass" placeholder="Create a strong password" required autocomplete="new-password"/>
+            <button type="button" class="pwd-toggle" onclick="togglePwd('regPass',this)" aria-label="Show password" tabindex="-1">
+              <svg class="icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="icon-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+            </button>
+          </div>
+          <div class="hint">Min 8 chars: uppercase, lowercase, number, special character</div>
+        </div>
+        <button type="submit" class="submit-btn" id="regBtn">Create Account</button>
+      </form>
+    </div>
+    <div id="forgotSection" style="display:none">
+      <button type="button" class="back-link" onclick="showTab('login')">&larr; Back to sign in</button>
+      <div class="login-header" style="margin-bottom:20px">
+        <h2>Reset your password</h2>
+        <p>Enter the email associated with your account and we'll send you a link to reset your password.</p>
+      </div>
+      <form onsubmit="handleForgot(event)">
+        <div class="field"><label>Email</label><input type="email" id="forgotEmail" placeholder="you@company.com" required autocomplete="email"/></div>
+        <button type="submit" class="submit-btn" id="forgotBtn">Send reset link</button>
+      </form>
+      <div id="devResetNote" class="dev-note" style="display:none"></div>
+    </div>
+    <div id="resetSection" style="display:none">
+      <button type="button" class="back-link" onclick="showTab('login')">&larr; Back to sign in</button>
+      <div class="login-header" style="margin-bottom:20px">
+        <h2>Set a new password</h2>
+        <p>Choose a strong password you haven't used before.</p>
+      </div>
+      <form onsubmit="handleReset(event)">
+        <div class="field"><label>New password</label>
+          <div class="pwd-wrap">
+            <input type="password" id="resetPass" placeholder="New password" required autocomplete="new-password"/>
+            <button type="button" class="pwd-toggle" onclick="togglePwd('resetPass',this)" aria-label="Show password" tabindex="-1">
+              <svg class="icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="icon-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+            </button>
+          </div>
+          <div class="hint">Min 8 chars: uppercase, lowercase, number, special character</div>
+        </div>
+        <div class="field"><label>Confirm password</label>
+          <div class="pwd-wrap">
+            <input type="password" id="resetPass2" placeholder="Confirm new password" required autocomplete="new-password"/>
+            <button type="button" class="pwd-toggle" onclick="togglePwd('resetPass2',this)" aria-label="Show password" tabindex="-1">
+              <svg class="icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="icon-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+            </button>
+          </div>
+        </div>
+        <button type="submit" class="submit-btn" id="resetBtn">Reset password</button>
+      </form>
+    </div>
+    <div class="login-footer">
+      <p>Default admin: <strong>admin@aegis.local</strong> / <strong>Admin@123</strong></p>
+      <p style="margin-top:8px">Authorized security testing only.</p>
+    </div>
+  </div>
+</div>
+<script type="module">
+// ─── Theme toggle ───
+window.toggleTheme = function () {
+  const current = document.documentElement.getAttribute('data-theme') || 'dark';
+  const next = current === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  try { localStorage.setItem('autosec-theme', next); } catch {}
+};
+
+// ─── Firebase SDK (loaded dynamically only if configured) ───
+const API = location.origin;
+let firebaseAuth = null;
+let GoogleProviderClass = null;
+let MicrosoftProviderClass = null;
+let signInWithPopupFn = null;
+
+// Check if already logged in, then discover providers
+(async () => {
+  try {
+    const r = await fetch(API + '/auth/me', {credentials:'include'});
+    if (r.ok) { location.href = '/ui'; return; }
+  } catch {}
+
+  // OAuth error from redirect
+  const p = new URLSearchParams(location.search);
+  const err = p.get('error');
+  if (err) {
+    const msgs = {
+      oauth_denied:'Google login was cancelled.',
+      ms_oauth_denied:'Microsoft login was cancelled.',
+      token_exchange_failed:'SSO authentication failed. Please try again.',
+      ms_token_failed:'Microsoft authentication failed.',
+      firebase_not_configured:'SSO is not configured on this server.',
+    };
+    showAlert(msgs[err] || 'Login failed: ' + err, 'error');
+  }
+
+  // Discover available providers
+  try {
+    const r = await fetch(API + '/auth/providers');
+    const d = await r.json();
+
+    // Firebase takes priority — if configured, use it for Google + Microsoft
+    if (d.firebase && d.firebase_config) {
+      await initFirebase(d.firebase_config);
+      document.getElementById('googleBtn').style.display = 'flex';
+      document.getElementById('msBtn').style.display = 'flex';
+    } else {
+      // Fallback to direct OAuth endpoints
+      if (d.google) document.getElementById('googleBtn').style.display = 'flex';
+      if (d.microsoft) document.getElementById('msBtn').style.display = 'flex';
+      // Re-bind buttons to direct OAuth redirect instead of Firebase popup
+      document.getElementById('googleBtn').onclick = () => directOAuth('google');
+      document.getElementById('msBtn').onclick = () => directOAuth('microsoft');
+    }
+
+    if (!d.firebase && !d.google && !d.microsoft) {
+      document.getElementById('ssoUnavail').classList.add('show');
+    }
+  } catch (e) {
+    console.error('Provider discovery failed:', e);
+  }
+})();
+
+// ─── Firebase Init ───
+async function initFirebase(config) {
+  try {
+    const app = await import('https://www.gstatic.com/firebasejs/10.13.0/firebase-app.js');
+    const auth = await import('https://www.gstatic.com/firebasejs/10.13.0/firebase-auth.js');
+    const firebaseApp = app.initializeApp(config);
+    firebaseAuth = auth.getAuth(firebaseApp);
+    GoogleProviderClass = auth.GoogleAuthProvider;
+    MicrosoftProviderClass = auth.OAuthProvider;
+    signInWithPopupFn = auth.signInWithPopup;
+    console.log('[firebase] SDK initialized');
+  } catch (exc) {
+    console.error('[firebase] SDK load failed:', exc);
+    showAlert('Failed to initialize SSO. Refresh the page.', 'error');
+  }
+}
+
+// ─── SSO Login Handlers ───
+window.ssoLogin = async function(provider) {
+  const btn = document.getElementById(provider === 'google' ? 'googleBtn' : 'msBtn');
+  btn.classList.add('loading');
+  btn.disabled = true;
+  hideAlert();
+
+  if (!firebaseAuth) {
+    // Fallback to direct OAuth
+    directOAuth(provider);
+    return;
+  }
+
+  try {
+    let authProvider;
+    if (provider === 'google') {
+      authProvider = new GoogleProviderClass();
+      authProvider.setCustomParameters({prompt: 'select_account'});
+    } else {
+      authProvider = new MicrosoftProviderClass('microsoft.com');
+      authProvider.setCustomParameters({prompt: 'select_account'});
+    }
+
+    // Open popup
+    const result = await signInWithPopupFn(firebaseAuth, authProvider);
+    const idToken = await result.user.getIdToken();
+
+    // Exchange ID token for app session
+    const resp = await fetch(API + '/auth/firebase/session', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      credentials: 'include',
+      body: JSON.stringify({id_token: idToken}),
+    });
+
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({detail: 'Session exchange failed'}));
+      throw new Error(err.detail || 'Login failed');
+    }
+
+    // Success → redirect to dashboard
+    location.href = '/ui';
+
+  } catch (exc) {
+    btn.classList.remove('loading');
+    btn.disabled = false;
+    const code = exc?.code || '';
+    let msg = 'Login failed. Please try again.';
+    if (code === 'auth/popup-closed-by-user') msg = 'Login cancelled.';
+    else if (code === 'auth/popup-blocked') msg = 'Popup blocked. Please allow popups for this site.';
+    else if (code === 'auth/cancelled-popup-request') msg = 'Login cancelled.';
+    else if (code === 'auth/network-request-failed') msg = 'Network error. Check your connection.';
+    else if (code === 'auth/operation-not-allowed') msg = provider === 'microsoft'
+      ? 'Microsoft sign-in is not configured yet. Please use email login or contact the administrator.'
+      : 'This sign-in method is not enabled. Please use email login.';
+    else if (code === 'auth/account-exists-with-different-credential') msg = 'An account already exists with this email using a different sign-in method.';
+    else if (code === 'auth/unauthorized-domain') msg = 'This domain is not authorized for SSO. Please access the app via the correct URL.';
+    else if (exc.message) msg = exc.message;
+    showAlert(msg, 'error');
+    console.error('[sso]', exc);
+  }
+};
+
+function directOAuth(provider) {
+  const btn = document.getElementById(provider === 'google' ? 'googleBtn' : 'msBtn');
+  btn.classList.add('loading');
+  btn.disabled = true;
+  setTimeout(() => { location.href = API + '/auth/' + provider; }, 300);
+}
+
+// ─── Tab / section switching + Alerts ───
+const ALL_SECTIONS = ['loginSection','registerSection','forgotSection','resetSection'];
+
+window.showTab = function(t) {
+  // Tab pills only reflect login vs register; forgot/reset hide them logically
+  const tabs = document.querySelectorAll('.tab');
+  tabs.forEach((el, i) => {
+    el.classList.toggle('active', i === (t === 'login' ? 0 : 1));
+  });
+  const tabsEl = document.querySelector('.tabs');
+  if (tabsEl) tabsEl.style.display = (t === 'login' || t === 'register') ? 'flex' : 'none';
+
+  const target = t + 'Section';
+  ALL_SECTIONS.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = (id === target) ? 'block' : 'none';
+  });
+  hideAlert();
+  const note = document.getElementById('devResetNote');
+  if (note) note.style.display = 'none';
+};
+
+window.showForgot = function() {
+  showTab('forgot');
+  const email = document.getElementById('loginEmail')?.value;
+  if (email) document.getElementById('forgotEmail').value = email;
+};
+function showAlert(m, t='error') {
+  const a = document.getElementById('alert');
+  a.innerHTML = m;
+  a.className = 'alert alert-' + t + ' show';
+}
+function hideAlert() {
+  document.getElementById('alert').className = 'alert';
+}
+window.showAlert = showAlert;
+window.hideAlert = hideAlert;
+
+// Password visibility toggle — swaps <input type> and flips the eye icon.
+function togglePwd(id, btn) {
+  const i = document.getElementById(id);
+  if (!i) return;
+  const willShow = i.type === 'password';
+  i.type = willShow ? 'text' : 'password';
+  btn.classList.toggle('showing', willShow);
+  btn.setAttribute('aria-label', willShow ? 'Hide password' : 'Show password');
+}
+window.togglePwd = togglePwd;
+
+// ─── Email Login/Register ───
+window.handleLogin = async function(e) {
+  e.preventDefault();
+  const btn = document.getElementById('loginBtn');
+  btn.disabled = true;
+  btn.textContent = 'Signing in...';
+  hideAlert();
+  try {
+    const r = await fetch(API + '/auth/login', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      credentials: 'include',
+      body: JSON.stringify({
+        email: document.getElementById('loginEmail').value,
+        password: document.getElementById('loginPass').value,
+      }),
+    });
+    const d = await r.json();
+    if (r.ok) { location.href = '/ui'; }
+    else showAlert(d.detail || 'Login failed');
+  } catch {
+    showAlert('Network error. Please check your connection.');
+  }
+  btn.disabled = false;
+  btn.textContent = 'Sign In';
+};
+
+window.handleRegister = async function(e) {
+  e.preventDefault();
+  const btn = document.getElementById('regBtn');
+  btn.disabled = true;
+  btn.textContent = 'Creating...';
+  hideAlert();
+  try {
+    const r = await fetch(API + '/auth/register', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        name: document.getElementById('regName').value,
+        email: document.getElementById('regEmail').value,
+        password: document.getElementById('regPass').value,
+      }),
+    });
+    const d = await r.json();
+    if (r.ok) {
+      showAlert('Account created! Sign in now.', 'success');
+      showTab('login');
+      document.getElementById('loginEmail').value = document.getElementById('regEmail').value;
+    } else showAlert(d.detail || 'Registration failed');
+  } catch {
+    showAlert('Network error.');
+  }
+  btn.disabled = false;
+  btn.textContent = 'Create Account';
+};
+
+// ─── Forgot password ───
+window.handleForgot = async function(e) {
+  e.preventDefault();
+  const btn = document.getElementById('forgotBtn');
+  const note = document.getElementById('devResetNote');
+  btn.disabled = true;
+  btn.textContent = 'Sending...';
+  note.style.display = 'none';
+  hideAlert();
+  try {
+    const r = await fetch(API + '/auth/forgot-password', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({email: document.getElementById('forgotEmail').value}),
+    });
+    const d = await r.json();
+    if (r.ok) {
+      showAlert(d.message || 'If that email exists, a reset link has been sent.', 'success');
+      // Dev mode: server returns the reset URL so we can use it without email
+      if (d.dev_reset_url) {
+        note.innerHTML =
+          '<strong>Dev mode:</strong> no email service is configured, so use this link directly:<br>' +
+          '<a href="' + d.dev_reset_url + '">' + d.dev_reset_url + '</a>';
+        note.style.display = 'block';
+      }
+    } else {
+      showAlert(d.detail || 'Could not send reset link');
+    }
+  } catch {
+    showAlert('Network error.');
+  }
+  btn.disabled = false;
+  btn.textContent = 'Send reset link';
+};
+
+// ─── Reset password ───
+window.handleReset = async function(e) {
+  e.preventDefault();
+  const btn = document.getElementById('resetBtn');
+  btn.disabled = true;
+  btn.textContent = 'Resetting...';
+  hideAlert();
+
+  const pass = document.getElementById('resetPass').value;
+  const pass2 = document.getElementById('resetPass2').value;
+  if (pass !== pass2) {
+    showAlert('Passwords do not match');
+    btn.disabled = false;
+    btn.textContent = 'Reset password';
+    return;
+  }
+
+  const token = new URLSearchParams(location.search).get('reset') || '';
+  if (!token) {
+    showAlert('Missing reset token. Request a new link.');
+    btn.disabled = false;
+    btn.textContent = 'Reset password';
+    return;
+  }
+
+  try {
+    const r = await fetch(API + '/auth/reset-password', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({token, new_password: pass}),
+    });
+    const d = await r.json();
+    if (r.ok) {
+      showAlert('Password reset! Sign in with your new password.', 'success');
+      // Clean the URL and go back to the login form
+      history.replaceState({}, '', '/login');
+      showTab('login');
+    } else {
+      showAlert(d.detail || 'Password reset failed');
+    }
+  } catch {
+    showAlert('Network error.');
+  }
+  btn.disabled = false;
+  btn.textContent = 'Reset password';
+};
+
+// ─── Auto-show reset form when URL has ?reset=TOKEN ───
+(function autoShowReset() {
+  const token = new URLSearchParams(location.search).get('reset');
+  if (token) {
+    showTab('reset');
+  }
+})();
+</script>
+</body>
+</html>

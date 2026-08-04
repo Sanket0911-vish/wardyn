@@ -1,0 +1,389 @@
+[
+  {
+    "app": "httpbin.org",
+    "url": "https://httpbin.org",
+    "scan_duration_seconds": 445.3,
+    "total_findings": 20,
+    "findings": [
+      {
+        "name": "Missing Strict-Transport-Security (HSTS)",
+        "category": "Security Misconfiguration",
+        "severity": "medium",
+        "url": "https://httpbin.org/post",
+        "parameter": "",
+        "scanner": "headers",
+        "confidence": "high"
+      },
+      {
+        "name": "Missing X-Content-Type-Options",
+        "category": "Security Misconfiguration",
+        "severity": "low",
+        "url": "https://httpbin.org/post",
+        "parameter": "",
+        "scanner": "headers",
+        "confidence": "high"
+      },
+      {
+        "name": "Missing X-Frame-Options",
+        "category": "Security Misconfiguration",
+        "severity": "medium",
+        "url": "https://httpbin.org/post",
+        "parameter": "",
+        "scanner": "headers",
+        "confidence": "high"
+      },
+      {
+        "name": "Missing Referrer-Policy",
+        "category": "Security Misconfiguration",
+        "severity": "low",
+        "url": "https://httpbin.org/post",
+        "parameter": "",
+        "scanner": "headers",
+        "confidence": "high"
+      },
+      {
+        "name": "Missing Permissions-Policy",
+        "category": "Security Misconfiguration",
+        "severity": "low",
+        "url": "https://httpbin.org/post",
+        "parameter": "",
+        "scanner": "headers",
+        "confidence": "high"
+      },
+      {
+        "name": "Server Version Disclosure",
+        "category": "Security Misconfiguration",
+        "severity": "low",
+        "url": "https://httpbin.org/post",
+        "parameter": "",
+        "scanner": "headers",
+        "confidence": "high"
+      },
+      {
+        "name": "Permissive CORS Policy",
+        "category": "Security Misconfiguration",
+        "severity": "medium",
+        "url": "https://httpbin.org/post",
+        "parameter": "",
+        "scanner": "headers",
+        "confidence": "high"
+      },
+      {
+        "name": "HTTP Does Not Redirect to HTTPS",
+        "category": "Security Misconfiguration",
+        "severity": "medium",
+        "url": "http://httpbin.org",
+        "parameter": "",
+        "scanner": "headers",
+        "confidence": "high"
+      },
+      {
+        "name": "Clickjacking - Missing Frame Protection",
+        "category": "Clickjacking",
+        "severity": "medium",
+        "url": "https://httpbin.org",
+        "parameter": "",
+        "scanner": "clickjack",
+        "confidence": "high"
+      },
+      {
+        "name": "Missing CSRF Token on POST Form",
+        "category": "CSRF",
+        "severity": "medium",
+        "url": "https://httpbin.org/forms/post",
+        "parameter": "(form action: https://httpbin.org/post)",
+        "scanner": "csrf",
+        "confidence": "high"
+      },
+      {
+        "name": "CSRF - Server Accepts Cross-Origin POST",
+        "category": "CSRF",
+        "severity": "medium",
+        "url": "https://httpbin.org/post",
+        "parameter": "",
+        "scanner": "csrf",
+        "confidence": "medium"
+      },
+      {
+        "name": "Reflected XSS via POST parameter 'custname'",
+        "category": "XSS",
+        "severity": "high",
+        "url": "https://httpbin.org/post",
+        "parameter": "custname",
+        "scanner": "xss",
+        "confidence": "high"
+      },
+      {
+        "name": "Reflected XSS via POST parameter 'custtel'",
+        "category": "XSS",
+        "severity": "high",
+        "url": "https://httpbin.org/post",
+        "parameter": "custtel",
+        "scanner": "xss",
+        "confidence": "high"
+      },
+      {
+        "name": "Reflected XSS via POST parameter 'custemail'",
+        "category": "XSS",
+        "severity": "high",
+        "url": "https://httpbin.org/post",
+        "parameter": "custemail",
+        "scanner": "xss",
+        "confidence": "high"
+      },
+      {
+        "name": "Reflected XSS via POST parameter 'size'",
+        "category": "XSS",
+        "severity": "high",
+        "url": "https://httpbin.org/post",
+        "parameter": "size",
+        "scanner": "xss",
+        "confidence": "high"
+      },
+      {
+        "name": "Reflected XSS via POST parameter 'topping'",
+        "category": "XSS",
+        "severity": "high",
+        "url": "https://httpbin.org/post",
+        "parameter": "topping",
+        "scanner": "xss",
+        "confidence": "high"
+      },
+      {
+        "name": "Reflected XSS via POST parameter 'delivery'",
+        "category": "XSS",
+        "severity": "high",
+        "url": "https://httpbin.org/post",
+        "parameter": "delivery",
+        "scanner": "xss",
+        "confidence": "high"
+      },
+      {
+        "name": "Reflected XSS via POST parameter 'comments'",
+        "category": "XSS",
+        "severity": "high",
+        "url": "https://httpbin.org/post",
+        "parameter": "comments",
+        "scanner": "xss",
+        "confidence": "high"
+      },
+      {
+        "name": "Missing Content-Security-Policy Header",
+        "category": "XSS",
+        "severity": "medium",
+        "url": "https://httpbin.org",
+        "parameter": "",
+        "scanner": "xss",
+        "confidence": "high"
+      },
+      {
+        "name": "Sensitive File Exposed: /robots.txt",
+        "category": "Sensitive Data Exposure",
+        "severity": "info",
+        "url": "https://httpbin.org/robots.txt",
+        "parameter": "",
+        "scanner": "traversal",
+        "confidence": "high"
+      }
+    ],
+    "errors": []
+  },
+  {
+    "app": "zero.webappsecurity.com",
+    "url": "http://zero.webappsecurity.com",
+    "scan_duration_seconds": 197.1,
+    "total_findings": 12,
+    "findings": [
+      {
+        "name": "Missing Strict-Transport-Security (HSTS)",
+        "category": "Security Misconfiguration",
+        "severity": "medium",
+        "url": "http://zero.webappsecurity.com/search.html",
+        "parameter": "",
+        "scanner": "headers",
+        "confidence": "high"
+      },
+      {
+        "name": "Missing X-Content-Type-Options",
+        "category": "Security Misconfiguration",
+        "severity": "low",
+        "url": "http://zero.webappsecurity.com/search.html",
+        "parameter": "",
+        "scanner": "headers",
+        "confidence": "high"
+      },
+      {
+        "name": "Missing X-Frame-Options",
+        "category": "Security Misconfiguration",
+        "severity": "medium",
+        "url": "http://zero.webappsecurity.com/search.html",
+        "parameter": "",
+        "scanner": "headers",
+        "confidence": "high"
+      },
+      {
+        "name": "Missing Referrer-Policy",
+        "category": "Security Misconfiguration",
+        "severity": "low",
+        "url": "http://zero.webappsecurity.com/search.html",
+        "parameter": "",
+        "scanner": "headers",
+        "confidence": "high"
+      },
+      {
+        "name": "Missing Permissions-Policy",
+        "category": "Security Misconfiguration",
+        "severity": "low",
+        "url": "http://zero.webappsecurity.com/search.html",
+        "parameter": "",
+        "scanner": "headers",
+        "confidence": "high"
+      },
+      {
+        "name": "Server Version Disclosure",
+        "category": "Security Misconfiguration",
+        "severity": "low",
+        "url": "http://zero.webappsecurity.com/search.html",
+        "parameter": "",
+        "scanner": "headers",
+        "confidence": "high"
+      },
+      {
+        "name": "Permissive CORS Policy",
+        "category": "Security Misconfiguration",
+        "severity": "medium",
+        "url": "http://zero.webappsecurity.com/search.html",
+        "parameter": "",
+        "scanner": "headers",
+        "confidence": "high"
+      },
+      {
+        "name": "Clickjacking - Missing Frame Protection",
+        "category": "Clickjacking",
+        "severity": "medium",
+        "url": "http://zero.webappsecurity.com",
+        "parameter": "",
+        "scanner": "clickjack",
+        "confidence": "high"
+      },
+      {
+        "name": "Reflected XSS via GET parameter 'searchTerm'",
+        "category": "XSS",
+        "severity": "high",
+        "url": "http://zero.webappsecurity.com/search.html",
+        "parameter": "searchTerm",
+        "scanner": "xss",
+        "confidence": "high"
+      },
+      {
+        "name": "Missing Content-Security-Policy Header",
+        "category": "XSS",
+        "severity": "medium",
+        "url": "http://zero.webappsecurity.com",
+        "parameter": "",
+        "scanner": "xss",
+        "confidence": "high"
+      },
+      {
+        "name": "Sensitive File Exposed: /server-status",
+        "category": "Sensitive Data Exposure",
+        "severity": "critical",
+        "url": "http://zero.webappsecurity.com/server-status",
+        "parameter": "",
+        "scanner": "traversal",
+        "confidence": "high"
+      },
+      {
+        "name": "Exposed Path: /admin/",
+        "category": "Sensitive Data Exposure",
+        "severity": "medium",
+        "url": "http://zero.webappsecurity.com/admin/",
+        "parameter": "",
+        "scanner": "traversal",
+        "confidence": "medium"
+      }
+    ],
+    "errors": []
+  },
+  {
+    "app": "scanme.nmap.org",
+    "url": "http://scanme.nmap.org",
+    "scan_duration_seconds": 197.1,
+    "total_findings": 8,
+    "findings": [
+      {
+        "name": "Missing Strict-Transport-Security (HSTS)",
+        "category": "Security Misconfiguration",
+        "severity": "medium",
+        "url": "http://scanme.nmap.org",
+        "parameter": "",
+        "scanner": "headers",
+        "confidence": "high"
+      },
+      {
+        "name": "Missing X-Content-Type-Options",
+        "category": "Security Misconfiguration",
+        "severity": "low",
+        "url": "http://scanme.nmap.org",
+        "parameter": "",
+        "scanner": "headers",
+        "confidence": "high"
+      },
+      {
+        "name": "Missing X-Frame-Options",
+        "category": "Security Misconfiguration",
+        "severity": "medium",
+        "url": "http://scanme.nmap.org",
+        "parameter": "",
+        "scanner": "headers",
+        "confidence": "high"
+      },
+      {
+        "name": "Missing Referrer-Policy",
+        "category": "Security Misconfiguration",
+        "severity": "low",
+        "url": "http://scanme.nmap.org",
+        "parameter": "",
+        "scanner": "headers",
+        "confidence": "high"
+      },
+      {
+        "name": "Missing Permissions-Policy",
+        "category": "Security Misconfiguration",
+        "severity": "low",
+        "url": "http://scanme.nmap.org",
+        "parameter": "",
+        "scanner": "headers",
+        "confidence": "high"
+      },
+      {
+        "name": "Server Version Disclosure",
+        "category": "Security Misconfiguration",
+        "severity": "low",
+        "url": "http://scanme.nmap.org",
+        "parameter": "",
+        "scanner": "headers",
+        "confidence": "high"
+      },
+      {
+        "name": "Clickjacking - Missing Frame Protection",
+        "category": "Clickjacking",
+        "severity": "medium",
+        "url": "http://scanme.nmap.org",
+        "parameter": "",
+        "scanner": "clickjack",
+        "confidence": "high"
+      },
+      {
+        "name": "Missing Content-Security-Policy Header",
+        "category": "XSS",
+        "severity": "medium",
+        "url": "http://scanme.nmap.org",
+        "parameter": "",
+        "scanner": "xss",
+        "confidence": "high"
+      }
+    ],
+    "errors": []
+  }
+]
