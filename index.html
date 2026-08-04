@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wardyn — AI-Powered Security Testing Platform</title>
+    <meta name="description" content="Wardyn is an AI-powered web application security testing platform combining automated DAST scanning with AI validation. Find vulnerabilities before attackers do.">
+    <meta property="og:title" content="Wardyn — AI-Powered Security Testing Platform">
+    <meta property="og:description" content="Automated DAST scanner with 30+ parallel scanners, AI validation, and zero false-positive guarantee.">
+    <meta property="og:type" content="website">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='0.9em' font-size='90'>🛡️</text></svg>">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --bg: #080c15;
+            --surface: #0f1525;
+            --card: #131b2f;
+            --border: rgba(255,255,255,0.06);
+            --text: #e6edf3;
+            --dim: #8b949e;
+            --blue: #2563eb;
+            --purple: #7c3aed;
+            --cyan: #00d4ff;
+            --green: #10b981;
+            --red: #ef4444;
+            --orange: #f97316;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+
+        /* ── Hero ────────────────────────────────────────────── */
+        .hero {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 2rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .hero::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(ellipse 60% 50% at 50% 50%, rgba(37,99,235,0.08) 0%, transparent 70%);
+            animation: pulse 8s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.5; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.05); }
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 16px;
+            border-radius: 100px;
+            background: rgba(37,99,235,0.1);
+            border: 1px solid rgba(37,99,235,0.25);
+            font-size: 13px;
+            font-weight: 500;
+            color: #93c5fd;
+            margin-bottom: 2rem;
+            position: relative;
+            z-index: 1;
+        }
+
+        .badge .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--green);
+            animation: blink 2s infinite;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        h1 {
+            font-size: clamp(2.5rem, 6vw, 4.5rem);
+            font-weight: 900;
+            letter-spacing: -0.04em;
+            line-height: 1.1;
+            margin-bottom: 1.5rem;
+            position: relative;
+            z-index: 1;
+        }
+
+        h1 .gradient {
+            background: linear-gradient(135deg, #2563eb 0%, #7c3aed 50%, #00d4ff 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .subtitle {
+            font-size: clamp(1.1rem, 2vw, 1.4rem);
+            color: var(--dim);
+            max-width: 640px;
+            margin-bottom: 3rem;
+            position: relative;
+            z-index: 1;
+            font-weight: 400;
+        }
+
+        .hero-stats {
+            display: flex;
+            gap: 3rem;
+            position: relative;
+            z-index: 1;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .hero-stat {
+            text-align: center;
+        }
+
+        .hero-stat .num {
+            font-size: 2.5rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, var(--cyan), var(--blue));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .hero-stat .label {
+            font-size: 13px;
+            color: var(--dim);
+            font-weight: 500;
+        }
+
+        /* ── Sections ────────────────────────────────────────── */
+        section {
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 5rem 2rem;
+        }
+
+        .section-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--blue);
+            margin-bottom: 1rem;
+        }
+
+        .section-label::before {
+            content: '';
+            width: 24px;
+            height: 2px;
+            background: var(--blue);
+        }
+
+        h2 {
+            font-size: clamp(1.8rem, 3.5vw, 2.5rem);
+            font-weight: 800;
+            letter-spacing: -0.03em;
+            margin-bottom: 1rem;
+        }
+
+        .section-desc {
+            color: var(--dim);
+            font-size: 1.1rem;
+            max-width: 600px;
+            margin-bottom: 3rem;
+        }
+
+        /* ── Problem / Solution ──────────────────────────────── */
+        .ps-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+        }
+
+        @media (max-width: 768px) {
+            .ps-grid { grid-template-columns: 1fr; }
+        }
+
+        .ps-card {
+            padding: 2rem;
+            border-radius: 16px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+        }
+
+        .ps-card.problem {
+            border-color: rgba(239,68,68,0.2);
+            background: linear-gradient(135deg, rgba(239,68,68,0.05), transparent);
+        }
+
+        .ps-card.solution {
+            border-color: rgba(16,185,129,0.2);
+            background: linear-gradient(135deg, rgba(16,185,129,0.05), transparent);
+        }
+
+        .ps-card h3 {
+            font-size: 1.1rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .ps-card.problem h3 { color: var(--red); }
+        .ps-card.solution h3 { color: var(--green); }
+
+        .ps-card ul {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .ps-card li {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            font-size: 14px;
+            color: var(--dim);
+            line-height: 1.5;
+        }
+
+        .ps-card li::before {
+            content: '';
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            margin-top: 7px;
+            flex-shrink: 0;
+        }
+
+        .ps-card.problem li::before { background: var(--red); }
+        .ps-card.solution li::before { background: var(--green); }
+
+        /* ── What It Is ──────────────────────────────────────── */
+        .what-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1.5rem;
+        }
+
+        @media (max-width: 900px) {
+            .what-grid { grid-template-columns: 1fr; }
+        }
+
+        .what-card {
+            padding: 1.5rem;
+            border-radius: 14px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            transition: border-color 0.2s;
+        }
+
+        .what-card:hover {
+            border-color: rgba(37,99,235,0.3);
+        }
+
+        .what-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            margin-bottom: 1rem;
+        }
+
+        .what-card h4 {
+            font-size: 1rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+        }
+
+        .what-card p {
+            font-size: 13px;
+            color: var(--dim);
+            line-height: 1.6;
+        }
+
+        /* ── Scanners ────────────────────────────────────────── */
+        .scanner-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 1rem;
+        }
+
+        .scanner-item {
+            padding: 1rem 1.25rem;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 13px;
+            font-weight: 500;
+        }
+
+        .scanner-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .scanner-dot.critical { background: var(--red); }
+        .scanner-dot.high { background: var(--orange); }
+        .scanner-dot.medium { background: #eab308; }
+
+        /* ── How It Works ────────────────────────────────────── */
+        .flow {
+            display: flex;
+            align-items: stretch;
+            gap: 0;
+            position: relative;
+        }
+
+        @media (max-width: 900px) {
+            .flow { flex-direction: column; }
+        }
+
+        .flow-step {
+            flex: 1;
+            padding: 2rem 1.5rem;
+            text-align: center;
+            position: relative;
+        }
+
+        .flow-step:not(:last-child)::after {
+            content: '→';
+            position: absolute;
+            right: -12px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 1.5rem;
+            color: var(--blue);
+            z-index: 2;
+        }
+
+        @media (max-width: 900px) {
+            .flow-step:not(:last-child)::after {
+                content: '↓';
+                right: 50%;
+                top: auto;
+                bottom: -10px;
+                transform: translateX(50%);
+            }
+        }
+
+        .flow-num {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--blue), var(--purple));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 16px;
+            margin: 0 auto 1rem;
+        }
+
+        .flow-step h4 {
+            font-size: 0.95rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+        }
+
+        .flow-step p {
+            font-size: 13px;
+            color: var(--dim);
+            line-height: 1.5;
+        }
+
+        /* ── Tech Stack ──────────────────────────────────────── */
+        .tech-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 1rem;
+        }
+
+        .tech-item {
+            padding: 1.25rem;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            text-align: center;
+        }
+
+        .tech-item .name {
+            font-weight: 700;
+            font-size: 14px;
+            margin-bottom: 4px;
+        }
+
+        .tech-item .role {
+            font-size: 12px;
+            color: var(--dim);
+        }
+
+        /* ── Metrics ─────────────────────────────────────────── */
+        .metrics {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1.5rem;
+        }
+
+        @media (max-width: 768px) {
+            .metrics { grid-template-columns: repeat(2, 1fr); }
+        }
+
+        .metric {
+            padding: 2rem 1.5rem;
+            border-radius: 14px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            text-align: center;
+        }
+
+        .metric .val {
+            font-size: 2.2rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, var(--cyan), var(--blue));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .metric .lbl {
+            font-size: 13px;
+            color: var(--dim);
+            margin-top: 4px;
+        }
+
+        /* ── Pricing ─────────────────────────────────────────── */
+        .pricing {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1.5rem;
+        }
+
+        @media (max-width: 900px) {
+            .pricing { grid-template-columns: 1fr; }
+        }
+
+        .price-card {
+            padding: 2rem;
+            border-radius: 16px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            position: relative;
+        }
+
+        .price-card.featured {
+            border-color: rgba(37,99,235,0.4);
+            background: linear-gradient(135deg, rgba(37,99,235,0.08), rgba(124,58,235,0.05));
+        }
+
+        .price-card.featured::before {
+            content: 'MOST POPULAR';
+            position: absolute;
+            top: -12px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 4px 14px;
+            border-radius: 100px;
+            background: linear-gradient(135deg, var(--blue), var(--purple));
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            color: white;
+        }
+
+        .price-card h4 {
+            font-size: 1rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+        }
+
+        .price-card .price {
+            font-size: 2rem;
+            font-weight: 800;
+            margin-bottom: 1rem;
+        }
+
+        .price-card .price span {
+            font-size: 14px;
+            font-weight: 400;
+            color: var(--dim);
+        }
+
+        .price-card ul {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 1.5rem;
+        }
+
+        .price-card li {
+            font-size: 13px;
+            color: var(--dim);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .price-card li::before {
+            content: '✓';
+            color: var(--green);
+            font-weight: 700;
+        }
+
+        /* ── Footer ──────────────────────────────────────────── */
+        footer {
+            text-align: center;
+            padding: 3rem 2rem;
+            color: var(--dim);
+            font-size: 13px;
+            border-top: 1px solid var(--border);
+        }
+
+        footer a {
+            color: var(--blue);
+            text-decoration: none;
+        }
+
+        /* ── Divider ─────────────────────────────────────────── */
+        .divider {
+            width: 100%;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--border), transparent);
+            margin: 0 auto;
+        }
+    </style>
+</head>
+<body>
+
+<!-- ═══════════════════ HERO ═══════════════════ -->
+<section class="hero">
+    <div class="badge">
+        <span class="dot"></span>
+        AI-Powered Security Platform
+    </div>
+    <h1>
+        <span class="gradient">Wardyn</span><br>
+        Security Testing<br>
+        You Can Trust
+    </h1>
+    <p class="subtitle">
+        Automated DAST scanner with 30+ parallel scanners, AI validation, and zero false-positive guarantee. Find vulnerabilities before attackers do.
+    </p>
+    <div class="hero-stats">
+        <div class="hero-stat">
+            <div class="num">30+</div>
+            <div class="label">Scanners</div>
+        </div>
+        <div class="hero-stat">
+            <div class="num">&lt;1%</div>
+            <div class="label">False Positive Rate</div>
+        </div>
+        <div class="hero-stat">
+            <div class="num">5 min</div>
+            <div class="label">Scan Time</div>
+        </div>
+        <div class="hero-stat">
+            <div class="num">OWASP</div>
+            <div class="label">Top 10 Coverage</div>
+        </div>
+    </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ═══════════════════ WHAT IS IT ═══════════════════ -->
+<section>
+    <div class="section-label">About</div>
+    <h2>What is Wardyn?</h2>
+    <p class="section-desc">
+        Wardyn is a full-stack web application security testing platform that combines automated DAST scanning with AI-powered analysis to deliver high-confidence, verified vulnerability reports.
+    </p>
+
+    <div class="what-grid">
+        <div class="what-card">
+            <div class="what-icon" style="background: rgba(37,99,235,0.12); color: var(--blue);">🛡️</div>
+            <h4>Automated DAST Scanner</h4>
+            <p>30+ scanners run in parallel — covering SQLi, XSS, SSRF, IDOR, CSRF, SSTI, XXE, and more. Every OWASP Web and API category covered.</p>
+        </div>
+        <div class="what-card">
+            <div class="what-icon" style="background: rgba(124,58,235,0.12); color: var(--purple);">🤖</div>
+            <h4>AI-Powered Analysis</h4>
+            <p>Claude AI validates every finding, identifies attack chains, applies CVSS scoring, and generates step-by-step remediation guidance.</p>
+        </div>
+        <div class="what-card">
+            <div class="what-icon" style="background: rgba(16,185,129,0.12); color: var(--green);">🔒</div>
+            <h4>Enterprise Data Safety</h4>
+            <p>AES-256 encryption, PII sanitization, credentials auto-delete, sandbox isolation. Your data never leaves your control.</p>
+        </div>
+    </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ═══════════════════ PROBLEM / SOLUTION ═══════════════════ -->
+<section>
+    <div class="section-label">Why</div>
+    <h2>The Problem We Solve</h2>
+    <p class="section-desc">
+        Companies reject open-source security tools because they send data to external servers. Wardyn fixes this.
+    </p>
+
+    <div class="ps-grid">
+        <div class="ps-card problem">
+            <h3>❌ The Problem</h3>
+            <ul>
+                <li>Existing tools (ZAP, Nuclei) send scan data to external servers</li>
+                <li>Companies can't share customer data with third-party tools</li>
+                <li>Manual penetration testing costs ₹5-15 Lakh per engagement</li>
+                <li>False positives waste developer time and erode trust</li>
+                <li>No integrated solution combining scanning + AI + data safety</li>
+            </ul>
+        </div>
+        <div class="ps-card solution">
+            <h3>✅ Our Solution</h3>
+            <ul>
+                <li>Self-hosted option — scan data never leaves your infrastructure</li>
+                <li>Enterprise data safety: encryption, sanitization, auto-delete</li>
+                <li>30+ automated scanners replace manual pentesting</li>
+                <li>AI validation eliminates false positives (&lt;1% FP rate)</li>
+                <li>One platform: scan → analyze → report → remediate</li>
+            </ul>
+        </div>
+    </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ═══════════════════ SCANNERS ═══════════════════ -->
+<section>
+    <div class="section-label">Coverage</div>
+    <h2>30+ Security Scanners</h2>
+    <p class="section-desc">
+        Every scanner includes secondary verification, evidence collection, and AI validation.
+    </p>
+
+    <div class="scanner-grid">
+        <div class="scanner-item"><span class="scanner-dot critical"></span>SQL Injection</div>
+        <div class="scanner-item"><span class="scanner-dot critical"></span>XSS (Reflected)</div>
+        <div class="scanner-item"><span class="scanner-dot critical"></span>Stored XSS</div>
+        <div class="scanner-item"><span class="scanner-dot critical"></span>Command Injection</div>
+        <div class="scanner-item"><span class="scanner-dot critical"></span>SSRF</div>
+        <div class="scanner-item"><span class="scanner-dot critical"></span>SSTI</div>
+        <div class="scanner-item"><span class="scanner-dot critical"></span>XXE</div>
+        <div class="scanner-item"><span class="scanner-dot critical"></span>NoSQL Injection</div>
+        <div class="scanner-item"><span class="scanner-dot critical"></span>LDAP Injection</div>
+        <div class="scanner-item"><span class="scanner-dot high"></span>IDOR</div>
+        <div class="scanner-item"><span class="scanner-dot high"></span>CSRF</div>
+        <div class="scanner-item"><span class="scanner-dot high"></span>Open Redirect</div>
+        <div class="scanner-item"><span class="scanner-dot high"></span>Path Traversal</div>
+        <div class="scanner-item"><span class="scanner-dot high"></span>JWT Vulnerabilities</div>
+        <div class="scanner-item"><span class="scanner-dot high"></span>Session Management</div>
+        <div class="scanner-item"><span class="scanner-dot high"></span>Auth Bypass</div>
+        <div class="scanner-item"><span class="scanner-dot high"></span>File Upload</div>
+        <div class="scanner-item"><span class="scanner-dot high"></span>Admin Panel Exposure</div>
+        <div class="scanner-item"><span class="scanner-dot high"></span>Clickjacking</div>
+        <div class="scanner-item"><span class="scanner-dot high"></span>CORS Misconfig</div>
+        <div class="scanner-item"><span class="scanner-dot high"></span>Security Headers</div>
+        <div class="scanner-item"><span class="scanner-dot high"></span>Info Leakage</div>
+        <div class="scanner-item"><span class="scanner-dot high"></span>Rate Limiting</div>
+        <div class="scanner-item"><span class="scanner-dot high"></span>Secrets Exposure</div>
+        <div class="scanner-item"><span class="scanner-dot high"></span>GraphQL Introspection</div>
+        <div class="scanner-item"><span class="scanner-dot high"></span>Mass Assignment</div>
+        <div class="scanner-item"><span class="scanner-dot high"></span>API Method Auth</div>
+        <div class="scanner-item"><span class="scanner-dot high"></span>API Inventory</div>
+        <div class="scanner-item"><span class="scanner-dot high"></span>Pagination Abuse</div>
+        <div class="scanner-item"><span class="scanner-dot high"></span>DoS Detection</div>
+    </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ═══════════════════ HOW IT WORKS ═══════════════════ -->
+<section>
+    <div class="section-label">Process</div>
+    <h2>How It Works</h2>
+    <p class="section-desc">
+        From URL input to remediation-ready report in under 15 minutes.
+    </p>
+
+    <div class="flow">
+        <div class="flow-step">
+            <div class="flow-num">1</div>
+            <h4>Crawl & Discover</h4>
+            <p>Spider the target, discover endpoints, forms, parameters, and APIs</p>
+        </div>
+        <div class="flow-step">
+            <div class="flow-num">2</div>
+            <h4>Fingerprint & Detect</h4>
+            <p>Identify tech stack, WAF, and choose optimal scanner strategy</p>
+        </div>
+        <div class="flow-step">
+            <div class="flow-num">3</div>
+            <h4>Scan & Verify</h4>
+            <p>30+ scanners run in parallel with secondary verification for every finding</p>
+        </div>
+        <div class="flow-step">
+            <div class="flow-num">4</div>
+            <h4>AI Analyze</h4>
+            <p>Claude validates findings, scores CVSS, identifies attack chains</p>
+        </div>
+        <div class="flow-step">
+            <div class="flow-num">5</div>
+            <h4>Report</h4>
+            <p>Export PDF/HTML with evidence, scores, and step-by-step remediation</p>
+        </div>
+    </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ═══════════════════ TECH STACK ═══════════════════ -->
+<section>
+    <div class="section-label">Stack</div>
+    <h2>Built With</h2>
+    <p class="section-desc">
+        Modern, production-ready technology stack.
+    </p>
+
+    <div class="tech-grid">
+        <div class="tech-item">
+            <div class="name">Next.js 16</div>
+            <div class="role">Frontend Framework</div>
+        </div>
+        <div class="tech-item">
+            <div class="name">React 19</div>
+            <div class="role">UI Library</div>
+        </div>
+        <div class="tech-item">
+            <div class="name">Tailwind CSS</div>
+            <div class="role">Styling</div>
+        </div>
+        <div class="tech-item">
+            <div class="name">Python</div>
+            <div class="role">Backend Language</div>
+        </div>
+        <div class="tech-item">
+            <div class="name">FastAPI</div>
+            <div class="role">API Framework</div>
+        </div>
+        <div class="tech-item">
+            <div class="name">Claude AI</div>
+            <div class="role">AI Analysis Engine</div>
+        </div>
+        <div class="tech-item">
+            <div class="name">Firebase</div>
+            <div class="role">Authentication</div>
+        </div>
+        <div class="tech-item">
+            <div class="name">AES-256</div>
+            <div class="role">Encryption Standard</div>
+        </div>
+    </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ═══════════════════ METRICS ═══════════════════ -->
+<section>
+    <div class="section-label">Impact</div>
+    <h2>By The Numbers</h2>
+
+    <div class="metrics">
+        <div class="metric">
+            <div class="val">30+</div>
+            <div class="lbl">Parallel Scanners</div>
+        </div>
+        <div class="metric">
+            <div class="val">&lt;1%</div>
+            <div class="lbl">False Positive Rate</div>
+        </div>
+        <div class="metric">
+            <div class="val">5-15m</div>
+            <div class="lbl">Scan Duration</div>
+        </div>
+        <div class="metric">
+            <div class="val">100%</div>
+            <div class="lbl">OWASP Coverage</div>
+        </div>
+    </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ═══════════════════ PRICING ═══════════════════ -->
+<section>
+    <div class="section-label">Pricing</div>
+    <h2>Simple, Transparent Pricing</h2>
+    <p class="section-desc">
+        Start free. Scale when ready.
+    </p>
+
+    <div class="pricing">
+        <div class="price-card">
+            <h4>Free</h4>
+            <div class="price">₹0 <span>/month</span></div>
+            <ul>
+                <li>3 scans per month</li>
+                <li>All 30+ scanners</li>
+                <li>AI validation</li>
+                <li>PDF reports</li>
+                <li>Community support</li>
+            </ul>
+        </div>
+        <div class="price-card featured">
+            <h4>Pro</h4>
+            <div class="price">₹4,000 <span>/month</span></div>
+            <ul>
+                <li>Unlimited scans</li>
+                <li>Priority scanning</li>
+                <li>API access</li>
+                <li>Custom rules</li>
+                <li>Email support</li>
+                <li>Team collaboration</li>
+            </ul>
+        </div>
+        <div class="price-card">
+            <h4>Enterprise</h4>
+            <div class="price">Custom</div>
+            <ul>
+                <li>Self-hosted deployment</li>
+                <li>SSO / SAML integration</li>
+                <li>Custom scanner development</li>
+                <li>Dedicated support</li>
+                <li>SLA guarantee</li>
+                <li>On-premise installation</li>
+            </ul>
+        </div>
+    </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ═══════════════════ FOOTER ═══════════════════ -->
+<footer>
+    <p style="margin-bottom: 0.5rem;">
+        <strong style="color: var(--text);">Wardyn</strong> — AI-Powered Web Application Security Testing
+    </p>
+    <p style="margin-bottom: 1.5rem;">
+        Built for QA engineers, startups, and mid-scale engineering teams.<br>
+        Find vulnerabilities before attackers do.
+    </p>
+    <p>
+        <a href="https://github.com/Sanket0911-vish/wardyn" target="_blank" rel="noopener" style="display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; border-radius: 100px; border: 1px solid var(--border); background: var(--surface); font-size: 14px; font-weight: 600; color: var(--text); text-decoration: none; transition: border-color 0.2s;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
+            View on GitHub
+        </a>
+    </p>
+    <p style="margin-top: 1.5rem; font-size: 12px;">
+        <a href="autosec-ai/PRODUCT.md" style="color: var(--dim);">Product Documentation</a>
+    </p>
+</footer>
+
+</body>
+</html>
