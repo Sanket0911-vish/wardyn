@@ -1,0 +1,16 @@
+# Tooling caches
+.pytest_cache/
+__pycache__/
+*.pyc
+
+# Local secrets (application .env files are ignored in autosec-ai/)
+.env
+.env.*
+!.env.example
+
+# Logs and OS files
+*.log
+.DS_Store
+aegis_blacklist.json
+autosec-ai/aegis_user_revocations.json
+autosec-ai/aegis_blacklist.json

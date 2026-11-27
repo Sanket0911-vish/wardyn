@@ -28,16 +28,44 @@ from loguru import logger
 
 
 # Defaults — override via environment variables
-SECRET_KEY = os.getenv("AUTOSECAI_JWT_SECRET", "autosecai-change-this-in-production-" + uuid.uuid4().hex)
-ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRY = 1800     # 30 minutes
+_ALGORITHM = "HS256"
+ACCESS_TOKEN_EXPIRY = 1800  # 30 minutes
 REFRESH_TOKEN_EXPIRY = 604800  # 7 days
+_WEAK_SECRET_MARKERS = {"change-me", "changeme", "replace", "default", "secret"}
+
+
+def _load_secret_key() -> str:
+    """Load JWT secret. Fail closed in production; ephemeral dev fallback."""
+    secret = os.getenv("AUTOSECAI_JWT_SECRET", "").strip()
+    app_env = os.getenv("APP_ENV", os.getenv("AUTOSECAI_ENV", "development")).lower()
+    is_prod = app_env in {"production", "prod"}
+    weak = len(secret) < 32 or any(m in secret.lower() for m in _WEAK_SECRET_MARKERS)
+
+    if not secret or weak:
+        if is_prod:
+            raise RuntimeError(
+                "AUTOSECAI_JWT_SECRET must be set to a strong random value (>=32 chars) in production"
+            )
+        secret = uuid.uuid4().hex + uuid.uuid4().hex
+        logger.warning(
+            "[jwt] AUTOSECAI_JWT_SECRET missing/weak; using ephemeral dev secret. "
+            "Tokens will be invalid after restart."
+        )
+    return secret
+
+
+SECRET_KEY = _load_secret_key()
+ALGORITHM = _ALGORITHM
 
 # Where to persist the revoked-token blacklist.
 # Override with AUTOSECAI_BLACKLIST_FILE env var.
 _BLACKLIST_FILE = os.getenv(
     "AUTOSECAI_BLACKLIST_FILE",
     os.path.join(os.path.dirname(__file__), "..", "..", "aegis_blacklist.json"),
+)
+_USER_REVOKE_FILE = os.getenv(
+    "AUTOSECAI_USER_REVOKE_FILE",
+    os.path.join(os.path.dirname(__file__), "..", "..", "aegis_user_revocations.json"),
 )
 
 
@@ -48,6 +76,9 @@ class JWTService:
     # Persisted to _BLACKLIST_FILE so revocations survive restarts.
     _blacklist: dict[str, float] = {}
 
+    # Maps user_id -> epoch; tokens issued before that time are rejected.
+    _user_revocations: dict[str, float] = {}
+
     # ── Blacklist persistence ─────────────────────────────────────
 
     @classmethod
@@ -55,6 +86,7 @@ class JWTService:
         """Load persisted blacklist from disk (call once at startup)."""
         try:
             path = os.path.abspath(_BLACKLIST_FILE)
+            cls._load_user_revocations()
             if not os.path.exists(path):
                 return
             with open(path, "r") as fh:
@@ -63,7 +95,9 @@ class JWTService:
             # Drop entries whose tokens have already expired — they can't
             # be used anyway, so there's no point keeping them.
             cls._blacklist = {jti: exp for jti, exp in raw.items() if exp > now}
-            logger.info(f"[jwt] Loaded {len(cls._blacklist)} revoked token(s) from {path}")
+            logger.info(
+                f"[jwt] Loaded {len(cls._blacklist)} revoked token(s) from {path}"
+            )
         except Exception as exc:
             logger.warning(f"[jwt] Could not load blacklist from disk: {exc}")
 
@@ -79,9 +113,30 @@ class JWTService:
             tmp = path + ".tmp"
             with open(tmp, "w") as fh:
                 json.dump(cls._blacklist, fh)
-            os.replace(tmp, path)   # atomic on POSIX
+            os.replace(tmp, path)  # atomic on POSIX
         except Exception as exc:
             logger.warning(f"[jwt] Could not persist blacklist to disk: {exc}")
+
+    @classmethod
+    def _load_user_revocations(cls) -> None:
+        try:
+            path = os.path.abspath(_USER_REVOKE_FILE)
+            if os.path.exists(path):
+                with open(path, "r") as fh:
+                    cls._user_revocations = json.load(fh)
+        except Exception as exc:
+            logger.warning(f"[jwt] Could not load user revocations: {exc}")
+
+    @classmethod
+    def _persist_user_revocations(cls) -> None:
+        try:
+            path = os.path.abspath(_USER_REVOKE_FILE)
+            tmp = path + ".tmp"
+            with open(tmp, "w") as fh:
+                json.dump(cls._user_revocations, fh)
+            os.replace(tmp, path)
+        except Exception as exc:
+            logger.warning(f"[jwt] Could not persist user revocations: {exc}")
 
     # ── Token creation ────────────────────────────────────────────
 
@@ -143,6 +198,11 @@ class JWTService:
                 logger.warning(f"[jwt] Revoked token used: jti={jti}")
                 return None
 
+            cutoff = JWTService._user_revocations.get(str(payload.get("sub", "")))
+            if cutoff and float(payload.get("iat", 0)) < cutoff:
+                logger.warning("[jwt] Token issued before user revocation")
+                return None
+
             return payload
 
         except jwt.ExpiredSignatureError:
@@ -161,7 +221,9 @@ class JWTService:
             # Decode without exp verification so already-expired tokens
             # can still be explicitly revoked (e.g. admin force-logout).
             payload = jwt.decode(
-                token, SECRET_KEY, algorithms=[ALGORITHM],
+                token,
+                SECRET_KEY,
+                algorithms=[ALGORITHM],
                 options={"verify_exp": False},
             )
             jti = payload.get("jti", "")
@@ -177,9 +239,9 @@ class JWTService:
 
     @staticmethod
     def revoke_all_for_user(user_id: str) -> None:
-        """
-        Revoke all tokens for a user.
-        In production, store user_id -> last_revoke_timestamp in DB
-        and reject tokens issued before that time.
-        """
+        """Revoke every token issued before now for a user."""
+        if not user_id:
+            return
+        JWTService._user_revocations[user_id] = time.time()
+        JWTService._persist_user_revocations()
         logger.info(f"[jwt] All tokens revoked for user {user_id}")

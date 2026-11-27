@@ -24,7 +24,13 @@ logs/*.gz
 
 # Reports (contain security findings)
 data/report_*.json
+data/report_*.html
 data/report_*.pdf
+data/report_registry.json
+
+# Runtime security/revocation state (may contain sensitive identifiers)
+aegis_blacklist.json
+aegis_user_revocations.json
 
 # OS
 .DS_Store

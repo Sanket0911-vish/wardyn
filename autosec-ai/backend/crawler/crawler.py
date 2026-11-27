@@ -22,6 +22,8 @@ import re
 import time
 from urllib.parse import urljoin, urlparse, parse_qs, urlunparse
 
+from backend.utils.security import validate_target_url
+
 import httpx
 from bs4 import BeautifulSoup, Comment
 from loguru import logger
@@ -39,17 +41,55 @@ from backend.models import (
 EMAIL_REGEX = re.compile(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}")
 
 SKIP_EXTENSIONS = {
-    ".png", ".jpg", ".jpeg", ".gif", ".svg", ".ico", ".webp", ".bmp",
-    ".css", ".js", ".woff", ".woff2", ".ttf", ".eot", ".otf",
-    ".mp3", ".mp4", ".avi", ".mov", ".wmv", ".flv", ".webm",
-    ".pdf", ".zip", ".tar", ".gz", ".rar", ".7z",
-    ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx",
-    ".map", ".min.js", ".min.css",
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".gif",
+    ".svg",
+    ".ico",
+    ".webp",
+    ".bmp",
+    ".css",
+    ".js",
+    ".woff",
+    ".woff2",
+    ".ttf",
+    ".eot",
+    ".otf",
+    ".mp3",
+    ".mp4",
+    ".avi",
+    ".mov",
+    ".wmv",
+    ".flv",
+    ".webm",
+    ".pdf",
+    ".zip",
+    ".tar",
+    ".gz",
+    ".rar",
+    ".7z",
+    ".doc",
+    ".docx",
+    ".xls",
+    ".xlsx",
+    ".ppt",
+    ".pptx",
+    ".map",
+    ".min.js",
+    ".min.css",
 }
 
 LOGIN_KEYWORDS = {
-    "login", "signin", "sign-in", "log-in", "auth", "password",
-    "logon", "sign_in", "authenticate",
+    "login",
+    "signin",
+    "sign-in",
+    "log-in",
+    "auth",
+    "password",
+    "logon",
+    "sign_in",
+    "authenticate",
 }
 
 # URLs embedded in JS source code
@@ -60,11 +100,20 @@ JS_URL_REGEX = re.compile(
 
 # Bot-protection / WAF signatures
 BOT_BLOCK_SIGNATURES = [
-    "captcha", "cf-browser-verification", "challenge-platform",
-    "attention required", "access denied", "blocked",
-    "please verify you are a human", "ddos-guard",
-    "sucuri", "cloudflare", "incapsula", "akamai",
-    "just a moment", "checking your browser",
+    "captcha",
+    "cf-browser-verification",
+    "challenge-platform",
+    "attention required",
+    "access denied",
+    "blocked",
+    "please verify you are a human",
+    "ddos-guard",
+    "sucuri",
+    "cloudflare",
+    "incapsula",
+    "akamai",
+    "just a moment",
+    "checking your browser",
 ]
 
 # Standard browser-like request headers
@@ -169,7 +218,9 @@ class Crawler:
 
     # ── Extraction ─────────────────────────────────────────────────
 
-    def _extract_links(self, soup: BeautifulSoup, html: str, page_url: str) -> list[str]:
+    def _extract_links(
+        self, soup: BeautifulSoup, html: str, page_url: str
+    ) -> list[str]:
         """Extract URLs from HTML tags, inline JS, meta refresh, etc."""
         links: list[str] = []
 
@@ -181,10 +232,17 @@ class Crawler:
 
         # <link>, <script>, <iframe>, <frame>, <area>, <embed>, <object>
         tag_attrs = [
-            ("link", "href"), ("script", "src"), ("iframe", "src"),
-            ("frame", "src"), ("area", "href"), ("embed", "src"),
-            ("object", "data"), ("source", "src"), ("img", "src"),
-            ("video", "src"), ("audio", "src"),
+            ("link", "href"),
+            ("script", "src"),
+            ("iframe", "src"),
+            ("frame", "src"),
+            ("area", "href"),
+            ("embed", "src"),
+            ("object", "data"),
+            ("source", "src"),
+            ("img", "src"),
+            ("video", "src"),
+            ("audio", "src"),
         ]
         for tag_name, attr in tag_attrs:
             for tag in soup.find_all(tag_name, **{attr: True}):
@@ -217,7 +275,9 @@ class Crawler:
 
         # HTML comments sometimes contain URLs
         for comment in soup.find_all(string=lambda text: isinstance(text, Comment)):
-            for match in re.findall(r'(?:href|src|action)=["\']([^"\']+)', str(comment)):
+            for match in re.findall(
+                r'(?:href|src|action)=["\']([^"\']+)', str(comment)
+            ):
                 n = self._normalize_url(match, page_url)
                 if n:
                     links.append(n)
@@ -269,32 +329,39 @@ class Crawler:
 
                 value = inp.get("value", "")
 
-                fields.append(FormField(
-                    name=name,
-                    field_type=field_type,
-                    value=value,
-                ))
+                fields.append(
+                    FormField(
+                        name=name,
+                        field_type=field_type,
+                        value=value,
+                    )
+                )
 
                 if field_type == "password":
                     has_password = True
                 if field_type == "file":
                     has_file = True
-                if any(tok in name.lower() for tok in ("csrf", "token", "_token", "xsrf", "nonce")):
+                if any(
+                    tok in name.lower()
+                    for tok in ("csrf", "token", "_token", "xsrf", "nonce")
+                ):
                     has_csrf = True
 
             is_login = has_password or any(
                 kw in (action + str(form_tag)).lower() for kw in LOGIN_KEYWORDS
             )
 
-            extracted.append(FormData(
-                url=page_url,
-                action=action,
-                method=method,
-                fields=fields,
-                is_login_form=is_login,
-                is_file_upload=has_file,
-                has_csrf_token=has_csrf,
-            ))
+            extracted.append(
+                FormData(
+                    url=page_url,
+                    action=action,
+                    method=method,
+                    fields=fields,
+                    is_login_form=is_login,
+                    is_file_upload=has_file,
+                    has_csrf_token=has_csrf,
+                )
+            )
 
         return extracted
 
@@ -338,8 +405,12 @@ class Crawler:
 
         # Common SPA markers
         spa_markers = [
-            'id="root"', 'id="app"', 'id="__next"', 'id="__nuxt"',
-            "ng-app", "data-reactroot",
+            'id="root"',
+            'id="app"',
+            'id="__next"',
+            'id="__nuxt"',
+            "ng-app",
+            "data-reactroot",
         ]
         for marker in spa_markers:
             if marker in html and len(text) < 200:
@@ -354,28 +425,48 @@ class Crawler:
     ) -> tuple[str, int, dict[str, str]] | None:
         """Fetch URL with retry, backoff, rate-limit awareness, and SSL fallback."""
 
-        for attempt in range(MAX_RETRIES):
+        max_retries = 1 if self.config.crawl_timeout <= 5 else MAX_RETRIES
+        for attempt in range(max_retries):
             try:
                 # Rate limiting
-                if self._request_count > 0:
+                if self._request_count > 0 and max_retries > 1:
                     await asyncio.sleep(REQUEST_DELAY)
                 self._request_count += 1
 
                 resp = await client.get(
                     url,
                     timeout=self.config.crawl_timeout,
-                    follow_redirects=self.config.follow_redirects,
+                    follow_redirects=False,
                 )
+                for _ in range(5):
+                    if resp.status_code not in (301, 302, 303, 307, 308):
+                        break
+                    location = resp.headers.get("location")
+                    if not location:
+                        break
+                    next_url = validate_target_url(urljoin(str(resp.request.url), location))
+                    resp = await client.get(
+                        next_url,
+                        timeout=self.config.crawl_timeout,
+                        follow_redirects=False,
+                    )
 
                 # Handle rate-limiting
                 if resp.status_code == 429:
-                    retry_after = float(resp.headers.get("retry-after", RETRY_BACKOFF[attempt]))
-                    logger.warning(f"[crawler] 429 Rate-limited on {url}, waiting {retry_after}s")
+                    retry_after = float(
+                        resp.headers.get("retry-after", RETRY_BACKOFF[attempt])
+                    )
+                    logger.warning(
+                        f"[crawler] 429 Rate-limited on {url}, waiting {retry_after}s"
+                    )
                     await asyncio.sleep(retry_after)
                     continue
 
                 # Handle server errors (transient)
-                if resp.status_code in (500, 502, 503, 504) and attempt < MAX_RETRIES - 1:
+                if (
+                    resp.status_code in (500, 502, 503, 504)
+                    and attempt < MAX_RETRIES - 1
+                ):
                     logger.warning(
                         f"[crawler] {resp.status_code} on {url}, "
                         f"retry {attempt + 1}/{MAX_RETRIES}"
@@ -384,16 +475,23 @@ class Crawler:
                     continue
 
                 content_type = resp.headers.get("content-type", "")
-                if "text/html" not in content_type and "application/xhtml" not in content_type:
-                    self.endpoints.append(EndpointInfo(
-                        url=url,
-                        method="GET",
-                        status_code=resp.status_code,
-                        content_type=content_type,
-                        params=self._extract_params(url),
-                        headers=dict(resp.headers),
-                    ))
-                    logger.debug(f"[crawler] Non-HTML [{resp.status_code}] {content_type} — {url}")
+                if (
+                    "text/html" not in content_type
+                    and "application/xhtml" not in content_type
+                ):
+                    self.endpoints.append(
+                        EndpointInfo(
+                            url=url,
+                            method="GET",
+                            status_code=resp.status_code,
+                            content_type=content_type,
+                            params=self._extract_params(url),
+                            headers=dict(resp.headers),
+                        )
+                    )
+                    logger.debug(
+                        f"[crawler] Non-HTML [{resp.status_code}] {content_type} — {url}"
+                    )
                     return None
 
                 return resp.text, resp.status_code, dict(resp.headers)
@@ -402,10 +500,11 @@ class Crawler:
                 err_msg = str(exc)
                 is_ssl = "SSL" in err_msg or "certificate" in err_msg.lower()
 
-                if is_ssl and not self._ssl_fallback_used:
-                    logger.warning(f"[crawler] SSL error on {url}, retrying with verify=False")
+                if is_ssl and not self._ssl_fallback_used and not self.config.verify_ssl:
+                    logger.warning(
+                        f"[crawler] SSL error on {url}, retrying with verify=False (verify_ssl disabled)"
+                    )
                     self._ssl_fallback_used = True
-                    # Retry with SSL disabled — build a new client for this
                     try:
                         async with httpx.AsyncClient(
                             headers=dict(client.headers),
@@ -417,33 +516,38 @@ class Crawler:
                                 follow_redirects=self.config.follow_redirects,
                             )
                             content_type = resp.headers.get("content-type", "")
-                            if "text/html" in content_type or "application/xhtml" in content_type:
+                            if (
+                                "text/html" in content_type
+                                or "application/xhtml" in content_type
+                            ):
                                 self.warnings.append(
                                     f"SSL verification failed for {self.base_domain}. "
-                                    f"Crawling with verify=False."
+                                    f"Crawling with verify=False because verify_ssl is disabled."
                                 )
                                 return resp.text, resp.status_code, dict(resp.headers)
                     except Exception:
                         pass
 
-                if attempt < MAX_RETRIES - 1:
+                if attempt < max_retries - 1:
                     logger.debug(
                         f"[crawler] Request error on {url} (attempt {attempt + 1}): {exc}"
                     )
                     await asyncio.sleep(RETRY_BACKOFF[attempt])
                     continue
 
-                self.errors.append(f"Failed after {MAX_RETRIES} retries: {url} — {exc}")
+                self.errors.append(
+                    f"Failed after {max_retries} retries: {url} — {exc}"
+                )
                 logger.warning(f"[crawler] Failed after retries: {url} — {exc}")
                 return None
 
             except httpx.TimeoutException:
-                if attempt < MAX_RETRIES - 1:
+                if attempt < max_retries - 1:
                     logger.debug(f"[crawler] Timeout on {url} (attempt {attempt + 1})")
                     await asyncio.sleep(RETRY_BACKOFF[attempt])
                     continue
 
-                self.errors.append(f"Timeout after {MAX_RETRIES} retries: {url}")
+                self.errors.append(f"Timeout after {max_retries} retries: {url}")
                 logger.warning(f"[crawler] Timeout after retries: {url}")
                 return None
 
@@ -486,12 +590,14 @@ class Crawler:
                 html = await page.content()
 
                 # Also collect all URLs the browser discovered
-                js_urls = await page.evaluate("""() => {
+                js_urls = await page.evaluate(
+                    """() => {
                     const urls = new Set();
                     document.querySelectorAll('a[href]').forEach(a => urls.add(a.href));
                     document.querySelectorAll('form[action]').forEach(f => urls.add(f.action));
                     return Array.from(urls);
-                }""")
+                }"""
+                )
 
                 await browser.close()
 
@@ -515,7 +621,9 @@ class Crawler:
 
         try:
             resp = await client.get(robots_url, timeout=5.0, follow_redirects=True)
-            if resp.status_code == 200 and "text" in resp.headers.get("content-type", ""):
+            if resp.status_code == 200 and "text" in resp.headers.get(
+                "content-type", ""
+            ):
                 for line in resp.text.splitlines():
                     line = line.strip()
                     if line.lower().startswith(("allow:", "disallow:", "sitemap:")):
@@ -523,7 +631,9 @@ class Crawler:
                         if path.startswith("http"):
                             n = self._normalize_url(path, robots_url)
                         else:
-                            n = self._normalize_url(path, f"{self.base_scheme}://{self.base_domain}/")
+                            n = self._normalize_url(
+                                path, f"{self.base_scheme}://{self.base_domain}/"
+                            )
                         if n and "*" not in n:
                             extra_urls.append(n)
 
@@ -548,9 +658,14 @@ class Crawler:
         client_headers = {"User-Agent": self.config.user_agent}
         client_headers.update(BROWSER_HEADERS)
 
+        client_timeout = httpx.Timeout(
+            self.config.crawl_timeout,
+            connect=min(3.0, self.config.crawl_timeout),
+        )
         async with httpx.AsyncClient(
             headers=client_headers,
             verify=self.config.verify_ssl,
+            timeout=client_timeout,
         ) as client:
 
             # Phase 0: Seed URLs from robots.txt
@@ -570,33 +685,23 @@ class Crawler:
                 self.visited.add(url)
                 self.discovered_urls.append(url)
 
-                result = await self._fetch_with_retry(client, url)
-                if result is None:
+                fetched = await self._fetch_with_retry(client, url)
+                if not fetched:
+                    logger.debug(f"[crawler] Skipping {url} (no HTML)")
                     continue
+                html, status_code, headers = fetched
+                content_type = headers.get("content-type", "")
 
-                html, status_code, headers = result
-
-                # Check for bot blocking
-                if self._detect_bot_block(html, status_code):
-                    if not self._blocked_detected:
-                        self._blocked_detected = True
-                        self.warnings.append(
-                            f"Bot protection detected on {self.base_domain}. "
-                            f"Some pages may not be fully crawled. Consider "
-                            f"providing an auth token or running from an "
-                            f"authorized network."
-                        )
-                        logger.warning(f"[crawler] Bot protection detected on {url}")
-
-                # Record endpoint
-                self.endpoints.append(EndpointInfo(
-                    url=url,
-                    method="GET",
-                    status_code=status_code,
-                    content_type=headers.get("content-type", ""),
-                    params=self._extract_params(url),
-                    headers=headers,
-                ))
+                self.endpoints.append(
+                    EndpointInfo(
+                        url=url,
+                        method="GET",
+                        status_code=status_code,
+                        content_type=content_type,
+                        params=self._extract_params(url),
+                        headers=headers,
+                    )
+                )
 
                 # Check if JS-heavy — if yes, re-render with Playwright
                 is_js_heavy = self._detect_js_heavy(html)
