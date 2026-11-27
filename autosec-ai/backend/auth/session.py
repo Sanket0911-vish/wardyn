@@ -32,9 +32,7 @@ class SessionManager:
         """
         # Token-based auth (no login needed)
         if self.config.auth_token:
-            self.auth_headers["Authorization"] = (
-                f"Bearer {self.config.auth_token}"
-            )
+            self.auth_headers["Authorization"] = f"Bearer {self.config.auth_token}"
             self.is_authenticated = True
             logger.info("Using Bearer token authentication")
             return True
@@ -53,7 +51,7 @@ class SessionManager:
         try:
             async with httpx.AsyncClient(
                 verify=self.config.verify_ssl,
-                follow_redirects=True,
+                follow_redirects=False,
             ) as client:
                 # First, GET the login page to pick up CSRF tokens
                 login_page = await client.get(
@@ -81,23 +79,41 @@ class SessionManager:
                     self.config.auth_url,
                     data=login_data,
                     timeout=self.config.scan_timeout,
-                    follow_redirects=True,
                 )
+                for _ in range(5):
+                    if resp.status_code in (301,302,303,307,308) and resp.headers.get("location"):
+                        from urllib.parse import urljoin
+                        from backend.utils.security import validate_target_url
+                        try:
+                            next_url = validate_target_url(urljoin(str(resp.url), resp.headers["location"]))
+                        except Exception:
+                            break
+                        resp = await client.get(next_url, timeout=self.config.scan_timeout)
+                    else:
+                        break
 
                 # Check if login succeeded by looking for indicators
                 body_lower = resp.text.lower()
                 success = any(
                     ind in body_lower
                     for ind in [
-                        "dashboard", "welcome", "logout", "sign out",
-                        "my account", "profile",
+                        "dashboard",
+                        "welcome",
+                        "logout",
+                        "sign out",
+                        "my account",
+                        "profile",
                     ]
                 )
                 failure = any(
                     ind in body_lower
                     for ind in [
-                        "invalid", "incorrect", "wrong", "failed",
-                        "error", "bad credentials",
+                        "invalid",
+                        "incorrect",
+                        "wrong",
+                        "failed",
+                        "error",
+                        "bad credentials",
                     ]
                 )
 
@@ -111,7 +127,9 @@ class SessionManager:
                     )
                     return True
                 else:
-                    logger.warning("Authentication failed — bad credentials or unexpected response")
+                    logger.warning(
+                        "Authentication failed — bad credentials or unexpected response"
+                    )
                     return False
 
         except (httpx.TimeoutException, httpx.RequestError) as exc:

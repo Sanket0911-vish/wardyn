@@ -57,9 +57,12 @@ WAF_BODY_SIGNATURES = [
 class WAFDetector:
     """Detects WAF/CDN presence before scanning."""
 
-    def __init__(self, target_url: str, verify_ssl: bool = False) -> None:
+    def __init__(
+        self, target_url: str, verify_ssl: bool = False, timeout: float = 10.0
+    ) -> None:
         self.target_url = target_url
         self.verify_ssl = verify_ssl
+        self.timeout = timeout
         self.detected_waf: str | None = None
         self.detection_method: str = ""
 
@@ -81,19 +84,38 @@ class WAFDetector:
         }
 
         try:
-            async with httpx.AsyncClient(verify=self.verify_ssl, timeout=10.0) as client:
+            async with httpx.AsyncClient(
+                verify=self.verify_ssl, timeout=self.timeout, follow_redirects=False
+            ) as client:
                 # Method 1: Check headers on normal request
-                resp = await client.get(self.target_url, follow_redirects=True)
+                resp = await client.get(self.target_url)
+                for _ in range(3):
+                    if resp.status_code in (301,302,303,307,308) and resp.headers.get("location"):
+                        from urllib.parse import urljoin
+                        from backend.utils.security import validate_target_url
+                        try:
+                            next_url = validate_target_url(urljoin(str(resp.url), resp.headers["location"]))
+                        except Exception:
+                            break
+                        resp = await client.get(next_url)
+                    else:
+                        break
 
                 # Check headers
                 for header_key, waf_name in WAF_HEADERS.items():
                     if ":" in header_key:
                         hk, hv = header_key.split(": ", 1)
                         if resp.headers.get(hk, "").lower() == hv.lower():
-                            result.update(detected=True, waf_name=waf_name, method=f"Header: {hk}")
+                            result.update(
+                                detected=True, waf_name=waf_name, method=f"Header: {hk}"
+                            )
                             break
                     elif header_key in resp.headers:
-                        result.update(detected=True, waf_name=waf_name, method=f"Header: {header_key}")
+                        result.update(
+                            detected=True,
+                            waf_name=waf_name,
+                            method=f"Header: {header_key}",
+                        )
                         break
 
                 # Check cookies
@@ -101,16 +123,19 @@ class WAFDetector:
                     for cookie_name, waf_name in WAF_COOKIES.items():
                         for c in resp.cookies:
                             if cookie_name in c:
-                                result.update(detected=True, waf_name=waf_name, method=f"Cookie: {c}")
+                                result.update(
+                                    detected=True,
+                                    waf_name=waf_name,
+                                    method=f"Cookie: {c}",
+                                )
                                 break
 
                 # Method 2: Behavioral — send a malicious payload
                 if not result["detected"]:
-                    benign = await client.get(self.target_url, follow_redirects=True)
+                    benign = await client.get(self.target_url)
                     malicious = await client.get(
                         self.target_url,
                         params={"test": '<script>alert("xss")</script>'},
-                        follow_redirects=True,
                     )
 
                     if (
@@ -122,15 +147,17 @@ class WAFDetector:
                         for sig, waf_name in WAF_BODY_SIGNATURES:
                             if sig in body:
                                 result.update(
-                                    detected=True, waf_name=waf_name,
-                                    method=f"Behavioral: {malicious.status_code} + body signature"
+                                    detected=True,
+                                    waf_name=waf_name,
+                                    method=f"Behavioral: {malicious.status_code} + body signature",
                                 )
                                 break
 
                         if not result["detected"]:
                             result.update(
-                                detected=True, waf_name="Unknown WAF",
-                                method=f"Behavioral: benign=200, malicious={malicious.status_code}"
+                                detected=True,
+                                waf_name="Unknown WAF",
+                                method=f"Behavioral: benign=200, malicious={malicious.status_code}",
                             )
 
         except Exception as exc:
@@ -142,7 +169,9 @@ class WAFDetector:
                 f"blocked, potentially causing false negatives. Consider "
                 f"testing from an allowlisted IP or disabling the WAF for testing."
             )
-            logger.info(f"[waf] WAF detected: {result['waf_name']} ({result['method']})")
+            logger.info(
+                f"[waf] WAF detected: {result['waf_name']} ({result['method']})"
+            )
         else:
             logger.info("[waf] No WAF/CDN detected")
 

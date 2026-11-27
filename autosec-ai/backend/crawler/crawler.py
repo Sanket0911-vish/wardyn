@@ -620,7 +620,18 @@ class Crawler:
         extra_urls: list[str] = []
 
         try:
-            resp = await client.get(robots_url, timeout=5.0, follow_redirects=True)
+            resp = await client.get(robots_url, timeout=5.0, follow_redirects=False)
+            for _ in range(3):
+                if resp.status_code in (301,302,303,307,308) and resp.headers.get("location"):
+                    from urllib.parse import urljoin
+                    from backend.utils.security import validate_target_url
+                    try:
+                        robots_url = validate_target_url(urljoin(str(resp.url), resp.headers["location"]))
+                        resp = await client.get(robots_url, timeout=5.0, follow_redirects=False)
+                    except Exception:
+                        break
+                else:
+                    break
             if resp.status_code == 200 and "text" in resp.headers.get(
                 "content-type", ""
             ):

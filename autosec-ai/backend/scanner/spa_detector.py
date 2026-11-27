@@ -44,17 +44,17 @@ from backend.models import CrawlResult
 # confirmation needed) because they are never present in non-SPA HTML.
 _STRONG_SPA_SIGNATURES: list[tuple[re.Pattern, str]] = [
     # Next.js (global JSON payload injected into every page)
-    (re.compile(r'__NEXT_DATA__'),              "next"),
-    (re.compile(r'id=["\']__next["\']'),        "next"),
+    (re.compile(r"__NEXT_DATA__"), "next"),
+    (re.compile(r'id=["\']__next["\']'), "next"),
     # Nuxt (Vue-based SSR/SPA)
-    (re.compile(r'__NUXT__'),                   "nuxt"),
-    (re.compile(r'id=["\']__nuxt["\']'),        "nuxt"),
+    (re.compile(r"__NUXT__"), "nuxt"),
+    (re.compile(r'id=["\']__nuxt["\']'), "nuxt"),
     # Angular (generated attribute on host element — never in non-Angular HTML)
-    (re.compile(r'ng-version='),               "angular"),
-    (re.compile(r'_nghost-[a-z]+-c\d+'),       "angular"),
+    (re.compile(r"ng-version="), "angular"),
+    (re.compile(r"_nghost-[a-z]+-c\d+"), "angular"),
     # SvelteKit
-    (re.compile(r'__SVELTEKIT_'),              "svelte"),
-    (re.compile(r'data-sveltekit'),            "svelte"),
+    (re.compile(r"__SVELTEKIT_"), "svelte"),
+    (re.compile(r"data-sveltekit"), "svelte"),
 ]
 
 # WEAK signatures — common HTML patterns that often appear in SPAs
@@ -64,11 +64,11 @@ _STRONG_SPA_SIGNATURES: list[tuple[re.Pattern, str]] = [
 # NOTE: data-reactroot is intentionally weak because embedded React widgets
 # (Swagger UI, Storybook, etc.) emit it even in non-SPA apps.
 _WEAK_SPA_SIGNATURES: list[tuple[re.Pattern, str]] = [
-    (re.compile(r'data-reactroot'),            "react"),   # also in Swagger UI / embedded widgets
-    (re.compile(r'id=["\']root["\']'),         "react"),   # too generic alone
-    (re.compile(r'id=["\']app["\']'),           "vue"),     # too generic alone
-    (re.compile(r'app-root'),                   "angular"), # too generic alone
-    (re.compile(r'data-v-[0-9a-f]{6,}'),       "vue"),
+    (re.compile(r"data-reactroot"), "react"),  # also in Swagger UI / embedded widgets
+    (re.compile(r'id=["\']root["\']'), "react"),  # too generic alone
+    (re.compile(r'id=["\']app["\']'), "vue"),  # too generic alone
+    (re.compile(r"app-root"), "angular"),  # too generic alone
+    (re.compile(r"data-v-[0-9a-f]{6,}"), "vue"),
 ]
 
 # Keep a combined alias used by the endpoint classifier
@@ -93,6 +93,7 @@ async def detect_spa_and_apis(
     target_url: str,
     crawl_result: CrawlResult,
     verify_ssl: bool = False,
+    timeout: float = 10.0,
 ) -> None:
     """
     Detect SPA architecture and classify real API endpoints.
@@ -108,8 +109,8 @@ async def detect_spa_and_apis(
     try:
         async with httpx.AsyncClient(
             verify=verify_ssl,
-            timeout=10.0,
-            follow_redirects=True,
+            timeout=timeout,
+            follow_redirects=False,
             headers={"User-Agent": "Mozilla/5.0 (Wardyn SPA Detector)"},
         ) as client:
             await _run_detection(base, crawl_result, client)
@@ -184,7 +185,11 @@ async def _run_detection(
     if is_spa:
         logger.info(
             "[spa_detector] SPA detected — "
-            + (f"framework: {framework}" if framework else "same-content for unknown paths")
+            + (
+                f"framework: {framework}"
+                if framework
+                else "same-content for unknown paths"
+            )
         )
     else:
         logger.info("[spa_detector] Not a SPA — treating all endpoints as real pages")
@@ -237,5 +242,5 @@ async def _run_detection(
     logger.info(
         f"[spa_detector] API endpoint classification: "
         f"{len(api_endpoints)} real / {len(crawl_result.endpoints)} total"
-        + (f" (SPA routes excluded)" if is_spa else "")
+        + (" (SPA routes excluded)" if is_spa else "")
     )

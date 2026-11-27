@@ -81,9 +81,7 @@ class UploadScanner(BaseScanner):
     description = "File Upload Vulnerability Scanner"
 
     async def scan(self) -> list[Vulnerability]:
-        logger.info(
-            f"[{self.name}] Starting file upload scan (mode={self.mode})..."
-        )
+        logger.info(f"[{self.name}] Starting file upload scan (mode={self.mode})...")
         if not self._mode_allows("file_uploads"):
             logger.info(
                 f"[{self.name}] Mode '{self.mode}' — file upload testing "
@@ -130,7 +128,7 @@ class UploadScanner(BaseScanner):
                             data=other_fields,
                             files=files,
                             timeout=self.config.scan_timeout,
-                            follow_redirects=True,
+                            follow_redirects=False,
                         )
                     except (httpx.TimeoutException, httpx.RequestError) as exc:
                         logger.debug(
@@ -143,10 +141,14 @@ class UploadScanner(BaseScanner):
                     if resp.status_code in (200, 201, 301, 302, 303):
                         body_lower = resp.text.lower()
                         rejection_indicators = [
-                            "not allowed", "invalid file",
-                            "extension not", "rejected",
-                            "forbidden", "file type",
-                            "unsupported", "blocked",
+                            "not allowed",
+                            "invalid file",
+                            "extension not",
+                            "rejected",
+                            "forbidden",
+                            "file type",
+                            "unsupported",
+                            "blocked",
                         ]
                         was_rejected = any(
                             ind in body_lower for ind in rejection_indicators
@@ -157,9 +159,13 @@ class UploadScanner(BaseScanner):
                             # was actually saved (response references it)
                             file_saved = False
                             save_indicators = [
-                                test_file['filename'].lower(),
-                                "upload", "saved", "stored",
-                                "file_path", "url", "href",
+                                test_file["filename"].lower(),
+                                "upload",
+                                "saved",
+                                "stored",
+                                "file_path",
+                                "url",
+                                "href",
                             ]
                             body_lower_check = resp.text.lower()
                             file_saved = any(
@@ -171,57 +177,81 @@ class UploadScanner(BaseScanner):
                             # Check for file path disclosure
                             path_disclosed = any(
                                 pattern in resp.text
-                                for pattern in ["/uploads/", "/files/", "/tmp/", "C:\\", "/var/"]
+                                for pattern in [
+                                    "/uploads/",
+                                    "/files/",
+                                    "/tmp/",
+                                    "C:\\",
+                                    "/var/",
+                                ]
                             )
 
                             evidence = (
                                 f"File '{test_file['filename']}' with "
                                 f"Content-Type '{test_file['content_type']}' "
                                 f"was accepted (HTTP {resp.status_code})"
-                                + (f". Server response indicates file was saved." if file_saved else "")
-                                + (f". File path disclosed in response." if path_disclosed else "")
+                                + (
+                                    ". Server response indicates file was saved."
+                                    if file_saved
+                                    else ""
+                                )
+                                + (
+                                    ". File path disclosed in response."
+                                    if path_disclosed
+                                    else ""
+                                )
                             )
 
-                            self._add_finding(Vulnerability(
-                                name=(
-                                    f"Dangerous File Upload Accepted: "
-                                    f"{test_file['filename']}"
-                                ),
-                                category="File Upload Vulnerability",
-                                severity=Severity.HIGH,
-                                url=form.action,
-                                method="POST",
-                                parameter=file_field,
-                                payload=test_file["filename"],
-                                evidence=evidence,
-                                description=(
-                                    f"The upload form accepted a file with "
-                                    f"extension '{test_file['filename'].split('.')[-1]}' "
-                                    f"and MIME type '{test_file['content_type']}'. "
-                                    f"Risk: {test_file['risk']}. "
-                                    + (f"Server response indicates the file was "
-                                       f"actually saved." if file_saved else "")
-                                    + (f"File path disclosed in response." if path_disclosed else "")
-                                ),
-                                impact=(
-                                    f"If the uploaded file is served by the web "
-                                    f"server, it could lead to: {test_file['risk']}. "
-                                    f"This can result in remote code execution "
-                                    f"or stored XSS attacks."
-                                ),
-                                recommendation=(
-                                    "1. Validate file extensions against a strict "
-                                    "allowlist (not blocklist).\n"
-                                    "2. Validate MIME type AND file content "
-                                    "(magic bytes).\n"
-                                    "3. Store uploaded files outside the web root.\n"
-                                    "4. Rename uploaded files with random names.\n"
-                                    "5. Serve uploads from a separate domain.\n"
-                                    "6. Set Content-Disposition: attachment header."
-                                ),
-                                confidence="high",
-                                raw_response_snippet=self._snippet(resp.text, 300),
-                            ))
+                            self._add_finding(
+                                Vulnerability(
+                                    name=(
+                                        f"Dangerous File Upload Accepted: "
+                                        f"{test_file['filename']}"
+                                    ),
+                                    category="File Upload Vulnerability",
+                                    severity=Severity.HIGH,
+                                    url=form.action,
+                                    method="POST",
+                                    parameter=file_field,
+                                    payload=test_file["filename"],
+                                    evidence=evidence,
+                                    description=(
+                                        f"The upload form accepted a file with "
+                                        f"extension '{test_file['filename'].split('.')[-1]}' "
+                                        f"and MIME type '{test_file['content_type']}'. "
+                                        f"Risk: {test_file['risk']}. "
+                                        + (
+                                            "Server response indicates the file was "
+                                            "actually saved."
+                                            if file_saved
+                                            else ""
+                                        )
+                                        + (
+                                            "File path disclosed in response."
+                                            if path_disclosed
+                                            else ""
+                                        )
+                                    ),
+                                    impact=(
+                                        f"If the uploaded file is served by the web "
+                                        f"server, it could lead to: {test_file['risk']}. "
+                                        f"This can result in remote code execution "
+                                        f"or stored XSS attacks."
+                                    ),
+                                    recommendation=(
+                                        "1. Validate file extensions against a strict "
+                                        "allowlist (not blocklist).\n"
+                                        "2. Validate MIME type AND file content "
+                                        "(magic bytes).\n"
+                                        "3. Store uploaded files outside the web root.\n"
+                                        "4. Rename uploaded files with random names.\n"
+                                        "5. Serve uploads from a separate domain.\n"
+                                        "6. Set Content-Disposition: attachment header."
+                                    ),
+                                    confidence="high",
+                                    raw_response_snippet=self._snippet(resp.text, 300),
+                                )
+                            )
 
         logger.info(f"[{self.name}] Complete — {len(self.findings)} findings")
         self._log_scan_summary()
