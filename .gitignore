@@ -14,3 +14,5 @@ __pycache__/
 aegis_blacklist.json
 autosec-ai/aegis_user_revocations.json
 autosec-ai/aegis_blacklist.json
+.vercel
+.env*
