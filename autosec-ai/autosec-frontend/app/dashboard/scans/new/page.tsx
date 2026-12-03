@@ -1,247 +1,202 @@
-'use client';
+"use client";
 
-import { useState, useCallback, useEffect, useRef } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import {
-  Globe, Shield, Zap, Search, FileText, ChevronDown, ChevronUp,
-  Lock, Unlock, CheckCircle, AlertTriangle, Loader2, X, ArrowLeft,
-  Clock, Layers, Target, Fingerprint, ScanSearch, Bug, Code,
-  Key, Eye, Database, Wifi, Brain, ShieldCheck, Settings2,
-  ChevronRight, Rocket, Terminal, Activity,
-} from "lucide-react";
-import { useAuth } from "@/contexts/auth-context";
+import { useMemo, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import type { LucideIcon } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Brain,
+  CheckCircle,
+  ChevronDown,
+  ChevronUp,
+  Globe,
+  Layers,
+  Loader2,
+  Rocket,
+  ScanSearch,
+  Settings2,
+  Shield,
+  ShieldCheck,
+  Terminal,
+  Zap,
+} from "lucide-react";
+import { useAuth } from "@/contexts/auth-context";
+import { apiRequest } from "@/lib/vapt-data";
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+type ScanPolicy = "quick" | "standard" | "deep";
+type ScanMode = "safe" | "moderate" | "attack";
 
-/* ═══════════════════════════════════════════════ */
-/*  SCAN TYPES                                    */
-/* ═══════════════════════════════════════════════ */
-const SCAN_TYPES = [
+const SCAN_POLICIES: {
+  id: ScanPolicy;
+  icon: LucideIcon;
+  name: string;
+  desc: string;
+  maxCrawlDepth: number;
+  maxPages: number;
+}[] = [
   {
     id: "quick",
     icon: Zap,
-    name: "Quick Scan",
-    desc: "Fast basic assessment of common vulnerabilities",
-    time: "2–5 min",
-    color: "var(--warning)",
-    modules: ["headers", "ssl", "cookies"],
-    requests: "~50",
-    coverage: "30%",
+    name: "Quick",
+    desc: "Lower crawl depth and page limit for a fast check.",
+    maxCrawlDepth: 1,
+    maxPages: 10,
   },
   {
-    id: "full",
+    id: "standard",
     icon: Shield,
-    name: "Full Security Scan",
-    desc: "Comprehensive OWASP Top 10 + headers + TLS + misconfigs",
-    time: "10–20 min",
-    color: "var(--info)",
-    modules: ["owasp", "headers", "ssl", "cookies", "auth", "sensitive", "tech"],
-    requests: "~500",
-    coverage: "75%",
+    name: "Standard",
+    desc: "Balanced crawl depth and page limit for routine assessments.",
+    maxCrawlDepth: 3,
+    maxPages: 50,
   },
   {
     id: "deep",
     icon: Brain,
-    name: "Deep AI Scan",
-    desc: "AI-assisted security analysis with intelligent testing",
-    time: "20–40 min",
-    color: "var(--purple)",
-    modules: ["owasp", "headers", "ssl", "cookies", "auth", "sensitive", "tech", "js", "ai"],
-    requests: "~2000",
-    coverage: "95%",
-  },
-  {
-    id: "compliance",
-    icon: FileText,
-    name: "Compliance Scan",
-    desc: "Security best practices and compliance checks",
-    time: "15–25 min",
-    color: "var(--success)",
-    modules: ["owasp", "headers", "ssl", "cookies", "auth"],
-    requests: "~800",
-    coverage: "60%",
+    name: "Deep",
+    desc: "Higher crawl depth and page limit within your plan's limits.",
+    maxCrawlDepth: 5,
+    maxPages: 200,
   },
 ];
 
-/* ═══════════════════════════════════════════════ */
-/*  SCAN MODULES                                  */
-/* ═══════════════════════════════════════════════ */
-const MODULES = [
-  { id: "owasp", icon: Bug, name: "OWASP Top 10", desc: "SQL injection, XSS, CSRF, and more", impact: "Critical" },
-  { id: "headers", icon: ShieldCheck, name: "Security Headers", desc: "CSP, HSTS, X-Frame-Options, etc.", impact: "High" },
-  { id: "ssl", icon: Lock, name: "SSL/TLS", desc: "Certificate, protocol, cipher analysis", impact: "High" },
-  { id: "cookies", icon: Eye, name: "Cookie Security", desc: "HttpOnly, Secure, SameSite flags", impact: "Medium" },
-  { id: "auth", icon: Key, name: "Authentication", desc: "Login flows, session management", impact: "High" },
-  { id: "sensitive", icon: Database, name: "Sensitive Files", desc: "Exposed configs, backups, logs", impact: "Medium" },
-  { id: "tech", icon: Fingerprint, name: "Technology Detection", desc: "CMS, frameworks, server info", impact: "Low" },
-  { id: "js", icon: Code, name: "JavaScript Analysis", desc: "Client-side vulnerabilities, secrets", impact: "Medium" },
-  { id: "ai", icon: Brain, name: "AI Security Review", desc: "ML-powered vulnerability detection", impact: "Critical" },
-  { id: "ports", icon: Wifi, name: "Open Ports", desc: "Service discovery and exposure", impact: "Medium" },
+const SCAN_MODES: { id: ScanMode; label: string; desc: string }[] = [
+  { id: "safe", label: "Safe", desc: "Passive checks only" },
+  { id: "moderate", label: "Moderate", desc: "Standard verification" },
+  { id: "attack", label: "Attack", desc: "Explicit authorization required" },
 ];
 
-const IMPACT_COLORS: Record<string, string> = {
-  Critical: "var(--sev-critical)", High: "var(--sev-high)", Medium: "var(--sev-medium)", Low: "var(--sev-low)",
-};
+const AI_PROVIDERS = [
+  { value: "auto", label: "Automatic" },
+  { value: "opencode", label: "Opencode" },
+  { value: "anthropic", label: "Anthropic" },
+];
 
 const fadeUp = { initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 } };
 
-/* ═══════════════════════════════════════════════ */
-/*  MAIN PAGE                                     */
-/* ═══════════════════════════════════════════════ */
+function normalizeTargetUrl(input: string): string | null {
+  const trimmed = input.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed.startsWith("http") ? trimmed : `https://${trimmed}`);
+    if (!["http:", "https:"].includes(parsed.protocol)) return null;
+    return parsed.href;
+  } catch {
+    return null;
+  }
+}
+
+function parseHeaders(input: string): Record<string, string> | null {
+  const headers: Record<string, string> = {};
+  for (const line of input.split(/\r?\n/)) {
+    const entry = line.trim();
+    if (!entry) continue;
+    const separator = entry.indexOf(":");
+    if (separator < 1) return null;
+    const key = entry.slice(0, separator).trim();
+    const value = entry.slice(separator + 1).trim();
+    if (!key || !value) return null;
+    headers[key] = value;
+  }
+  return headers;
+}
+
+function parseExclusions(input: string): string[] {
+  return input
+    .split(/[\n,]/)
+    .map((path) => path.trim())
+    .filter(Boolean);
+}
+
 export default function NewScanPage() {
   const { user } = useAuth();
   const router = useRouter();
 
-  /* ── State ────────────────────────────────── */
   const [url, setUrl] = useState("");
-  const [urlStatus, setUrlStatus] = useState<"idle" | "checking" | "valid" | "invalid" | "unreachable">("idle");
-  const [sslInfo, setSslInfo] = useState<{ valid: boolean; issuer?: string } | null>(null);
-  const [favicon, setFavicon] = useState<string | null>(null);
-  const [pageTitle, setPageTitle] = useState<string | null>(null);
-  const [selectedType, setSelectedType] = useState("full");
-  const [selectedModules, setSelectedModules] = useState<string[]>(["owasp", "headers", "ssl", "cookies", "auth", "sensitive", "tech"]);
+  const [selectedPolicy, setSelectedPolicy] = useState<ScanPolicy>("standard");
+  const [scanMode, setScanMode] = useState<ScanMode>("moderate");
+  const [attackAuthorized, setAttackAuthorized] = useState(false);
+  const [aiProvider, setAiProvider] = useState("auto");
+  const [aiActiveTesting, setAiActiveTesting] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [advanced, setAdvanced] = useState({
-    concurrency: 5,
-    delay: 100,
-    timeout: 30,
+    verifySsl: false,
     followRedirects: true,
-    crawlDepth: 2,
-    maxPages: 100,
-    respectRobots: true,
+    maxCrawlDepth: 3,
+    maxPages: 50,
+    crawlTimeout: 10,
+    scanTimeout: 15,
+    excludePaths: "",
     customHeaders: "",
   });
   const [launching, setLaunching] = useState(false);
-  const [launchPhase, setLaunchPhase] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const urlTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  /* ── URL Validation ───────────────────────── */
-  const validateUrl = useCallback((input: string) => {
-    if (urlTimerRef.current) clearTimeout(urlTimerRef.current);
+  const targetUrl = useMemo(() => normalizeTargetUrl(url), [url]);
+  const headers = useMemo(() => parseHeaders(advanced.customHeaders), [advanced.customHeaders]);
+  const invalidHeaders = headers === null;
+  const canStart =
+    Boolean(targetUrl) &&
+    !invalidHeaders &&
+    !launching &&
+    Boolean(user) &&
+    (scanMode !== "attack" || attackAuthorized);
 
-    if (!input.trim()) {
-      setUrlStatus("idle");
-      setSslInfo(null);
-      setFavicon(null);
-      setPageTitle(null);
-      return;
-    }
-
-    // Basic format check
-    try {
-      const parsed = new URL(input.startsWith("http") ? input : `https://${input}`);
-      if (!["http:", "https:"].includes(parsed.protocol)) {
-        setUrlStatus("invalid");
-        return;
-      }
-    } catch {
-      setUrlStatus("invalid");
-      return;
-    }
-
-    setUrlStatus("checking");
-
-    urlTimerRef.current = setTimeout(() => {
-      // Simulate validation (backend would do real check)
-      const parsed = new URL(input.startsWith("http") ? input : `https://${input}`);
-      setUrlStatus("valid");
-      setSslInfo({ valid: parsed.protocol === "https:", issuer: parsed.protocol === "https:" ? "Let's Encrypt" : undefined });
-      setFavicon(`https://www.google.com/s2/favicons?domain=${parsed.hostname}&sz=32`);
-      setPageTitle(parsed.hostname);
-    }, 600);
-  }, []);
-
-  useEffect(() => { validateUrl(url); }, [url, validateUrl]);
-
-  /* ── Module Toggle ────────────────────────── */
-  const toggleModule = (id: string) => {
-    setSelectedModules((prev) =>
-      prev.includes(id) ? prev.filter((m) => m !== id) : [...prev, id]
-    );
+  const setAdvancedField = <K extends keyof typeof advanced>(
+    key: K,
+    value: (typeof advanced)[K],
+  ) => {
+    setAdvanced((current) => ({ ...current, [key]: value }));
   };
 
-  const selectAllModules = () => setSelectedModules(MODULES.map((m) => m.id));
-  const clearAllModules = () => setSelectedModules([]);
+  const selectPolicy = (policy: (typeof SCAN_POLICIES)[number]) => {
+    setSelectedPolicy(policy.id);
+    setAdvanced((current) => ({
+      ...current,
+      maxCrawlDepth: policy.maxCrawlDepth,
+      maxPages: policy.maxPages,
+    }));
+  };
 
-  /* ── Scan Type → Modules sync ─────────────── */
-  useEffect(() => {
-    const scanType = SCAN_TYPES.find((t) => t.id === selectedType);
-    if (scanType) setSelectedModules(scanType.modules);
-  }, [selectedType]);
-
-  /* ── Derived ──────────────────────────────── */
-  const selectedScanType = SCAN_TYPES.find((t) => t.id === selectedType)!;
-  const canStart = urlStatus === "valid" && selectedModules.length > 0 && !launching;
-
-  /* ── Launch Flow ──────────────────────────── */
   const handleLaunch = async () => {
-    if (!canStart || !user) return;
+    if (!canStart || !user || !targetUrl || !headers) return;
+    setError(null);
     setLaunching(true);
-    setLaunchPhase(1);
-
-    const phases = [
-      "Preparing scan environment...",
-      "Configuring modules...",
-      "Initializing AI engine...",
-      "Queueing scan...",
-      "Launching...",
-    ];
-
-    for (let i = 0; i < phases.length; i++) {
-      setLaunchPhase(i + 1);
-      await new Promise((r) => setTimeout(r, 700));
-    }
-
     try {
-      const token = await user.getIdToken();
-      const parsedUrl = new URL(url.startsWith("http") ? url : `https://${url}`);
-      const res = await fetch(`/api/scan`, {
+      const data = await apiRequest<{ scan_id?: string; id?: string }>(user, "/scan", {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        credentials: "include",
         body: JSON.stringify({
-          target_url: parsedUrl.href,
-          scan_policy: selectedType === "full" ? "deep" : selectedType === "quick" ? "quick" : "standard",
-          max_crawl_depth: advanced.crawlDepth,
+          target_url: targetUrl,
+          scan_policy: selectedPolicy,
+          scan_mode: scanMode,
+          max_crawl_depth: advanced.maxCrawlDepth,
           max_pages: advanced.maxPages,
-          scan_mode: "moderate",
+          crawl_timeout: advanced.crawlTimeout,
+          scan_timeout: advanced.scanTimeout,
+          verify_ssl: advanced.verifySsl,
+          follow_redirects: advanced.followRedirects,
+          exclude_paths: parseExclusions(advanced.excludePaths),
+          custom_headers: headers,
           ai_enabled: true,
+          ai_active_testing: aiActiveTesting,
+          ai_provider: aiProvider,
           authorization_confirmed: true,
+          attack_mode_authorized: scanMode === "attack" && attackAuthorized,
         }),
       });
-
-      if (res.ok) {
-        const data = await res.json();
-        setLaunchPhase(phases.length + 1);
-        await new Promise((r) => setTimeout(r, 500));
-        const scanId = data?.scan_id || data?.id;
-        if (scanId) {
-          router.push(`/dashboard/scans/${scanId}`);
-        } else {
-          router.push("/dashboard/scans");
-        }
-      } else {
-        const errData = await res.json().catch(() => ({ detail: `Scan failed (${res.status})` }));
-        setError(errData.detail || `Scan failed with status ${res.status}`);
-        setLaunching(false);
-        setLaunchPhase(0);
-      }
-    } catch (e) {
-      setError("Network error. Please check your connection and try again.");
+      const scanId = data.scan_id ?? data.id;
+      router.push(scanId ? `/dashboard/scans/${scanId}` : "/dashboard/scans");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to start the scan");
       setLaunching(false);
-      setLaunchPhase(0);
     }
   };
 
-  /* ════════════════════════════════════════════ */
-  /*  RENDER                                      */
-  /* ════════════════════════════════════════════ */
   return (
     <div className="mx-auto" style={{ maxWidth: 1400 }}>
-      {/* ── Launch Overlay ──────────────────────── */}
       <AnimatePresence>
         {launching && (
           <motion.div
@@ -256,236 +211,219 @@ export default function NewScanPage() {
               animate={{ scale: 1, opacity: 1 }}
               className="card p-8 text-center max-w-sm w-full"
             >
-              <div className="relative w-16 h-16 mx-auto mb-5">
-                <div className="absolute inset-0 rounded-full" style={{ background: "var(--primary-subtle)" }} />
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <Rocket className="w-7 h-7" style={{ color: "var(--primary)" }} />
-                </div>
-                <motion.div
-                  className="absolute inset-0 rounded-full"
-                  style={{ borderWidth: "2px", borderStyle: "solid", borderColor: "var(--primary)", borderTopColor: "transparent" }}
-                  animate={{ rotate: 360 }}
-                  transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
-                />
-              </div>
-              <p className="text-[14px] font-semibold mb-1" style={{ color: "var(--text-primary)" }}>
-                {launchPhase <= 5 ? "Launching Scan" : "Scan Started"}
+              <Loader2
+                className="mx-auto mb-4 h-8 w-8 animate-spin"
+                style={{ color: "var(--primary)" }}
+              />
+              <p className="text-[14px] font-semibold" style={{ color: "var(--text-primary)" }}>
+                Submitting scan
               </p>
-              <p className="text-[12px] mb-5" style={{ color: "var(--text-muted)" }}>
-                {launchPhase <= 5
-                  ? ["Preparing scan environment...", "Configuring modules...", "Initializing AI engine...", "Queueing scan...", "Launching..."][launchPhase - 1]
-                  : "Redirecting to scan dashboard..."}
+              <p className="mt-1 text-[12px]" style={{ color: "var(--text-muted)" }}>
+                Waiting for the scan service to accept the request.
               </p>
-              {/* Progress steps */}
-              <div className="flex items-center justify-center gap-1.5">
-                {Array.from({ length: 5 }).map((_, i) => (
-                  <div
-                    key={i}
-                    className="h-1 rounded-full transition-all duration-300"
-                    style={{
-                      width: i < launchPhase ? 24 : 8,
-                      background: i < launchPhase ? "var(--primary)" : "var(--border)",
-                    }}
-                  />
-                ))}
-              </div>
             </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* ── Header ──────────────────────────────── */}
-      <motion.div {...fadeUp} className="flex items-center justify-between mb-6">
-        <div className="flex items-center gap-3">
-          <Link href="/dashboard/scans" className="btn btn-sm btn-ghost">
+      <motion.div
+        {...fadeUp}
+        className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
+      >
+        <div className="flex min-w-0 items-center gap-3">
+          <Link href="/dashboard/scans" className="btn btn-sm btn-ghost shrink-0">
             <ArrowLeft className="w-4 h-4" />
           </Link>
-          <div>
-            <h1 className="text-[20px] font-bold" style={{ color: "var(--text-primary)" }}>New Security Scan</h1>
-            <p className="text-[13px] mt-0.5" style={{ color: "var(--text-muted)" }}>Analyze a website for security vulnerabilities using AI-powered scanning</p>
+          <div className="min-w-0">
+            <h1 className="text-[20px] font-bold" style={{ color: "var(--text-primary)" }}>
+              New Security Scan
+            </h1>
+            <p className="text-[13px] mt-0.5" style={{ color: "var(--text-muted)" }}>
+              Configure an authorized scan and queue it with the backend scanner.
+            </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <Link href="/dashboard/scans" className="btn btn-sm btn-secondary">Cancel</Link>
-          <button onClick={handleLaunch} disabled={!canStart} className="btn btn-sm btn-primary" style={{ opacity: canStart ? 1 : 0.5 }}>
+        <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+          <Link href="/dashboard/scans" className="btn btn-sm btn-secondary">
+            Cancel
+          </Link>
+          <button
+            onClick={() => void handleLaunch()}
+            disabled={!canStart}
+            className="btn btn-sm btn-primary"
+          >
             <Rocket className="w-3.5 h-3.5" /> Start Scan
           </button>
         </div>
       </motion.div>
 
-      {/* ── Two-Column Layout ──────────────────── */}
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-6 items-start">
-
-        {/* ════════════════ LEFT COLUMN ════════════════ */}
         <div className="space-y-5">
-
-          {/* ── SECTION 1: Target Website ─────────── */}
           <motion.div {...fadeUp} transition={{ delay: 0.03 }}>
-            <SectionHead icon={Globe} title="Target Website" />
+            <SectionHead icon={Globe} title="Target" />
             <div className="card p-5">
-              <div className="relative">
-                <div className="flex items-center gap-3">
-                  <div className="relative flex-1">
-                    <Globe className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4" style={{ color: "var(--text-dim)" }} />
-                    <input
-                      type="url"
-                      value={url}
-                      onChange={(e) => setUrl(e.target.value)}
-                      placeholder="https://example.com"
-                      className="input text-[14px]"
-                      style={{ paddingLeft: 40, height: 48 }}
-                      autoFocus
-                    />
-                  </div>
-                  {/* Status indicator */}
-                  <div className="shrink-0">
-                    {urlStatus === "checking" && <Loader2 className="w-5 h-5 animate-spin" style={{ color: "var(--primary)" }} />}
-                    {urlStatus === "valid" && <CheckCircle className="w-5 h-5" style={{ color: "var(--success)" }} />}
-                    {urlStatus === "invalid" && <AlertTriangle className="w-5 h-5" style={{ color: "var(--danger)" }} />}
-                  </div>
+              <div className="flex items-center gap-3">
+                <div className="relative flex-1">
+                  <Globe
+                    className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4"
+                    style={{ color: "var(--text-dim)" }}
+                  />
+                  <input
+                    type="url"
+                    value={url}
+                    onChange={(event) => setUrl(event.target.value)}
+                    placeholder="https://example.com"
+                    className="input text-base"
+                    style={{ paddingLeft: 40, height: 48 }}
+                  />
                 </div>
-
-                {/* Validation details */}
-                <AnimatePresence>
-                  {urlStatus === "valid" && (
-                    <motion.div
-                      initial={{ height: 0, opacity: 0 }}
-                      animate={{ height: "auto", opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      className="overflow-hidden"
-                    >
-                      <div className="flex items-center gap-4 mt-3 pt-3 flex-wrap" style={{ borderTop: "1px solid var(--border-subtle)" }}>
-                        <div className="flex items-center gap-2">
-                          {favicon && <img src={favicon} alt="" className="w-4 h-4" onError={() => setFavicon(null)} />}
-                          <span className="text-[12px] font-medium" style={{ color: "var(--text-primary)" }}>{pageTitle || url}</span>
-                        </div>
-                        {sslInfo && (
-                          <span className="flex items-center gap-1 chip" style={{
-                            background: sslInfo.valid ? "var(--success-subtle)" : "var(--danger-subtle)",
-                            color: sslInfo.valid ? "var(--success)" : "var(--danger)",
-                            border: `1px solid ${sslInfo.valid ? "var(--success-strong)" : "var(--danger-strong)"}`,
-                          }}>
-                            {sslInfo.valid ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}
-                            {sslInfo.valid ? "HTTPS" : "HTTP"}
-                          </span>
-                        )}
-                        {sslInfo?.issuer && (
-                          <span className="text-[11px]" style={{ color: "var(--text-dim)" }}>SSL: {sslInfo.issuer}</span>
-                        )}
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-
-                {urlStatus === "invalid" && url.trim() && (
-                  <p className="text-[11px] mt-2" style={{ color: "var(--danger)" }}>Please enter a valid URL (e.g., https://example.com)</p>
+                {targetUrl && (
+                  <CheckCircle className="w-5 h-5" style={{ color: "var(--success)" }} />
                 )}
+                {!targetUrl && url.trim() && (
+                  <AlertTriangle className="w-5 h-5" style={{ color: "var(--danger)" }} />
+                )}
+              </div>
+              <p className="mt-2 text-xs" style={{ color: "var(--text-dim)" }}>
+                A scheme is optional; the scan request uses the normalized URL shown in the summary.
+              </p>
+            </div>
+          </motion.div>
+
+          <motion.div {...fadeUp} transition={{ delay: 0.06 }}>
+            <SectionHead icon={Layers} title="Scan policy" />
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {SCAN_POLICIES.map((policy) => {
+                const Icon = policy.icon;
+                const active = selectedPolicy === policy.id;
+                return (
+                  <button
+                    key={policy.id}
+                    onClick={() => selectPolicy(policy)}
+                    className="text-left p-4 rounded-xl transition-all"
+                    style={{
+                      background: active ? "var(--primary-subtle)" : "var(--bg-card)",
+                      border: `2px solid ${active ? "var(--primary)" : "var(--border)"}`,
+                    }}
+                  >
+                    <Icon
+                      className="mb-3 w-4 h-4"
+                      style={{ color: active ? "var(--primary)" : "var(--text-dim)" }}
+                    />
+                    <p
+                      className="text-[13px] font-semibold"
+                      style={{ color: "var(--text-primary)" }}
+                    >
+                      {policy.name}
+                    </p>
+                    <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
+                      {policy.desc}
+                    </p>
+                    <p className="mt-2 text-xs" style={{ color: "var(--text-dim)" }}>
+                      Default depth {policy.maxCrawlDepth} · {policy.maxPages} pages
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          </motion.div>
+
+          <motion.div {...fadeUp} transition={{ delay: 0.09 }}>
+            <SectionHead icon={ScanSearch} title="Scan behavior" />
+            <div className="card p-5 space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {SCAN_MODES.map((mode) => {
+                  const active = scanMode === mode.id;
+                  return (
+                    <button
+                      key={mode.id}
+                      onClick={() => {
+                        setScanMode(mode.id);
+                        if (mode.id !== "attack") setAttackAuthorized(false);
+                      }}
+                      className="rounded-xl p-3 text-left"
+                      style={{
+                        background: active ? "var(--primary-subtle)" : "var(--bg-inset)",
+                        border: `1px solid ${active ? "var(--primary)" : "var(--border)"}`,
+                      }}
+                    >
+                      <p
+                        className="text-[12px] font-semibold"
+                        style={{ color: active ? "var(--primary)" : "var(--text-primary)" }}
+                      >
+                        {mode.label}
+                      </p>
+                      <p className="mt-0.5 text-xs" style={{ color: "var(--text-dim)" }}>
+                        {mode.desc}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+              {scanMode === "attack" && (
+                <div
+                  className="space-y-3 rounded-xl px-4 py-3"
+                  style={{
+                    background: "var(--danger-subtle)",
+                    border: "1px solid var(--danger-strong)",
+                    color: "var(--danger)",
+                  }}
+                >
+                  <p className="text-xs">
+                    Attack mode requires explicit authorization for the target.
+                  </p>
+                  <Toggle
+                    label="I am authorized to attack this target"
+                    checked={attackAuthorized}
+                    onChange={setAttackAuthorized}
+                  />
+                </div>
+              )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <label className="block">
+                  <span
+                    className="mb-1.5 block text-xs font-semibold"
+                    style={{ color: "var(--text-dim)" }}
+                  >
+                    AI provider
+                  </span>
+                  <select
+                    value={aiProvider}
+                    onChange={(event) => setAiProvider(event.target.value)}
+                    className="input text-base"
+                  >
+                    {AI_PROVIDERS.map((provider) => (
+                      <option key={provider.value} value={provider.value}>
+                        {provider.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className="flex items-end pb-2">
+                  <Toggle
+                    label="AI active testing"
+                    checked={aiActiveTesting}
+                    onChange={setAiActiveTesting}
+                  />
+                </div>
               </div>
             </div>
           </motion.div>
 
-          {/* ── SECTION 2: Scan Type ─────────────── */}
-          <motion.div {...fadeUp} transition={{ delay: 0.06 }}>
-            <SectionHead icon={Layers} title="Scan Type" />
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {SCAN_TYPES.map((t) => {
-                const Icon = t.icon;
-                const active = selectedType === t.id;
-                return (
-                  <button
-                    key={t.id}
-                    onClick={() => setSelectedType(t.id)}
-                    className="text-left p-4 rounded-xl transition-all"
-                    style={{
-                      background: active ? `${t.color}08` : "var(--bg-card)",
-                      border: `2px solid ${active ? t.color : "var(--border)"}`,
-                      boxShadow: active ? `0 0 0 1px ${t.color}20` : "none",
-                    }}
-                  >
-                    <div className="flex items-start gap-3">
-                      <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" style={{ background: `${t.color}12` }}>
-                        <Icon className="w-4.5 h-4.5" style={{ color: t.color }} />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-[13px] font-semibold" style={{ color: "var(--text-primary)" }}>{t.name}</p>
-                        <p className="text-[11px] mt-0.5 line-clamp-2" style={{ color: "var(--text-muted)" }}>{t.desc}</p>
-                        <div className="flex items-center gap-3 mt-2">
-                          <span className="text-[10px] font-medium flex items-center gap-1" style={{ color: "var(--text-dim)" }}>
-                            <Clock className="w-3 h-3" /> {t.time}
-                          </span>
-                          <span className="text-[10px] font-medium" style={{ color: "var(--text-dim)" }}>
-                            {t.requests} reqs
-                          </span>
-                          <span className="text-[10px] font-medium" style={{ color: t.color }}>
-                            {t.coverage} coverage
-                          </span>
-                        </div>
-                      </div>
-                      {active && (
-                        <div className="w-5 h-5 rounded-full flex items-center justify-center shrink-0" style={{ background: t.color }}>
-                          <CheckCircle className="w-3 h-3 text-white" />
-                        </div>
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </motion.div>
-
-          {/* ── SECTION 3: Scan Modules ──────────── */}
-          <motion.div {...fadeUp} transition={{ delay: 0.09 }}>
-            <SectionHead
-              icon={ScanSearch}
-              title="Scan Modules"
-              action={
-                <div className="flex items-center gap-2">
-                  <button onClick={selectAllModules} className="text-[10px] font-medium" style={{ color: "var(--primary)" }}>Select All</button>
-                  <span style={{ color: "var(--text-dim)" }}>·</span>
-                  <button onClick={clearAllModules} className="text-[10px] font-medium" style={{ color: "var(--text-dim)" }}>Clear</button>
-                </div>
-              }
-            />
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {MODULES.map((m) => {
-                const Icon = m.icon;
-                const active = selectedModules.includes(m.id);
-                return (
-                  <button
-                    key={m.id}
-                    onClick={() => toggleModule(m.id)}
-                    className="flex items-center gap-3 p-3 rounded-lg transition-all text-left"
-                    style={{
-                      background: active ? "var(--primary-subtle)" : "var(--bg-card)",
-                      border: `1px solid ${active ? "var(--primary)" : "var(--border)"}`,
-                    }}
-                  >
-                    <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ background: active ? "var(--primary)" : "var(--bg-body)" }}>
-                      <Icon className="w-4 h-4" style={{ color: active ? "#fff" : "var(--text-dim)" }} />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <p className="text-[12px] font-medium" style={{ color: "var(--text-primary)" }}>{m.name}</p>
-                        <span className="chip" style={{ background: `${IMPACT_COLORS[m.impact]}10`, color: IMPACT_COLORS[m.impact], fontSize: 9, padding: "1px 5px" }}>{m.impact}</span>
-                      </div>
-                      <p className="text-[10px] truncate" style={{ color: "var(--text-dim)" }}>{m.desc}</p>
-                    </div>
-                    {active && <CheckCircle className="w-4 h-4 shrink-0" style={{ color: "var(--primary)" }} />}
-                  </button>
-                );
-              })}
-            </div>
-          </motion.div>
-
-          {/* ── SECTION 4: Advanced Options ──────── */}
           <motion.div {...fadeUp} transition={{ delay: 0.12 }}>
             <button
-              onClick={() => setShowAdvanced(!showAdvanced)}
+              onClick={() => setShowAdvanced((visible) => !visible)}
               className="flex items-center gap-2 mb-3"
             >
               <Settings2 className="w-4 h-4" style={{ color: "var(--text-dim)" }} />
-              <span className="text-[13px] font-semibold" style={{ color: "var(--text-primary)" }}>Advanced Options</span>
-              {showAdvanced ? <ChevronUp className="w-4 h-4" style={{ color: "var(--text-dim)" }} /> : <ChevronDown className="w-4 h-4" style={{ color: "var(--text-dim)" }} />}
+              <span className="text-[13px] font-semibold" style={{ color: "var(--text-primary)" }}>
+                Advanced Options
+              </span>
+              {showAdvanced ? (
+                <ChevronUp className="w-4 h-4" style={{ color: "var(--text-dim)" }} />
+              ) : (
+                <ChevronDown className="w-4 h-4" style={{ color: "var(--text-dim)" }} />
+              )}
             </button>
             <AnimatePresence>
               {showAdvanced && (
@@ -495,27 +433,94 @@ export default function NewScanPage() {
                   exit={{ height: 0, opacity: 0 }}
                   className="overflow-hidden"
                 >
-                  <div className="card p-5">
-                    <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                      <AdvField label="Concurrency" value={advanced.concurrency} onChange={(v) => setAdvanced({ ...advanced, concurrency: v })} min={1} max={20} unit="threads" />
-                      <AdvField label="Request Delay" value={advanced.delay} onChange={(v) => setAdvanced({ ...advanced, delay: v })} min={0} max={5000} unit="ms" />
-                      <AdvField label="Timeout" value={advanced.timeout} onChange={(v) => setAdvanced({ ...advanced, timeout: v })} min={5} max={120} unit="sec" />
-                      <AdvField label="Crawl Depth" value={advanced.crawlDepth} onChange={(v) => setAdvanced({ ...advanced, crawlDepth: v })} min={1} max={5} unit="levels" />
-                      <AdvField label="Max Pages" value={advanced.maxPages} onChange={(v) => setAdvanced({ ...advanced, maxPages: v })} min={10} max={1000} unit="pages" />
-                      <div>
-                        <label className="text-[11px] font-semibold mb-1.5 block" style={{ color: "var(--text-dim)" }}>Custom Headers</label>
-                        <input
-                          type="text"
-                          value={advanced.customHeaders}
-                          onChange={(e) => setAdvanced({ ...advanced, customHeaders: e.target.value })}
-                          placeholder="X-Custom: value"
-                          className="input text-[11px]"
-                        />
-                      </div>
+                  <div className="card p-5 space-y-4">
+                    <div className="grid sm:grid-cols-2 lg:grid-cols-2 gap-4">
+                      <AdvField
+                        label="Crawl depth"
+                        value={advanced.maxCrawlDepth}
+                        onChange={(value) => setAdvancedField("maxCrawlDepth", value)}
+                        min={1}
+                        max={10}
+                        unit="levels"
+                      />
+                      <AdvField
+                        label="Max pages"
+                        value={advanced.maxPages}
+                        onChange={(value) => setAdvancedField("maxPages", value)}
+                        min={1}
+                        max={500}
+                        unit="pages"
+                      />
+                      <AdvField
+                        label="Crawl timeout"
+                        value={advanced.crawlTimeout}
+                        onChange={(value) => setAdvancedField("crawlTimeout", value)}
+                        min={1}
+                        max={60}
+                        unit="sec"
+                      />
+                      <AdvField
+                        label="Scan timeout"
+                        value={advanced.scanTimeout}
+                        onChange={(value) => setAdvancedField("scanTimeout", value)}
+                        min={1}
+                        max={120}
+                        unit="sec"
+                      />
                     </div>
-                    <div className="flex items-center gap-6 mt-4 pt-4" style={{ borderTop: "1px solid var(--border-subtle)" }}>
-                      <Toggle label="Follow Redirects" checked={advanced.followRedirects} onChange={(v) => setAdvanced({ ...advanced, followRedirects: v })} />
-                      <Toggle label="Respect robots.txt" checked={advanced.respectRobots} onChange={(v) => setAdvanced({ ...advanced, respectRobots: v })} />
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <label className="block">
+                        <span
+                          className="mb-1.5 block text-xs font-semibold"
+                          style={{ color: "var(--text-dim)" }}
+                        >
+                          Excluded paths
+                        </span>
+                        <textarea
+                          value={advanced.excludePaths}
+                          onChange={(event) => setAdvancedField("excludePaths", event.target.value)}
+                          placeholder={"/logout\n/admin"}
+                          className="input text-base"
+                          rows={4}
+                        />
+                      </label>
+                      <label className="block">
+                        <span
+                          className="mb-1.5 block text-xs font-semibold"
+                          style={{ color: "var(--text-dim)" }}
+                        >
+                          Custom headers
+                        </span>
+                        <textarea
+                          value={advanced.customHeaders}
+                          onChange={(event) =>
+                            setAdvancedField("customHeaders", event.target.value)
+                          }
+                          placeholder={"X-Custom: value\nAccept-Language: en-US"}
+                          className="input text-base"
+                          rows={4}
+                        />
+                        {invalidHeaders && (
+                          <span className="mt-1 block text-xs" style={{ color: "var(--danger)" }}>
+                            Use one header per line as Name: value.
+                          </span>
+                        )}
+                      </label>
+                    </div>
+                    <div
+                      className="flex flex-wrap gap-6 border-t pt-4"
+                      style={{ borderColor: "var(--border-subtle)" }}
+                    >
+                      <Toggle
+                        label="Verify TLS certificates"
+                        checked={advanced.verifySsl}
+                        onChange={(value) => setAdvancedField("verifySsl", value)}
+                      />
+                      <Toggle
+                        label="Follow redirects"
+                        checked={advanced.followRedirects}
+                        onChange={(value) => setAdvancedField("followRedirects", value)}
+                      />
                     </div>
                   </div>
                 </motion.div>
@@ -524,98 +529,92 @@ export default function NewScanPage() {
           </motion.div>
         </div>
 
-        {/* ════════════════ RIGHT PANEL ════════════════ */}
         <div className="lg:sticky lg:top-6 space-y-4">
           <motion.div {...fadeUp} transition={{ delay: 0.06 }}>
             <div className="card p-5">
-              <h3 className="text-[13px] font-semibold mb-4" style={{ color: "var(--text-primary)" }}>Scan Summary</h3>
-
-              {/* Target */}
-              <div className="pb-3 mb-3" style={{ borderBottom: "1px solid var(--border-subtle)" }}>
-                <p className="text-[10px] uppercase tracking-wider font-semibold mb-1" style={{ color: "var(--text-dim)" }}>Target</p>
-                {urlStatus === "valid" ? (
-                  <div className="flex items-center gap-2">
-                    {favicon && <img src={favicon} alt="" className="w-4 h-4" onError={() => setFavicon(null)} />}
-                    <span className="text-[12px] font-medium truncate" style={{ color: "var(--text-primary)" }}>{url}</span>
-                  </div>
-                ) : (
-                  <span className="text-[12px]" style={{ color: "var(--text-dim)" }}>Enter a URL above</span>
-                )}
+              <h3
+                className="text-[13px] font-semibold mb-4"
+                style={{ color: "var(--text-primary)" }}
+              >
+                Scan Summary
+              </h3>
+              <div
+                className="space-y-2 pb-4 mb-4"
+                style={{ borderBottom: "1px solid var(--border-subtle)" }}
+              >
+                <SummaryRow label="Target" value={targetUrl ?? "Enter a URL"} />
+                <SummaryRow label="Policy" value={selectedPolicy} />
+                <SummaryRow label="Mode" value={scanMode} />
+                <SummaryRow label="Crawl depth" value={String(advanced.maxCrawlDepth)} />
+                <SummaryRow label="Max pages" value={String(advanced.maxPages)} />
+                <SummaryRow
+                  label="TLS verify"
+                  value={advanced.verifySsl ? "Enabled" : "Disabled"}
+                />
+                <SummaryRow
+                  label="Redirects"
+                  value={advanced.followRedirects ? "Followed" : "Ignored"}
+                />
+                <SummaryRow label="AI provider" value={aiProvider} />
+                <SummaryRow label="AI active" value={aiActiveTesting ? "Enabled" : "Disabled"} />
+                <SummaryRow
+                  label="Exclusions"
+                  value={String(parseExclusions(advanced.excludePaths).length)}
+                />
+                <SummaryRow
+                  label="Headers"
+                  value={String(headers ? Object.keys(headers).length : 0)}
+                />
               </div>
-
-              {/* Scan Type */}
-              <div className="pb-3 mb-3" style={{ borderBottom: "1px solid var(--border-subtle)" }}>
-                <p className="text-[10px] uppercase tracking-wider font-semibold mb-1" style={{ color: "var(--text-dim)" }}>Scan Type</p>
-                <div className="flex items-center gap-2">
-                  <selectedScanType.icon className="w-4 h-4" style={{ color: selectedScanType.color }} />
-                  <span className="text-[12px] font-medium" style={{ color: "var(--text-primary)" }}>{selectedScanType.name}</span>
-                </div>
-              </div>
-
-              {/* Modules */}
-              <div className="pb-3 mb-3" style={{ borderBottom: "1px solid var(--border-subtle)" }}>
-                <p className="text-[10px] uppercase tracking-wider font-semibold mb-1.5" style={{ color: "var(--text-dim)" }}>Modules ({selectedModules.length})</p>
-                <div className="flex flex-wrap gap-1">
-                  {selectedModules.length === 0 ? (
-                    <span className="text-[11px]" style={{ color: "var(--text-dim)" }}>None selected</span>
-                  ) : (
-                    selectedModules.map((id) => {
-                      const mod = MODULES.find((m) => m.id === id);
-                      return mod ? (
-                        <span key={id} className="chip" style={{ background: "var(--primary-subtle)", color: "var(--primary)", fontSize: 10, padding: "2px 6px" }}>
-                          {mod.name}
-                        </span>
-                      ) : null;
-                    })
-                  )}
-                </div>
-              </div>
-
-              {/* Stats */}
-              <div className="space-y-2 pb-4 mb-4" style={{ borderBottom: "1px solid var(--border-subtle)" }}>
-                <SummaryRow label="Est. Duration" value={selectedScanType.time} />
-                <SummaryRow label="Est. Requests" value={selectedScanType.requests} />
-                <SummaryRow label="Coverage" value={selectedScanType.coverage} />
-                <SummaryRow label="Crawl Depth" value={`Level ${advanced.crawlDepth}`} />
-                <SummaryRow label="Max Pages" value={`${advanced.maxPages}`} />
-              </div>
-
-              {/* CTA */}
               {error && (
-                <div className="mb-3 px-3 py-2.5 rounded-lg text-[12px] font-medium" style={{ background: "var(--danger-subtle)", border: "1px solid var(--danger-strong)", color: "var(--danger)" }}>
+                <div
+                  className="mb-3 px-3 py-2.5 rounded-lg text-[12px] font-medium"
+                  style={{
+                    background: "var(--danger-subtle)",
+                    border: "1px solid var(--danger-strong)",
+                    color: "var(--danger)",
+                  }}
+                >
                   {error}
                 </div>
               )}
               <button
-                onClick={handleLaunch}
+                onClick={() => void handleLaunch()}
                 disabled={!canStart}
                 className="btn btn-primary w-full"
-                style={{ height: 44, opacity: canStart ? 1 : 0.5 }}
+                style={{ height: 44 }}
               >
                 <Rocket className="w-4 h-4" /> Launch Scan
               </button>
-              {!canStart && url.trim() && selectedModules.length === 0 && (
-                <p className="text-[11px] text-center mt-2" style={{ color: "var(--warning)" }}>Select at least one module</p>
-              )}
             </div>
           </motion.div>
 
-          {/* ── Quick Tips ────────────────────────── */}
           <motion.div {...fadeUp} transition={{ delay: 0.1 }}>
             <div className="card p-4">
               <div className="flex items-center gap-2 mb-3">
                 <Terminal className="w-4 h-4" style={{ color: "var(--primary)" }} />
-                <span className="text-[12px] font-semibold" style={{ color: "var(--text-primary)" }}>Quick Tips</span>
+                <span
+                  className="text-[12px] font-semibold"
+                  style={{ color: "var(--text-primary)" }}
+                >
+                  Scan setup notes
+                </span>
               </div>
               <ul className="space-y-2">
                 {[
-                  "Quick Scan is ideal for pre-deployment checks",
-                  "Deep AI Scan detects logic flaws and business logic bugs",
-                  "Enable Respect robots.txt to avoid scanning admin areas",
-                  "Increase concurrency for faster results on powerful targets",
-                ].map((tip, i) => (
-                  <li key={i} className="flex items-start gap-2 text-[11px]" style={{ color: "var(--text-muted)" }}>
-                    <ChevronRight className="w-3 h-3 shrink-0 mt-0.5" style={{ color: "var(--primary)" }} />
+                  "Plan limits are enforced by the backend for crawl depth and page count.",
+                  "TLS verification is off by default and applies only to this scan.",
+                  "Attack mode needs explicit authorization before the scan can start.",
+                ].map((tip) => (
+                  <li
+                    key={tip}
+                    className="flex items-start gap-2 text-xs"
+                    style={{ color: "var(--text-muted)" }}
+                  >
+                    <ShieldCheck
+                      className="w-3 h-3 shrink-0 mt-0.5"
+                      style={{ color: "var(--primary)" }}
+                    />
                     {tip}
                   </li>
                 ))}
@@ -628,64 +627,97 @@ export default function NewScanPage() {
   );
 }
 
-/* ═══════════════════════════════════════════════ */
-/*  SUB-COMPONENTS                                */
-/* ═══════════════════════════════════════════════ */
-
-function SectionHead({ icon: Icon, title, action }: { icon: any; title: string; action?: React.ReactNode }) {
+function SectionHead({ icon: Icon, title }: { icon: LucideIcon; title: string }) {
   return (
-    <div className="flex items-center justify-between mb-3">
-      <div className="flex items-center gap-2">
-        <Icon className="w-4 h-4" style={{ color: "var(--primary)" }} />
-        <h2 className="text-[13px] font-semibold" style={{ color: "var(--text-primary)" }}>{title}</h2>
-      </div>
-      {action}
+    <div className="flex items-center gap-2 mb-3">
+      <Icon className="w-4 h-4" style={{ color: "var(--primary)" }} />
+      <h2 className="text-[13px] font-semibold" style={{ color: "var(--text-primary)" }}>
+        {title}
+      </h2>
     </div>
   );
 }
 
 function SummaryRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between">
-      <span className="text-[11px]" style={{ color: "var(--text-dim)" }}>{label}</span>
-      <span className="text-[11px] font-medium" style={{ color: "var(--text-secondary)" }}>{value}</span>
+    <div className="flex items-center justify-between gap-3">
+      <span className="text-xs" style={{ color: "var(--text-dim)" }}>
+        {label}
+      </span>
+      <span className="text-xs font-medium truncate" style={{ color: "var(--text-secondary)" }}>
+        {value}
+      </span>
     </div>
   );
 }
 
-function AdvField({ label, value, onChange, min, max, unit }: {
-  label: string; value: number; onChange: (v: number) => void; min: number; max: number; unit: string;
+function AdvField({
+  label,
+  value,
+  onChange,
+  min,
+  max,
+  unit,
+}: {
+  label: string;
+  value: number;
+  onChange: (value: number) => void;
+  min: number;
+  max: number;
+  unit: string;
 }) {
   return (
     <div>
-      <label className="text-[11px] font-semibold mb-1.5 block" style={{ color: "var(--text-dim)" }}>{label}</label>
+      <label className="text-xs font-semibold mb-1.5 block" style={{ color: "var(--text-dim)" }}>
+        {label}
+      </label>
       <div className="flex items-center gap-2">
         <input
           type="range"
           min={min}
           max={max}
           value={value}
-          onChange={(e) => onChange(Number(e.target.value))}
+          onChange={(event) => onChange(Number(event.target.value))}
           className="flex-1 h-1 rounded-full appearance-none cursor-pointer"
           style={{ background: "var(--border)" }}
         />
-        <span className="text-[11px] font-mono w-12 text-right" style={{ color: "var(--text-secondary)" }}>{value}{unit === "ms" ? "ms" : unit === "sec" ? "s" : ` ${unit}`}</span>
+        <span
+          className="text-xs font-mono w-12 text-right"
+          style={{ color: "var(--text-secondary)" }}
+        >
+          {value}
+          {unit === "sec" ? "s" : ` ${unit}`}
+        </span>
       </div>
     </div>
   );
 }
 
-function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+function Toggle({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (value: boolean) => void;
+}) {
   return (
     <label className="flex items-center gap-2 cursor-pointer">
       <button
+        type="button"
         onClick={() => onChange(!checked)}
         className="relative w-8 h-[18px] rounded-full transition-colors shrink-0"
         style={{ background: checked ? "var(--primary)" : "var(--border-medium)" }}
       >
-        <div className="absolute top-[2px] left-[2px] w-[14px] h-[14px] rounded-full bg-white transition-transform" style={{ transform: checked ? "translateX(14px)" : "translateX(0)" }} />
+        <span
+          className="absolute top-[2px] left-[2px] w-[14px] h-[14px] rounded-full bg-white transition-transform"
+          style={{ transform: checked ? "translateX(14px)" : "translateX(0)" }}
+        />
       </button>
-      <span className="text-[11px] font-medium" style={{ color: "var(--text-secondary)" }}>{label}</span>
+      <span className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
+        {label}
+      </span>
     </label>
   );
 }

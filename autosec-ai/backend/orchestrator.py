@@ -26,7 +26,7 @@ from datetime import datetime, timezone
 
 from loguru import logger
 
-from backend.ai_agent import AIAgent
+from backend.ai_agent import AIAgent, MasterTester
 from backend.auth import SessionManager
 from backend.config import (
     ScanConfig,
@@ -72,13 +72,19 @@ class ScanOrchestrator:
                 if auth_ok:
                     logger.info("[orchestrator] Authenticated successfully")
                 else:
-                    logger.warning("[orchestrator] Auth failed — scanning unauthenticated")
+                    logger.warning(
+                        "[orchestrator] Auth failed — scanning unauthenticated"
+                    )
                     self.report.errors.append("Authentication failed.")
 
             # ── Phase 1: WAF Detection ─────────────────────────
             logger.info("[orchestrator] Phase 1: WAF detection...")
             try:
-                waf = WAFDetector(self.config.target_url, self.config.verify_ssl)
+                waf = WAFDetector(
+                    self.config.target_url,
+                    self.config.verify_ssl,
+                    timeout=min(self.config.scan_timeout, 10.0),
+                )
                 self.waf_info = await waf.detect()
                 if self.waf_info.get("detected"):
                     self.report.errors.append(
@@ -93,7 +99,9 @@ class ScanOrchestrator:
             logger.info(f"[orchestrator] Phase 2: Crawling {self.config.target_url}")
 
             # Apply scan policy overrides
-            policy = SCAN_POLICIES.get(self.config.scan_policy, SCAN_POLICIES["standard"])
+            policy = SCAN_POLICIES.get(
+                self.config.scan_policy, SCAN_POLICIES["standard"]
+            )
             if self.config.scan_policy != "standard":
                 self.config.max_crawl_depth = policy["max_crawl_depth"]
                 self.config.max_pages = policy["max_pages"]
@@ -119,10 +127,12 @@ class ScanOrchestrator:
             logger.info("[orchestrator] Phase 2.5: SPA/API architecture detection...")
             try:
                 from backend.scanner.spa_detector import detect_spa_and_apis
+
                 await detect_spa_and_apis(
                     self.config.target_url,
                     crawl_result,
                     verify_ssl=self.config.verify_ssl,
+                    timeout=min(self.config.scan_timeout, 10.0),
                 )
                 if crawl_result.is_spa:
                     fw = crawl_result.spa_framework or "unknown framework"
@@ -162,16 +172,63 @@ class ScanOrchestrator:
             except Exception as exc:
                 logger.error(f"[orchestrator] Attack surface failed: {exc}")
 
+            # If crawl found nothing reachable, avoid long scanner phase.
+            unreachable = bool(crawl_result.errors) and not crawl_result.forms and len(
+                [
+                    u
+                    for u in crawl_result.discovered_urls
+                    if u.rstrip("/") != self.config.target_url.rstrip("/")
+                ]
+            ) == 0
+            if not crawl_result.discovered_urls or unreachable:
+                logger.warning(
+                    "[orchestrator] No crawlable pages/endpoints found; skipping scanner phases"
+                )
+                self.report.scan_end = datetime.now(timezone.utc).isoformat()
+                self.report.status = ScanStatus.COMPLETED
+                try:
+                    from pathlib import Path
+                    from backend.report import registry as report_registry
+
+                    gen = ReportGenerator(self.report)
+                    gen.generate_json()
+                    snapshot = Path(gen.generate_pdf_snapshot())
+                    gen.publish_latest(snapshot)
+                    gen.generate_html()
+                    report_registry.record(
+                        gen.data_dir,
+                        snapshot,
+                        scan_id=self.report.scan_id,
+                        owner_id=self.report.user_id,
+                        version=gen.options.version,
+                        report_type=gen.options.report_type.value,
+                        generated_at=gen._generated_at,
+                        finding_count=len(gen._findings),
+                    )
+                except Exception as exc:
+                    self.report.errors.append(f"Report: {exc}")
+                return self.report
+
             # ── Phase 5: Security Scanners ─────────────────────
             self.report.status = ScanStatus.SCANNING
             logger.info("[orchestrator] Phase 5: Running security scanners...")
 
             # Filter scanners by policy
             policy_scanners = policy.get("scanners", [])
-            scanners_to_run = ALL_SCANNERS
+            scanners_to_run = [
+                s
+                for s in ALL_SCANNERS
+                if not s.requires_attack_mode or self.config.scan_mode == "attack"
+            ]
+            skipped_attack = len(ALL_SCANNERS) - len(scanners_to_run)
+            if skipped_attack:
+                logger.info(
+                    f"[orchestrator] Skipped {skipped_attack} attack-mode-only "
+                    "scanner(s) (scan_mode != 'attack')"
+                )
             if policy_scanners:
                 scanners_to_run = [
-                    s for s in ALL_SCANNERS if s.name in policy_scanners
+                    s for s in scanners_to_run if s.name in policy_scanners
                 ]
                 logger.info(
                     f"[orchestrator] Policy filter: running {len(scanners_to_run)}/"
@@ -182,7 +239,9 @@ class ScanOrchestrator:
             # DoS the target but also don't wait for each one serially.
             # Per-scanner timeout prevents a single slow scanner from
             # blocking the whole pipeline indefinitely.
-            SCANNER_TIMEOUT = self.config.scan_timeout * 20  # generous per-scanner limit
+            SCANNER_TIMEOUT = (
+                self.config.scan_timeout * 20
+            )  # generous per-scanner limit
             sem = asyncio.Semaphore(4)
 
             async def _run_one(scanner_cls) -> list:
@@ -231,6 +290,25 @@ class ScanOrchestrator:
                 except Exception as exc:
                     self.report.errors.append(f"Recon: {exc}")
 
+            # ── Phase 6.5: Active AI testing ("master opencode") ───
+            # Opt-in agentic probing of the in-scope target. Wardyn executes
+            # every request itself under a strict scope/method guard; the
+            # locked-down opencode agent only PLANS and ANALYSES. Never runs in
+            # safe mode. Failures are non-fatal and recorded on the report.
+            if self.config.ai_active_testing and self.config.scan_mode != "safe":
+                logger.info("[orchestrator] Phase 6.5: Active AI testing...")
+                try:
+                    master = MasterTester(self.config)
+                    master_findings = await master.run(crawl_result)
+                    self.all_findings.extend(master_findings)
+                    logger.info(
+                        f"[orchestrator] Active testing: "
+                        f"{len(master_findings)} findings"
+                    )
+                except Exception as exc:
+                    logger.warning(f"[orchestrator] Active testing failed: {exc}")
+                    self.report.errors.append(f"Active testing: {exc}")
+
             # ZAP
             if self.config.zap_enabled:
                 try:
@@ -250,7 +328,9 @@ class ScanOrchestrator:
             # Attacker context
             if self.attack_surface:
                 sa = AttackSurfaceAnalyzer(crawl_result)
-                self.all_findings = [sa.enrich_vulnerability(v) for v in self.all_findings]
+                self.all_findings = [
+                    sa.enrich_vulnerability(v) for v in self.all_findings
+                ]
 
             # Deduplicate
             self.all_findings = self._deduplicate(self.all_findings)
@@ -279,7 +359,8 @@ class ScanOrchestrator:
             try:
                 agent = AIAgent(self.config)
                 analysis = await agent.analyze(
-                    crawl_result, self.all_findings,
+                    crawl_result,
+                    self.all_findings,
                     attack_surface=self.attack_surface,
                 )
                 self.report.ai_analysis = analysis
@@ -295,13 +376,20 @@ class ScanOrchestrator:
                     # Strong evidence indicators that upgrade to HIGH:
                     strong_evidence = False
                     ev = (v.evidence or "").lower()
-                    desc = (v.description or "").lower()
 
                     # 1. SQL error pattern in evidence
-                    if any(p in ev for p in [
-                        "sql error", "syntax error", "mysql", "postgresql",
-                        "ORA-", "sqlite", "microsoft.*odbc",
-                    ]):
+                    if any(
+                        p in ev
+                        for p in [
+                            "sql error",
+                            "syntax error",
+                            "mysql",
+                            "postgresql",
+                            "ORA-",
+                            "sqlite",
+                            "microsoft.*odbc",
+                        ]
+                    ):
                         strong_evidence = True
 
                     # 2. Multiple behavioral signals confirmed
@@ -348,10 +436,24 @@ class ScanOrchestrator:
             self.report.status = ScanStatus.COMPLETED
 
             try:
+                from pathlib import Path
+                from backend.report import registry as report_registry
+
                 gen = ReportGenerator(self.report)
                 gen.generate_json()
-                gen.generate_pdf()
+                snapshot = Path(gen.generate_pdf_snapshot())
+                gen.publish_latest(snapshot)
                 gen.generate_html()
+                report_registry.record(
+                    gen.data_dir,
+                    snapshot,
+                    scan_id=self.report.scan_id,
+                    owner_id=self.report.user_id,
+                    version=gen.options.version,
+                    report_type=gen.options.report_type.value,
+                    generated_at=gen._generated_at,
+                    finding_count=len(gen._findings),
+                )
             except Exception as exc:
                 self.report.errors.append(f"Report: {exc}")
 
@@ -365,7 +467,9 @@ class ScanOrchestrator:
                 vault_service = VaultService(build_backend_from_env())
                 expiring_vault = ExpiringVault(vault_service)
                 await expiring_vault.secure_delete(self.report.scan_id)
-                logger.info(f"[orchestrator] Credentials cleaned up for scan {self.report.scan_id}")
+                logger.info(
+                    f"[orchestrator] Credentials cleaned up for scan {self.report.scan_id}"
+                )
             except Exception as exc:
                 logger.warning(f"[orchestrator] Credential cleanup failed: {exc}")
 
@@ -394,20 +498,29 @@ class ScanOrchestrator:
         """Add OWASP, CWE, and CVSS data to a vulnerability."""
         # OWASP mapping (Web Top 10 2021 + API Top 10 2023)
         for cat_key, owasp_val in OWASP_MAP.items():
-            if cat_key.lower() in v.category.lower() or cat_key.lower() in v.name.lower():
+            if (
+                cat_key.lower() in v.category.lower()
+                or cat_key.lower() in v.name.lower()
+            ):
                 v.owasp_category = owasp_val
                 break
 
         # If no Web OWASP match, try API OWASP mapping
         if not v.owasp_category:
             for cat_key, owasp_val in OWASP_API_MAP.items():
-                if cat_key.lower() in v.category.lower() or cat_key.lower() in v.name.lower():
+                if (
+                    cat_key.lower() in v.category.lower()
+                    or cat_key.lower() in v.name.lower()
+                ):
                     v.owasp_category = owasp_val
                     break
 
         # CWE mapping
         for cat_key, cwe_val in CWE_MAP.items():
-            if cat_key.lower() in v.category.lower() or cat_key.lower() in v.name.lower():
+            if (
+                cat_key.lower() in v.category.lower()
+                or cat_key.lower() in v.name.lower()
+            ):
                 v.cwe_id = cwe_val
                 break
 
@@ -420,24 +533,36 @@ class ScanOrchestrator:
         summary = SeveritySummary()
         for v in self.all_findings:
             match v.severity:
-                case "critical": summary.critical += 1
-                case "high": summary.high += 1
-                case "medium": summary.medium += 1
-                case "low": summary.low += 1
-                case "info": summary.info += 1
+                case "critical":
+                    summary.critical += 1
+                case "high":
+                    summary.high += 1
+                case "medium":
+                    summary.medium += 1
+                case "low":
+                    summary.low += 1
+                case "info":
+                    summary.info += 1
         self.report.severity_summary = summary
 
     @staticmethod
     def _normalize_url(url: str) -> str:
         """Normalize a URL for deduplication: lowercase host, strip trailing slash."""
         from urllib.parse import urlparse, urlunparse
+
         try:
             p = urlparse(url.strip())
             path = p.path.rstrip("/") or "/"
-            normalized = urlunparse((
-                p.scheme.lower(), p.netloc.lower(),
-                path, "", "", "",  # drop query+fragment for dedup purposes
-            ))
+            normalized = urlunparse(
+                (
+                    p.scheme.lower(),
+                    p.netloc.lower(),
+                    path,
+                    "",
+                    "",
+                    "",  # drop query+fragment for dedup purposes
+                )
+            )
             return normalized
         except Exception:
             return url.lower().rstrip("/")
@@ -454,5 +579,7 @@ class ScanOrchestrator:
                 seen.add(key)
                 unique.append(v)
         if len(findings) != len(unique):
-            logger.info(f"[orchestrator] Deduplicated: {len(findings)} -> {len(unique)}")
+            logger.info(
+                f"[orchestrator] Deduplicated: {len(findings)} -> {len(unique)}"
+            )
         return unique

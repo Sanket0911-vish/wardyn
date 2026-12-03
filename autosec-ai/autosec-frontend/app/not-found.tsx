@@ -7,7 +7,7 @@ export default function NotFound() {
         background: "var(--bg-body)",
         color: "var(--text-primary)",
         fontFamily: "system-ui, -apple-system, sans-serif",
-        minHeight: "100vh",
+        minHeight: "100dvh",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
@@ -30,9 +30,7 @@ export default function NotFound() {
         >
           404
         </div>
-        <h2 style={{ fontSize: 20, fontWeight: 700, marginBottom: 8 }}>
-          Page not found
-        </h2>
+        <h2 style={{ fontSize: 20, fontWeight: 700, marginBottom: 8 }}>Page not found</h2>
         <p style={{ color: "var(--text-tertiary)", fontSize: 14, marginBottom: 24 }}>
           The page you are looking for does not exist or has been moved.
         </p>

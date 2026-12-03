@@ -66,7 +66,9 @@ def _init_firebase() -> bool:
                 _firebase_available = False
                 return False
         else:
-            logger.info("[firebase] Not configured (no credentials) — Firebase SSO disabled")
+            logger.info(
+                "[firebase] Not configured (no credentials) — Firebase SSO disabled"
+            )
             _firebase_available = False
             return False
 
@@ -123,6 +125,7 @@ class FirebaseAuth:
 
         try:
             from firebase_admin import auth as fb_auth
+
             # Verifies: signature, expiry, issuer, audience
             decoded = fb_auth.verify_id_token(id_token)
 
@@ -133,7 +136,9 @@ class FirebaseAuth:
 
             email = decoded.get("email", "").strip().lower()
             if not email:
-                logger.warning(f"[firebase] Token has no email: uid={decoded.get('uid','?')}")
+                logger.warning(
+                    f"[firebase] Token has no email: uid={decoded.get('uid','?')}"
+                )
                 return None
 
             return {

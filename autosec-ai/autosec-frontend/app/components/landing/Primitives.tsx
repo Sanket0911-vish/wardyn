@@ -1,7 +1,14 @@
-'use client';
+"use client";
 
 import { useEffect, useRef, useState, useCallback } from "react";
-import { motion, useInView, useMotionValue, useTransform, useSpring } from "framer-motion";
+import {
+  motion,
+  useInView,
+  useMotionValue,
+  useTransform,
+  useSpring,
+  useReducedMotion,
+} from "framer-motion";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -39,8 +46,13 @@ export function AnimatedCounter({
   const [count, setCount] = useState(0);
   const ref = useRef<HTMLSpanElement>(null);
   const inView = useInView(ref, { once: true });
+  const reduced = Boolean(useReducedMotion());
 
   useEffect(() => {
+    if (reduced) {
+      setCount(to);
+      return;
+    }
     if (!inView) return;
     let start = 0;
     const duration = 2000;
@@ -49,15 +61,19 @@ export function AnimatedCounter({
     const increment = to / totalSteps;
     const timer = setInterval(() => {
       start += increment;
-      if (start >= to) { setCount(to); clearInterval(timer); }
-      else setCount(start);
+      if (start >= to) {
+        setCount(to);
+        clearInterval(timer);
+      } else setCount(start);
     }, step);
     return () => clearInterval(timer);
-  }, [inView, to]);
+  }, [inView, to, reduced]);
 
   return (
     <span ref={ref}>
-      {prefix}{count.toFixed(decimals)}{suffix}
+      {prefix}
+      {count.toFixed(decimals)}
+      {suffix}
     </span>
   );
 }
@@ -79,9 +95,7 @@ export function LandingSection({
       className={`relative py-28 md:py-36 ${className}`}
       style={dark ? { background: "rgba(10,14,26,0.4)" } : undefined}
     >
-      <div className="w-full max-w-[1440px] mx-auto px-6 lg:px-12 xl:px-16">
-        {children}
-      </div>
+      <div className="w-full max-w-[1440px] mx-auto px-6 lg:px-12 xl:px-16">{children}</div>
     </section>
   );
 }
@@ -161,9 +175,18 @@ export function Reveal({
   const initial: Record<string, number> = { opacity: 0 };
   const animate: Record<string, number> = { opacity: 1 };
 
-  if (direction === "up") { initial.y = 32; animate.y = 0; }
-  if (direction === "left") { initial.x = -32; animate.x = 0; }
-  if (direction === "right") { initial.x = 32; animate.x = 0; }
+  if (direction === "up") {
+    initial.y = 32;
+    animate.y = 0;
+  }
+  if (direction === "left") {
+    initial.x = -32;
+    animate.x = 0;
+  }
+  if (direction === "right") {
+    initial.x = 32;
+    animate.x = 0;
+  }
 
   return (
     <motion.div
@@ -194,17 +217,20 @@ export function TiltCard({
   const glareY = useMotionValue(50);
   const glareOpacity = useMotionValue(0);
 
-  const handleMouseMove = useCallback((e: React.MouseEvent) => {
-    if (!ref.current) return;
-    const rect = ref.current.getBoundingClientRect();
-    const px = (e.clientX - rect.left) / rect.width - 0.5;
-    const py = (e.clientY - rect.top) / rect.height - 0.5;
-    x.set(px);
-    y.set(py);
-    glareX.set(((e.clientX - rect.left) / rect.width) * 100);
-    glareY.set(((e.clientY - rect.top) / rect.height) * 100);
-    glareOpacity.set(0.1);
-  }, [x, y, glareX, glareY, glareOpacity]);
+  const handleMouseMove = useCallback(
+    (e: React.MouseEvent) => {
+      if (!ref.current) return;
+      const rect = ref.current.getBoundingClientRect();
+      const px = (e.clientX - rect.left) / rect.width - 0.5;
+      const py = (e.clientY - rect.top) / rect.height - 0.5;
+      x.set(px);
+      y.set(py);
+      glareX.set(((e.clientX - rect.left) / rect.width) * 100);
+      glareY.set(((e.clientY - rect.top) / rect.height) * 100);
+      glareOpacity.set(0.1);
+    },
+    [x, y, glareX, glareY, glareOpacity],
+  );
 
   const handleMouseLeave = useCallback(() => {
     x.set(0);
@@ -230,7 +256,8 @@ export function TiltCard({
         style={{
           background: useTransform(
             [glareX, glareY, glareOpacity],
-            ([gx, gy, go]) => `radial-gradient(circle at ${gx}% ${gy}%, rgba(255,255,255,${go}), transparent 60%)`
+            ([gx, gy, go]) =>
+              `radial-gradient(circle at ${gx}% ${gy}%, rgba(255,255,255,${go}), transparent 60%)`,
           ),
         }}
       />
@@ -244,11 +271,13 @@ export function FloatingOrb({
   className = "",
   delay = 0,
 }: {
-  size?: number;
+  size?: number | string;
   color?: string;
   className?: string;
   delay?: number;
 }) {
+  const reduced = Boolean(useReducedMotion());
+
   return (
     <motion.div
       className={`absolute rounded-full pointer-events-none blur-3xl ${className}`}
@@ -257,14 +286,18 @@ export function FloatingOrb({
         height: size,
         background: `radial-gradient(circle, ${color}, transparent 70%)`,
       }}
-      animate={{
-        y: [0, -20, 0],
-        x: [0, 10, 0],
-        scale: [1, 1.05, 1],
-      }}
+      animate={
+        reduced
+          ? undefined
+          : {
+              y: [0, -20, 0],
+              x: [0, 10, 0],
+              scale: [1, 1.05, 1],
+            }
+      }
       transition={{
         duration: 8,
-        repeat: Infinity,
+        repeat: reduced ? 0 : Infinity,
         ease: "easeInOut",
         delay,
       }}

@@ -22,11 +22,21 @@ from datetime import datetime, timezone
 
 from loguru import logger
 
+from backend.utils.security import sanitize_command_for_log
+
 # Only these binaries may be executed
-ALLOWED_BINARIES = frozenset({
-    "nmap", "nuclei", "curl", "sqlmap", "nikto", "echo", "sleep",
-    "docker",  # allowed only as wrapper, not as direct user input
-})
+ALLOWED_BINARIES = frozenset(
+    {
+        "nmap",
+        "nuclei",
+        "curl",
+        "sqlmap",
+        "nikto",
+        "echo",
+        "sleep",
+        "docker",  # allowed only as wrapper, not as direct user input
+    }
+)
 
 # Docker sandboxing — opt-in via env var + Docker availability
 USE_DOCKER = os.getenv("AUTOSECAI_USE_DOCKER", "false").lower() == "true"
@@ -89,20 +99,23 @@ class ToolRunner:
     @staticmethod
     def _wrap_with_docker(cmd: list[str], tool_name: str) -> list[str]:
         """
-        Wrap a tool command in `docker run` for sandboxed execution.
-        Returns the original command if Docker isn't available or tool
-        doesn't have a Docker image configured.
+        Wrap a tool command in `docker run` with best-effort limits.
+        Returns the original command if Docker isn't available or the tool
+        has no configured image.
 
-        Security flags:
+        Applied flags:
         - --rm                 : Remove container after exit
-        - --network host       : Scanners need network access
+        - --network host       : Shares the host network; NOT network isolation
         - --read-only          : Read-only root filesystem
         - --cap-drop=ALL       : Drop all capabilities
         - --cap-add=NET_RAW    : nmap needs raw sockets (others don't)
         - --security-opt no-new-privileges
         - --memory 512m        : Memory limit
         - --cpus 1.0           : CPU limit
-        - -u nobody            : Run as nobody
+
+        No non-root user is enforced: scanner images may require privileges to
+        run, and falling back to host execution remains possible. This wrapper
+        is a resource/attack-surface reduction, not a security boundary.
         """
         if not USE_DOCKER or not cmd:
             return cmd
@@ -113,18 +126,26 @@ class ToolRunner:
             return cmd  # No Docker image for this tool — run on host
 
         if not ToolRunner.docker_available():
-            logger.warning(f"[tools/{tool_name}] Docker not available, falling back to host execution")
+            logger.warning(
+                f"[tools/{tool_name}] Docker not available, falling back to host execution"
+            )
             return cmd
 
         # Build docker run command
         docker_cmd = [
-            "docker", "run", "--rm",
-            "--network", "host",
+            "docker",
+            "run",
+            "--rm",
+            "--network",
+            "host",
             "--read-only",
             "--cap-drop=ALL",
-            "--security-opt", "no-new-privileges:true",
-            "--memory", "512m",
-            "--cpus", "1.0",
+            "--security-opt",
+            "no-new-privileges:true",
+            "--memory",
+            "512m",
+            "--cpus",
+            "1.0",
         ]
 
         # nmap needs raw sockets
@@ -134,7 +155,10 @@ class ToolRunner:
         docker_cmd.append(image)
         docker_cmd += cmd[1:]  # Append the tool's arguments (without the binary name)
 
-        logger.info(f"[tools/{tool_name}] Sandboxed via Docker: image={image}")
+        logger.info(
+            f"[tools/{tool_name}] Containerized via Docker "
+            f"(host network, best-effort limits): image={image}"
+        )
         return docker_cmd
 
     @staticmethod
@@ -181,21 +205,20 @@ class ToolRunner:
         """
         timeout = min(timeout, ToolRunner.MAX_TIMEOUT)
 
-        # Sanitize command for logging (don't log full args which may have URLs)
-        safe_cmd_str = f"{cmd[0]} [{len(cmd)-1} args]" if cmd else "(empty)"
+        safe_cmd_str = sanitize_command_for_log(cmd)
         result = ToolResult(tool=tool_name, command=safe_cmd_str)
 
         # Validate command
         error = ToolRunner._validate_command(cmd, tool_name)
         if error:
-            result.error = f"Command validation failed: {error}"
-            logger.error(f"[tools/{tool_name}] BLOCKED: {error}")
+            safe_error = sanitize_command_for_log([error])
+            result.error = f"Command validation failed: {safe_error}"
+            logger.error(f"[tools/{tool_name}] BLOCKED: {safe_error}")
             return result
 
-        # Wrap in Docker sandbox if configured
         exec_cmd = ToolRunner._wrap_with_docker(cmd, tool_name)
 
-        logger.info(f"[tools/{tool_name}] Executing: {' '.join(exec_cmd)}")
+        logger.info(f"[tools/{tool_name}] Executing: {safe_cmd_str}")
 
         try:
             start = time.time()

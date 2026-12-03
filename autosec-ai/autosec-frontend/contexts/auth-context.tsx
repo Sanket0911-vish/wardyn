@@ -1,13 +1,6 @@
-'use client';
+"use client";
 
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useState,
-  useCallback,
-  type ReactNode,
-} from "react";
+import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 
 /* ------------------------------------------------------------------ */
@@ -16,7 +9,13 @@ import { useRouter } from "next/navigation";
 /*  gracefully instead of crashing the React tree.                     */
 /* ------------------------------------------------------------------ */
 
-type FirebaseUser = { uid: string; email: string | null; displayName: string | null; photoURL: string | null; getIdToken: (forceRefresh?: boolean) => Promise<string> };
+type FirebaseUser = {
+  uid: string;
+  email: string | null;
+  displayName: string | null;
+  photoURL: string | null;
+  getIdToken: (forceRefresh?: boolean) => Promise<string>;
+};
 
 let _auth: unknown = null;
 let _firebaseReady = false;
@@ -95,6 +94,14 @@ async function createSession(u: FirebaseUser) {
   }
 }
 
+function safeNextPath(value?: string | null): string {
+  if (!value || !value.startsWith("/") || value.startsWith("//")) return "/dashboard";
+  if (value.includes("\\") || /[\r\n\t]/.test(value)) return "/dashboard";
+  const path = value.split("?")[0];
+  if (["/login", "/signin", "/auth"].includes(path)) return "/dashboard";
+  return value;
+}
+
 function friendlyError(code: string, provider: string): string {
   if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request")
     return "Sign-in was cancelled.";
@@ -155,39 +162,45 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   /* ---- actions ---- */
-  const signInWithGoogle = useCallback(async (next = "/dashboard") => {
-    setError(null);
-    setGoogleLoading(true);
-    try {
-      const a = await ensureFirebase();
-      if (!a) throw new Error("Firebase not configured");
-      const { GoogleAuthProvider, signInWithPopup } = await import("firebase/auth");
-      const result = await signInWithPopup(a as never, new GoogleAuthProvider());
-      await createSession(result.user as unknown as FirebaseUser);
-      router.push(next);
-    } catch (e: unknown) {
-      setError(friendlyError((e as { code?: string })?.code ?? "", "google"));
-    } finally {
-      setGoogleLoading(false);
-    }
-  }, [router]);
+  const signInWithGoogle = useCallback(
+    async (next = "/dashboard") => {
+      setError(null);
+      setGoogleLoading(true);
+      try {
+        const a = await ensureFirebase();
+        if (!a) throw new Error("Firebase not configured");
+        const { GoogleAuthProvider, signInWithPopup } = await import("firebase/auth");
+        const result = await signInWithPopup(a as never, new GoogleAuthProvider());
+        await createSession(result.user as unknown as FirebaseUser);
+        router.push(safeNextPath(next));
+      } catch (e: unknown) {
+        setError(friendlyError((e as { code?: string })?.code ?? "", "google"));
+      } finally {
+        setGoogleLoading(false);
+      }
+    },
+    [router],
+  );
 
-  const signInWithMicrosoft = useCallback(async (next = "/dashboard") => {
-    setError(null);
-    setMicrosoftLoading(true);
-    try {
-      const a = await ensureFirebase();
-      if (!a) throw new Error("Firebase not configured");
-      const { OAuthProvider, signInWithPopup } = await import("firebase/auth");
-      const result = await signInWithPopup(a as never, new OAuthProvider("microsoft.com"));
-      await createSession(result.user as unknown as FirebaseUser);
-      router.push(next);
-    } catch (e: unknown) {
-      setError(friendlyError((e as { code?: string })?.code ?? "", "microsoft"));
-    } finally {
-      setMicrosoftLoading(false);
-    }
-  }, [router]);
+  const signInWithMicrosoft = useCallback(
+    async (next = "/dashboard") => {
+      setError(null);
+      setMicrosoftLoading(true);
+      try {
+        const a = await ensureFirebase();
+        if (!a) throw new Error("Firebase not configured");
+        const { OAuthProvider, signInWithPopup } = await import("firebase/auth");
+        const result = await signInWithPopup(a as never, new OAuthProvider("microsoft.com"));
+        await createSession(result.user as unknown as FirebaseUser);
+        router.push(safeNextPath(next));
+      } catch (e: unknown) {
+        setError(friendlyError((e as { code?: string })?.code ?? "", "microsoft"));
+      } finally {
+        setMicrosoftLoading(false);
+      }
+    },
+    [router],
+  );
 
   const logout = useCallback(async () => {
     try {
@@ -209,7 +222,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, googleLoading, microsoftLoading, signInWithGoogle, signInWithMicrosoft, logout, error }}
+      value={{
+        user,
+        loading,
+        googleLoading,
+        microsoftLoading,
+        signInWithGoogle,
+        signInWithMicrosoft,
+        logout,
+        error,
+      }}
     >
       {children}
     </AuthContext.Provider>

@@ -49,6 +49,7 @@ if _in_docker and APP_ENV == "local":
 
 # ── URL Construction ───────────────────────────────────────────────
 
+
 def _build_database_url() -> str:
     """
     Build the database URL from environment variables.
@@ -124,7 +125,11 @@ engine_kwargs: dict = {
     "pool_pre_ping": True,  # Detect stale connections
 }
 
-if is_sqlite:
+if os.getenv("AUTOSECAI_TESTING") == "true":
+    from sqlalchemy.pool import NullPool
+
+    engine_kwargs["poolclass"] = NullPool
+elif is_sqlite:
     engine_kwargs["connect_args"] = {"check_same_thread": False}
 elif is_postgres:
     engine_kwargs["pool_size"] = int(os.getenv("DB_POOL_SIZE", "5"))
@@ -143,7 +148,9 @@ except Exception as exc:
         fallback_path.parent.mkdir(parents=True, exist_ok=True)
         DATABASE_URL = f"sqlite+aiosqlite:///{fallback_path}"
         engine = create_async_engine(
-            DATABASE_URL, echo=False, pool_pre_ping=True,
+            DATABASE_URL,
+            echo=False,
+            pool_pre_ping=True,
             connect_args={"check_same_thread": False},
         )
         is_sqlite = True
@@ -151,10 +158,13 @@ except Exception as exc:
         raise
 
 async_session = async_sessionmaker(
-    engine, class_=AsyncSession, expire_on_commit=False,
+    engine,
+    class_=AsyncSession,
+    expire_on_commit=False,
 )
 
 # ── Logging (credentials masked) ──────────────────────────────────
+
 
 def _safe_url(url: str) -> str:
     """Strip credentials from URL for logging."""
@@ -164,10 +174,12 @@ def _safe_url(url: str) -> str:
         return f"{prefix}://***:***@{suffix}"
     return url
 
+
 logger.info(f"[db] Environment: {APP_ENV} | Engine: {_safe_url(DATABASE_URL)}")
 
 
 # ── Session Dependency ─────────────────────────────────────────────
+
 
 async def get_db():
     """FastAPI dependency — yields an async DB session."""
@@ -191,12 +203,23 @@ _MIGRATIONS = [
     "ALTER TABLE audit_log ALTER COLUMN user_id TYPE VARCHAR(255)",
     "ALTER TABLE vault_credentials ALTER COLUMN id TYPE VARCHAR(255)",
     "ALTER TABLE vault_credentials ALTER COLUMN user_id TYPE VARCHAR(255)",
+    "ALTER TABLE scan_results ADD COLUMN vuln_id VARCHAR(255)",
+    "ALTER TABLE scan_results ADD COLUMN raw_response_snippet TEXT DEFAULT ''",
+    "ALTER TABLE scan_results ADD COLUMN validation_status VARCHAR(40) DEFAULT ''",
+    "ALTER TABLE scan_results ADD COLUMN first_detected VARCHAR(40) DEFAULT ''",
+    "ALTER TABLE scan_results ADD COLUMN remediation_status VARCHAR(40) DEFAULT 'open'",
+    "ALTER TABLE scan_results ADD COLUMN assigned_owner VARCHAR(255) DEFAULT ''",
+    "ALTER TABLE scan_results ADD COLUMN target_date VARCHAR(40) DEFAULT ''",
+    "ALTER TABLE scan_results ADD COLUMN ticket_reference VARCHAR(255) DEFAULT ''",
+    "ALTER TABLE scan_results ADD COLUMN evidence_refs TEXT DEFAULT '[]'",
+    "ALTER TABLE scan_results ADD COLUMN evidence_hashes TEXT DEFAULT '[]'",
 ]
 
 
 async def init_db():
     """Create all tables. Called on application startup."""
     from backend.database.models import Base
+
     try:
         async with engine.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)
@@ -209,7 +232,9 @@ async def init_db():
                     logger.debug(f"[db] Migration OK: {stmt[:60]}...")
                 except Exception as exc:
                     # Column may already be the target type — that's fine
-                    logger.debug(f"[db] Migration skipped (likely already applied): {exc}")
+                    logger.debug(
+                        f"[db] Migration skipped (likely already applied): {exc}"
+                    )
     except Exception as exc:
         logger.error(f"[db] Failed to initialize tables: {exc}")
         if APP_ENV == "production":

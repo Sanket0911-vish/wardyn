@@ -82,13 +82,9 @@ class LDAPScanner(BaseScanner):
 
         for payload, variant in LDAP_PAYLOADS:
             if method == "GET":
-                resp = await self._request(
-                    client, "GET", url, params={param: payload}
-                )
+                resp = await self._request(client, "GET", url, params={param: payload})
             else:
-                resp = await self._request(
-                    client, "POST", url, data={param: payload}
-                )
+                resp = await self._request(client, "POST", url, data={param: payload})
 
             if resp is None:
                 continue
@@ -96,41 +92,43 @@ class LDAPScanner(BaseScanner):
             # Error-based detection
             has_error, error_match = self._check_ldap_errors(resp.text)
             if has_error and not baseline_had_error:
-                self._add_finding(Vulnerability(
-                    name=f"LDAP Injection via {method} parameter '{param}'",
-                    category="LDAP Injection",
-                    severity=Severity.HIGH,
-                    url=url,
-                    method=method,
-                    parameter=param,
-                    payload=payload,
-                    evidence=f"LDAP error pattern found: '{error_match}'",
-                    description=(
-                        f"The parameter '{param}' is passed unsafely to an LDAP "
-                        f"query. Injecting the payload '{payload}' caused an "
-                        f"LDAP error message to appear in the response, "
-                        f"indicating the input was interpreted as part of the "
-                        f"LDAP filter syntax."
-                    ),
-                    impact=(
-                        "An attacker can modify LDAP queries to bypass "
-                        "authentication, enumerate users, or extract sensitive "
-                        "directory information (emails, group membership, etc.)."
-                    ),
-                    recommendation=(
-                        "1. Escape LDAP special characters in user input: "
-                        "( ) * \\ NUL\n"
-                        "2. Use parameterized LDAP queries via your language's "
-                        "LDAP library (e.g., ldap3 in Python, "
-                        "InitialLdapContext with explicit parameters in Java).\n"
-                        "3. Validate input against an allowlist of permitted "
-                        "characters.\n"
-                        "4. Use the principle of least privilege for LDAP "
-                        "service accounts."
-                    ),
-                    confidence="high",
-                    raw_response_snippet=self._snippet(resp.text),
-                ))
+                self._add_finding(
+                    Vulnerability(
+                        name=f"LDAP Injection via {method} parameter '{param}'",
+                        category="LDAP Injection",
+                        severity=Severity.HIGH,
+                        url=url,
+                        method=method,
+                        parameter=param,
+                        payload=payload,
+                        evidence=f"LDAP error pattern found: '{error_match}'",
+                        description=(
+                            f"The parameter '{param}' is passed unsafely to an LDAP "
+                            f"query. Injecting the payload '{payload}' caused an "
+                            f"LDAP error message to appear in the response, "
+                            f"indicating the input was interpreted as part of the "
+                            f"LDAP filter syntax."
+                        ),
+                        impact=(
+                            "An attacker can modify LDAP queries to bypass "
+                            "authentication, enumerate users, or extract sensitive "
+                            "directory information (emails, group membership, etc.)."
+                        ),
+                        recommendation=(
+                            "1. Escape LDAP special characters in user input: "
+                            "( ) * \\ NUL\n"
+                            "2. Use parameterized LDAP queries via your language's "
+                            "LDAP library (e.g., ldap3 in Python, "
+                            "InitialLdapContext with explicit parameters in Java).\n"
+                            "3. Validate input against an allowlist of permitted "
+                            "characters.\n"
+                            "4. Use the principle of least privilege for LDAP "
+                            "service accounts."
+                        ),
+                        confidence="high",
+                        raw_response_snippet=self._snippet(resp.text),
+                    )
+                )
                 return
 
     async def scan(self) -> list[Vulnerability]:
@@ -148,9 +146,17 @@ class LDAPScanner(BaseScanner):
                         continue
                     # Target login and search fields
                     name_low = field.name.lower()
-                    if (
-                        form.is_login_form
-                        or any(kw in name_low for kw in ("user", "login", "search", "query", "email", "uid", "cn"))
+                    if form.is_login_form or any(
+                        kw in name_low
+                        for kw in (
+                            "user",
+                            "login",
+                            "search",
+                            "query",
+                            "email",
+                            "uid",
+                            "cn",
+                        )
                     ):
                         key = f"{form.action}|{field.name}|{form.method}"
                         if key in tested:

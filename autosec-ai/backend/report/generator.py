@@ -1,79 +1,85 @@
 """
-Wardyn - Professional VAPT Report Generator
+Wardyn - Enterprise VAPT Report Generator.
 
-Produces industry-standard VAPT reports with:
- 1. Cover Page
- 2. Document Control (confidentiality, version, assessor)
- 3. Table of Contents
- 4. Executive Summary (risk rating, severity chart, key findings)
- 5. Scope & Methodology (target, tools, approach, limitations)
- 6. OWASP Top 10 Coverage Matrix
- 7. Vulnerability Findings (each with CVSS, CWE, OWASP, PoC, remediation)
- 8. AI Pentester Analysis (attacker narrative, attack chains, quick wins)
- 9. Remediation Roadmap (Immediate / Short-term / Long-term)
-10. Compliance Mapping (PCI DSS, SOC 2, GDPR, ISO 27001)
-11. Technical Appendix (crawl data, tool output, scan config)
-12. Disclaimer & Confidentiality Notice
+One generator produces JSON, interactive HTML and the enterprise PDF report.
+The PDF is built in two passes so the table of contents and page numbering are
+accurate. All content is derived from recorded assessment data; unavailable
+information is labelled instead of being invented.
 
-Output: JSON + PDF
+Sections (full/complete report):
+  1. Cover Page
+  2. Document Control
+  3. Confidentiality Statement
+  4. Executive Summary
+  5. Assessment Scope
+  6. Methodology
+  7. Risk Rating Methodology
+  8. Vulnerability Dashboard
+  9. Vulnerability Summary
+ 10. Detailed Vulnerability Findings (description, technical details, PoC,
+     evidence, technical/business impact, root cause, remediation, developer
+     guidance, retest recommendations)
+ 11. Remediation Roadmap
+ 12. Retesting Results
+ 13. Conclusion
+ 14. Appendix (evidence register, tools, limitations, references, sign-off)
 """
 
 from __future__ import annotations
 
 import json
+import os
 from collections import Counter
-from datetime import datetime, timezone
 from pathlib import Path
 
 from loguru import logger
 from reportlab.lib import colors
-from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
-from reportlab.graphics.shapes import Drawing, Rect, String, Polygon, Circle, PolyLine
-from reportlab.graphics import renderPDF
 from reportlab.platypus import (
     Image,
+    KeepTogether,
+    NextPageTemplate,
     PageBreak,
     Paragraph,
-    SimpleDocTemplate,
     Spacer,
     Table,
     TableStyle,
 )
 
 from backend.models import ScanReport, Vulnerability
-
-# ── Constants ──────────────────────────────────────────────────────
+from backend.report import content as C
+from backend.report.options import ReportOptions, ReportType, decode_logo
+from backend.report.theme import (
+    CONTENT_W,
+    LINE,
+    NAVY,
+    NAVY_2,
+    PAPER_ALT,
+    SEV_COLORS,
+    SEV_ORDER,
+    CYAN,
+    WHITE,
+    ReportDocTemplate,
+    build_styles,
+    category_chart,
+    make_toc,
+    remediation_chart,
+    risk_distribution_chart,
+    severity_badge_table,
+    severity_chart,
+)
 
 DATA_DIR = Path(__file__).resolve().parent.parent.parent / "data"
 
-SEV_COLORS = {
-    "critical": colors.HexColor("#b71c1c"),
-    "high": colors.HexColor("#d84315"),
-    "medium": colors.HexColor("#ef6c00"),
-    "low": colors.HexColor("#1565c0"),
-    "info": colors.HexColor("#616161"),
-}
 
-SEV_BG = {
-    "critical": colors.HexColor("#ffebee"),
-    "high": colors.HexColor("#fbe9e7"),
-    "medium": colors.HexColor("#fff3e0"),
-    "low": colors.HexColor("#e3f2fd"),
-    "info": colors.HexColor("#f5f5f5"),
-}
+def _restrict_file(path: Path) -> None:
+    """Set owner-only permissions on a generated report artifact."""
+    try:
+        os.chmod(path, 0o600)
+    except OSError as exc:
+        logger.warning(f"[report] Could not restrict {path.name}: {exc}")
 
-BRAND_DARK = colors.HexColor("#0d1b2a")
-BRAND_MID = colors.HexColor("#1b263b")
-BRAND_ACCENT = colors.HexColor("#415a77")
-BRAND_LIGHT = colors.HexColor("#778da9")
-TABLE_HEADER_BG = colors.HexColor("#1b263b")
-TABLE_HEADER_FG = colors.white
-TABLE_ALT_ROW = colors.HexColor("#f8f9fa")
-DIVIDER = colors.HexColor("#dee2e6")
-
-SEV_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
 
 COMPLIANCE_MAP = {
     "A01:2021 - Broken Access Control": {
@@ -120,76 +126,98 @@ COMPLIANCE_MAP = {
     },
 }
 
+OWASP_CATEGORIES = [
+    "A01:2021 - Broken Access Control",
+    "A02:2021 - Cryptographic Failures",
+    "A03:2021 - Injection",
+    "A04:2021 - Insecure Design",
+    "A05:2021 - Security Misconfiguration",
+    "A06:2021 - Vulnerable and Outdated Components",
+    "A07:2021 - Identification and Authentication Failures",
+    "A08:2021 - Software and Data Integrity Failures",
+    "A09:2021 - Security Logging and Monitoring Failures",
+    "A10:2021 - Server-Side Request Forgery",
+]
+
 
 class ReportGenerator:
-    """Generates professional VAPT reports (JSON + PDF)."""
+    """Generates professional VAPT reports (JSON + HTML + enterprise PDF)."""
 
-    def __init__(self, report: ScanReport) -> None:
+    def __init__(
+        self,
+        report: ScanReport,
+        options: ReportOptions | None = None,
+        data_dir: Path | None = None,
+    ) -> None:
         self.report = report
-        DATA_DIR.mkdir(parents=True, exist_ok=True)
-        self._styles = self._build_styles()
+        self.options = options or ReportOptions()
+        self.data_dir = Path(data_dir) if data_dir else DATA_DIR
+        self.data_dir.mkdir(parents=True, exist_ok=True)
+        self._styles = build_styles()
+        self._generated_at = C.generated_now()
+        self._toc = None
+        self._figure_no = 0
+        self._findings = self._select_findings()
+        self._evidence: dict[str, list[C.EvidenceItem]] = {}
+        for finding in self._findings:
+            self._evidence[finding.vuln_id] = C.collect_evidence(
+                finding, self.data_dir, self.options.include_evidence
+            )
 
-    # ── JSON ───────────────────────────────────────────────────────
+    # ── Public API ──────────────────────────────────────────────────
 
     def generate_json(self) -> str:
-        filename = f"report_{self.report.scan_id}.json"
-        filepath = DATA_DIR / filename
-        report_dict = self.report.model_dump(mode="json")
-        with open(filepath, "w") as f:
-            json.dump(report_dict, f, indent=2, default=str)
+        filepath = self.data_dir / f"report_{self.report.scan_id}.json"
+        payload = self.report.model_dump(mode="json")
+        payload["report_options"] = self.options.model_dump(
+            mode="json", exclude={"logo_data_url"}
+        )
+        with open(filepath, "w", encoding="utf-8") as fh:
+            json.dump(payload, fh, indent=2, default=str)
+        _restrict_file(filepath)
         logger.info(f"[report] JSON saved: {filepath}")
         return str(filepath)
 
-    # ── HTML (interactive) ─────────────────────────────────────────
-
     def generate_html(self) -> str:
-        filename = f"report_{self.report.scan_id}.html"
-        filepath = DATA_DIR / filename
-        r = self.report
-        s = r.severity_summary
-        e = self._esc
+        """Interactive HTML report (kept backwards compatible)."""
+        filepath = self.data_dir / f"report_{self.report.scan_id}.html"
+        e = C.esc
+        s = self.report.severity_summary
+        sorted_v = C.sorted_findings(self._findings)
+        high_conf_count = sum(1 for v in sorted_v if C.confidence_label(v) == "high")
 
-        sev_order = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
-        sorted_v = sorted(r.vulnerabilities, key=lambda v: sev_order.get(v.severity, 5))
-
-        # Count for the "confirmed-only" badge in the filter bar
-        high_conf_count = sum(1 for v in sorted_v if (v.confidence or "medium").lower() == "high")
-
-        vuln_rows = ""
+        rows = ""
         for v in sorted_v:
-            conf = (v.confidence or "medium").lower()
-            vuln_rows += f"""<tr class="vrow" data-sev="{v.severity}" data-conf="{conf}" onclick="this.nextElementSibling.classList.toggle('open')">
-<td><span class="pill {v.severity}">{v.severity.upper()}</span></td>
+            conf = C.confidence_label(v)
+            rows += f"""<tr class="vrow" data-sev="{e(v.severity)}" data-conf="{conf}" onclick="this.nextElementSibling.classList.toggle('open')">
+<td><span class="pill {e(C.sev_of(v))}">{e(C.sev_of(v)).upper()}</span></td>
 <td><b>{e(v.name)}</b>{'<br><small>'+e(v.owasp_category)+'</small>' if v.owasp_category else ''}</td>
 <td class="mono">{e(v.url)}</td>
 <td><span class="conf conf-{conf}">{conf.upper()}</span></td>
 <td>{e(v.scanner)}</td></tr>
 <tr class="detail"><td colspan="5"><div>
-{'<p><b>CVSS:</b> '+str(v.cvss_score)+' ('+e(v.cvss_vector)+')</p>' if v.cvss_score else ''}
+{'<p><b>CVSS:</b> '+e(C.cvss_display(v)[0])+'</p>' if v.cvss_score else '<p><b>CVSS:</b> Requires assessment</p>'}
 {'<p><b>CWE:</b> '+e(v.cwe_id)+'</p>' if v.cwe_id else ''}
 {'<p><b>Parameter:</b> '+e(v.parameter)+'</p>' if v.parameter else ''}
-{'<p><b>Payload:</b> <code>'+e(v.payload)+'</code></p>' if v.payload else ''}
-{'<p><b>Evidence:</b> <code>'+e(v.evidence)+'</code></p>' if v.evidence else ''}
+{'<p><b>Payload:</b> <code>'+C.redact(v.payload)+'</code></p>' if v.payload else ''}
+{'<p><b>Evidence:</b> <code>'+C.redact(v.evidence)+'</code></p>' if v.evidence else ''}
 <p><b>Description:</b> {e(v.description[:800])}</p>
 {'<p><b>Impact:</b> '+e(v.impact[:500])+'</p>' if v.impact else ''}
 {'<p><b>Recommendation:</b> '+e(v.recommendation[:500])+'</p>' if v.recommendation else ''}
 </div></td></tr>"""
 
         ai_html = ""
-        if r.ai_analysis and r.ai_analysis.summary:
-            ai = r.ai_analysis
-            ai_html = f"""<div class="ai-section">
-<h2>AI Pentester Analysis</h2>
-<span class="pill {ai.risk_rating.lower()}" style="margin-bottom:12px;display:inline-block">{ai.risk_rating} Risk</span>
+        ai = self.report.ai_analysis
+        if ai and ai.summary and self.options.include_ai_analysis:
+            ai_html = f"""<div class="ai-section"><h2>AI-Assisted Analysis (unverified)</h2>
 <p>{e(ai.summary)}</p>
 {'<h3>Attacker Narrative</h3><blockquote>'+e(ai.attacker_narrative)+'</blockquote>' if ai.attacker_narrative else ''}
 {'<h3>Attack Chains</h3><ul>'+''.join('<li>'+e(c)+'</li>' for c in ai.attack_chains)+'</ul>' if ai.attack_chains else ''}
-{'<h3>Quick Wins</h3><ul>'+''.join('<li class="green">'+e(w)+'</li>' for w in ai.quick_wins)+'</ul>' if ai.quick_wins else ''}
 </div>"""
 
         html = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>Wardyn Report — {e(r.target_url)}</title>
+<title>{e(self.options.title)} — {e(self.report.target_url)}</title>
 <style>
 *{{margin:0;padding:0;box-sizing:border-box}}
 body{{font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0;padding:32px;max-width:1200px;margin:0 auto}}
@@ -212,46 +240,19 @@ td{{padding:12px 14px;border-bottom:1px solid #1e293b;font-size:12px;vertical-al
 code{{background:#1e293b;padding:2px 6px;border-radius:4px;font-size:11px;color:#67e8f9}}
 .mono{{font-family:monospace;font-size:11px;word-break:break-all;max-width:300px}}
 blockquote{{border-left:3px solid #f97316;padding:10px 14px;background:#1e293b;border-radius:0 8px 8px 0;font-style:italic;margin:8px 0}}
-.green{{color:#22c55e}}
 .ai-section{{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:24px;margin-bottom:24px}}
 .filter{{margin-bottom:16px;display:flex;gap:8px;flex-wrap:wrap}}
 .fbtn{{padding:6px 14px;border:1px solid #334155;background:transparent;border-radius:6px;color:#94a3b8;font-size:11px;cursor:pointer}}
-.fbtn:hover,.fbtn.active{{border-color:#2563eb;color:#3b82f6;background:rgba(37,99,235,.08)}}
-.conf{{display:inline-block;padding:2px 8px;border-radius:6px;font-size:10px;font-weight:700;letter-spacing:.4px}}
-.conf-high{{background:rgba(16,185,129,.12);color:#10b981;border:1px solid rgba(16,185,129,.3)}}
-.conf-medium{{background:rgba(100,116,139,.12);color:#94a3b8;border:1px solid rgba(100,116,139,.3)}}
-.conf-low{{background:rgba(245,158,11,.1);color:#f59e0b;border:1px solid rgba(245,158,11,.3)}}
 .cgroup{{display:flex;gap:8px;align-items:center;margin-bottom:8px;padding-bottom:10px;border-bottom:1px solid #1e293b}}
 .cgroup label{{font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-right:4px}}
 .cbtn{{padding:5px 12px;border:1px solid #334155;background:transparent;border-radius:6px;color:#94a3b8;font-size:11px;cursor:pointer}}
 .cbtn.active{{border-color:#10b981;color:#10b981;background:rgba(16,185,129,.08)}}
 input[type=text]{{padding:8px 12px;background:#1e293b;border:1px solid #334155;border-radius:6px;color:#e2e8f0;font-size:12px;width:250px;outline:none}}
-input:focus{{border-color:#2563eb}}
 .footer{{margin-top:32px;font-size:11px;color:#475569;text-align:center}}
-.report-header{{display:flex;align-items:center;gap:16px;margin-bottom:16px}}
-.report-header svg{{width:64px;height:64px;flex-shrink:0}}
-.report-header h1{{margin:0;font-size:28px;font-weight:800;letter-spacing:-0.5px}}
-.report-header h1 span{{background:linear-gradient(135deg,#60a5fa,#a78bfa);-webkit-background-clip:text;-webkit-text-fill-color:transparent}}
-.report-header .subtitle{{font-size:12px;color:#64748b;margin-top:4px}}
-@media print{{body{{background:white;color:#111;padding:16px}}.mc{{border:1px solid #ddd}}th{{background:#f5f5f5;color:#333}}td{{border-color:#eee}}blockquote{{border-color:#f97316}}}}
+@media print{{body{{background:white;color:#111;padding:16px}}.mc{{border:1px solid #ddd}}th{{background:#f5f5f5;color:#333}}td{{border-color:#eee}}}}
 </style></head><body>
-<div class="report-header">
-<svg viewBox="0 0 240 240" width="48" height="48" xmlns="http://www.w3.org/2000/svg">
-<polygon points="60,20 180,20 220,60 220,180 180,220 60,220 20,180 20,60" fill="#1E1147"/>
-<polygon points="68,34 172,34 206,68 206,172 172,206 68,206 34,172 34,68" fill="#5B3DE0"/>
-<polygon points="68,34 172,34 120,95" fill="#A78BFA"/>
-<circle cx="206" cy="68" r="6" fill="#A78BFA"/>
-<path d="M97,108 L97,86 Q97,54 120,54 Q143,54 143,86 L143,108" fill="none" stroke="#F3EEFF" stroke-width="17" stroke-linecap="round"/>
-<rect x="82" y="100" width="76" height="64" rx="12" fill="#F3EEFF"/>
-<path d="M90,108 L103,150 L120,124 L137,150 L150,108" fill="none" stroke="#5B3DE0" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>
-<div>
 <h1>Wardyn Security Report</h1>
-<div class="subtitle">AI-Powered Vulnerability Assessment &amp; Penetration Testing</div>
-</div>
-</div>
-<div class="meta">Target: {e(r.target_url)} &nbsp;|&nbsp; Scan ID: {r.scan_id} &nbsp;|&nbsp; Date: {r.scan_start[:10]} &nbsp;|&nbsp; Status: {r.status.value}</div>
-
+<div class="meta">Target: {e(self.report.target_url)} &nbsp;|&nbsp; Report ID: {e(self.report.scan_id)} &nbsp;|&nbsp; Version: {e(self.options.version)} &nbsp;|&nbsp; Generated: {e(self._generated_at)}</div>
 <div class="metrics">
 <div class="mc critical"><div class="n">{s.critical}</div><div class="l">Critical</div></div>
 <div class="mc high"><div class="n">{s.high}</div><div class="l">High</div></div>
@@ -259,773 +260,1333 @@ input:focus{{border-color:#2563eb}}
 <div class="mc low"><div class="n">{s.low}</div><div class="l">Low</div></div>
 <div class="mc info"><div class="n">{s.info}</div><div class="l">Info</div></div>
 </div>
-
 {ai_html}
-
-<h2>Vulnerability Findings ({len(r.vulnerabilities)})</h2>
-<div class="cgroup">
-<label>Confidence</label>
-<button class="cbtn active" onclick="filterConf('all',this)">All ({len(r.vulnerabilities)})</button>
+<h2>Vulnerability Findings ({len(self._findings)})</h2>
+<div class="cgroup"><label>Confidence</label>
+<button class="cbtn active" onclick="filterConf('all',this)">All ({len(self._findings)})</button>
 <button class="cbtn" onclick="filterConf('high',this)">Confirmed only ({high_conf_count})</button>
-<button class="cbtn" onclick="filterConf('not-low',this)">Hide low-confidence</button>
-</div>
+<button class="cbtn" onclick="filterConf('not-low',this)">Hide low-confidence</button></div>
 <div class="filter">
 <button class="fbtn active" onclick="filterSev('all',this)">All severities</button>
-<button class="fbtn" onclick="filterSev('critical',this)">Critical</button>
-<button class="fbtn" onclick="filterSev('high',this)">High</button>
-<button class="fbtn" onclick="filterSev('medium',this)">Medium</button>
-<button class="fbtn" onclick="filterSev('low',this)">Low</button>
+<button class="fbtn" onclick="filterSev('critical',this)">Critical</button><button class="fbtn" onclick="filterSev('high',this)">High</button>
+<button class="fbtn" onclick="filterSev('medium',this)">Medium</button><button class="fbtn" onclick="filterSev('low',this)">Low</button>
 <button class="fbtn" onclick="filterSev('info',this)">Info</button>
-<input type="text" placeholder="Search findings..." oninput="searchV(this.value)" />
-</div>
-<table><thead><tr><th>Severity</th><th>Finding</th><th>URL</th><th>Confidence</th><th>Scanner</th></tr></thead>
-<tbody id="vtb">{vuln_rows}</tbody></table>
+<input type="text" placeholder="Search findings..." oninput="searchV(this.value)" /></div>
+<table><thead><tr><th>Severity</th><th>Finding</th><th>URL</th><th>Confidence</th><th>Scanner</th></tr></thead><tbody id="vtb">{rows}</tbody></table>
 <p id="noResults" style="display:none;padding:24px;text-align:center;color:#64748b;font-size:12px">No findings match the current filter.</p>
-
-<div class="footer">
-<div style="margin-bottom:8px">
-<svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" style="width:24px;height:24px;vertical-align:middle">
-<defs><linearGradient id="fg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" style="stop-color:#3b82f6"/><stop offset="100%" style="stop-color:#8b5cf6"/></linearGradient></defs>
-<path d="M24 4L6 14v12c0 10.5 7.6 20.4 18 22.4C34.4 46.4 42 36.5 42 26V14L24 4z" fill="url(#fg)"/>
-</svg>
-&nbsp;Generated by <b style="color:#94a3b8">Wardyn</b> &mdash; CONFIDENTIAL &mdash; Authorized security testing only
-</div>
-</div>
-
+<div class="footer">Generated by Wardyn &mdash; CONFIDENTIAL &mdash; Authorized security testing only</div>
 <script>
 let _sev='all',_conf='all',_q='';
-function _apply(){{
-  let visible=0;
-  document.querySelectorAll('.vrow').forEach(r=>{{
-    const sev=r.dataset.sev,conf=r.dataset.conf||'medium',txt=r.textContent.toLowerCase();
-    const okSev=_sev==='all'||sev===_sev;
-    const okConf=_conf==='all'||(_conf==='high'&&conf==='high')||(_conf==='not-low'&&conf!=='low');
-    const okQ=!_q||txt.includes(_q);
-    const show=okSev&&okConf&&okQ;
-    r.style.display=show?'':'none';
-    r.nextElementSibling.style.display=show?'':'none';
-    if(show)visible++;
-  }});
-  document.getElementById('noResults').style.display=visible?'none':'block';
-}}
-function filterSev(s,btn){{_sev=s;document.querySelectorAll('.fbtn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');_apply();}}
-function filterConf(c,btn){{_conf=c;document.querySelectorAll('.cbtn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');_apply();}}
+function _apply(){{let visible=0;document.querySelectorAll('.vrow').forEach(r=>{{
+const sev=r.dataset.sev,conf=r.dataset.conf||'medium',txt=r.textContent.toLowerCase();
+const show=(_sev==='all'||sev===_sev)&&(_conf==='all'||(_conf==='high'&&conf==='high')||(_conf==='not-low'&&conf!=='low'))&&(!_q||txt.includes(_q));
+r.style.display=show?'':'none';r.nextElementSibling.style.display=show?'':'none';if(show)visible++;}});
+document.getElementById('noResults').style.display=visible?'none':'block';}}
+function filterSev(s,b){{_sev=s;document.querySelectorAll('.fbtn').forEach(x=>x.classList.remove('active'));b.classList.add('active');_apply();}}
+function filterConf(c,b){{_conf=c;document.querySelectorAll('.cbtn').forEach(x=>x.classList.remove('active'));b.classList.add('active');_apply();}}
 function searchV(q){{_q=q.toLowerCase();_apply();}}
 </script></body></html>"""
-
-        with open(filepath, "w") as f:
-            f.write(html)
+        with open(filepath, "w", encoding="utf-8") as fh:
+            fh.write(html)
+        _restrict_file(filepath)
         logger.info(f"[report] HTML saved: {filepath}")
         return str(filepath)
 
-    # ── PDF ────────────────────────────────────────────────────────
+    def generate_pdf(self, snapshot: bool = False) -> str:
+        """Generate the PDF. ``snapshot=True`` writes an immutable versioned file."""
+        path = self.output_path(snapshot=snapshot)
+        doc = ReportDocTemplate(
+            str(path),
+            self.options,
+            self._styles,
+            rightMargin=18 * mm,
+            leftMargin=18 * mm,
+            topMargin=18 * mm,
+            bottomMargin=18 * mm,
+        )
+        toc = make_toc(self._styles)
+        self._toc = toc
 
-    def generate_pdf(self) -> str:
-        filename = f"report_{self.report.scan_id}.pdf"
-        filepath = DATA_DIR / filename
+        def story_factory(active_doc):
+            return self._build_story(toc)
 
-        doc = SimpleDocTemplate(
-            str(filepath), pagesize=A4,
-            rightMargin=18 * mm, leftMargin=18 * mm,
-            topMargin=18 * mm, bottomMargin=18 * mm,
+        doc.build_snapshot(story_factory, path, toc)
+        _restrict_file(path)
+        logger.info(
+            f"[report] PDF saved: {path} (type={self.options.report_type.value})"
+        )
+        return str(path)
+
+    def generate_pdf_snapshot(self) -> str:
+        return self.generate_pdf(snapshot=True)
+
+    def publish_latest(self, snapshot_path: str | Path) -> str:
+        """Copy a generated snapshot to the canonical path used by /pdf."""
+        import shutil
+
+        target = self.output_path(snapshot=False)
+        shutil.copyfile(str(snapshot_path), str(target))
+        _restrict_file(target)
+        return str(target)
+
+    def output_path(self, snapshot: bool = False) -> Path:
+        if not snapshot:
+            return self.data_dir / f"report_{self.report.scan_id}.pdf"
+        stamp = (
+            self._generated_at.replace(":", "").replace(" ", "T").replace(" UTC", "Z")
+        )
+        import uuid
+
+        return self.data_dir / (
+            f"report_{self.report.scan_id}_{self.options.version}_"
+            f"{stamp}_{self.options.options_fingerprint()}_{uuid.uuid4().hex[:6]}.pdf"
         )
 
-        elements: list = []
-        S = self._styles
+    # ── Selection / helpers ─────────────────────────────────────────
 
-        self._cover_page(elements, S)
-        self._document_control(elements, S)
-        self._table_of_contents(elements, S)
-        self._executive_summary(elements, S)
-        self._scope_methodology(elements, S)
-        self._owasp_coverage(elements, S)
-        self._vulnerability_findings(elements, S)
-        self._ai_analysis_section(elements, S)
-        self._remediation_roadmap(elements, S)
-        self._compliance_mapping(elements, S)
-        self._technical_appendix(elements, S)
-        self._disclaimer(elements, S)
+    def _select_findings(self) -> list[Vulnerability]:
+        findings = list(self.report.vulnerabilities)
+        if self.options.finding_ids:
+            wanted = set(self.options.finding_ids)
+            selected = [v for v in findings if v.vuln_id in wanted]
+            return C.sorted_findings(selected)
+        return C.sorted_findings(findings)
 
-        doc.build(elements)
-        logger.info(f"[report] PDF saved: {filepath}")
-        return str(filepath)
+    def _esc(self, text: object, max_len: int = 0) -> str:
+        return C.esc(text, max_len)
 
-    # ── Style sheet ────────────────────────────────────────────────
+    def _h1(self, text: str):
+        return Paragraph(text, self._styles["h1"])
 
-    def _build_styles(self) -> dict:
-        base = getSampleStyleSheet()
-        return {
-            "title": ParagraphStyle(
-                "VaptTitle", parent=base["Title"], fontSize=28,
-                textColor=BRAND_DARK, spaceAfter=6 * mm, leading=34,
-            ),
-            "subtitle": ParagraphStyle(
-                "VaptSub", parent=base["Heading2"], fontSize=14,
-                textColor=BRAND_ACCENT, spaceAfter=8 * mm,
-            ),
-            "h1": ParagraphStyle(
-                "VaptH1", parent=base["Heading1"], fontSize=18,
-                textColor=BRAND_DARK, spaceBefore=10 * mm, spaceAfter=5 * mm,
-                borderColor=BRAND_ACCENT, borderWidth=0,
-            ),
-            "h2": ParagraphStyle(
-                "VaptH2", parent=base["Heading2"], fontSize=14,
-                textColor=BRAND_MID, spaceBefore=6 * mm, spaceAfter=3 * mm,
-            ),
-            "h3": ParagraphStyle(
-                "VaptH3", parent=base["Heading3"], fontSize=11,
-                textColor=BRAND_ACCENT, spaceBefore=4 * mm, spaceAfter=2 * mm,
-            ),
-            "body": ParagraphStyle(
-                "VaptBody", parent=base["Normal"], fontSize=9.5,
-                leading=14, spaceAfter=3 * mm, textColor=colors.HexColor("#212529"),
-            ),
-            "small": ParagraphStyle(
-                "VaptSmall", parent=base["Normal"], fontSize=8,
-                leading=11, textColor=colors.HexColor("#6c757d"), spaceAfter=2 * mm,
-            ),
-            "code": ParagraphStyle(
-                "VaptCode", parent=base["Normal"], fontSize=8,
-                fontName="Courier", leading=10,
-                textColor=colors.HexColor("#495057"),
-                backColor=colors.HexColor("#f8f9fa"),
-                spaceAfter=2 * mm, leftIndent=8, rightIndent=8,
-            ),
-            "bullet": ParagraphStyle(
-                "VaptBullet", parent=base["Normal"], fontSize=9.5,
-                leading=14, spaceAfter=1.5 * mm, leftIndent=12,
-                bulletIndent=0, textColor=colors.HexColor("#212529"),
-            ),
-            "confidential": ParagraphStyle(
-                "VaptConf", parent=base["Normal"], fontSize=9,
-                textColor=colors.HexColor("#b71c1c"), alignment=1,
-                spaceAfter=4 * mm,
-            ),
-        }
+    def _h2(self, text: str):
+        return Paragraph(text, self._styles["h2"])
 
-    # ── Helpers ─────────────────────────────────────────────────────
+    def _h3(self, text: str):
+        return Paragraph(text, self._styles["h3"])
 
-    def _create_logo_drawing(self, size: int = 80) -> Drawing:
-        """Create Wardyn gem seal logo as a ReportLab Drawing."""
-        d = Drawing(size, size)
-        # Outer octagon — deep violet
-        d.add(Polygon(
-            [size*0.25, size*0.083, size*0.75, size*0.083, size*0.917, size*0.25,
-             size*0.917, size*0.75, size*0.75, size*0.917, size*0.25, size*0.917,
-             size*0.083, size*0.75, size*0.083, size*0.25],
-            fillColor=colors.HexColor("#1E1147"),
-            strokeColor=None,
-        ))
-        # Inner octagon — violet
-        d.add(Polygon(
-            [size*0.283, size*0.142, size*0.717, size*0.142, size*0.858, size*0.283,
-             size*0.858, size*0.717, size*0.717, size*0.858, size*0.283, size*0.858,
-             size*0.142, size*0.717, size*0.142, size*0.283],
-            fillColor=colors.HexColor("#5B3DE0"),
-            strokeColor=None,
-        ))
-        # Top facet — lilac
-        d.add(Polygon(
-            [size*0.283, size*0.142, size*0.717, size*0.142, size*0.5, size*0.396],
-            fillColor=colors.HexColor("#A78BFA"),
-            strokeColor=None,
-        ))
-        # Corner accent dot — lilac
-        d.add(Circle(size*0.858, size*0.283, size*0.025,
-                     fillColor=colors.HexColor("#A78BFA"), strokeColor=None))
-        # Lock body — ivory
-        d.add(Rect(size*0.342, size*0.417, size*0.317, size*0.267, rx=3, ry=3,
-                    fillColor=colors.HexColor("#F3EEFF"), strokeColor=None))
-        # Lock shackle — ivory
-        d.add(Rect(size*0.404, size*0.583, size*0.192, size*0.083, rx=2, ry=2,
-                    fillColor=colors.HexColor("#F3EEFF"), strokeColor=None))
-        # W Monogram — violet (proportional to size)
-        w_points = [
-            (size*0.375, size*0.45),   # M90,108 → 90/240, 108/240
-            (size*0.429, size*0.625),  # L103,150
-            (size*0.5, size*0.517),    # L120,124
-            (size*0.571, size*0.625),  # L137,150
-            (size*0.625, size*0.45),   # L150,108
-        ]
-        d.add(PolyLine(
-            [coord for point in w_points for coord in point],
-            strokeColor=colors.HexColor("#5B3DE0"),
-            strokeWidth=size*0.054,
-            strokeLineCap=1,
-            strokeLineJoin=1,
-        ))
-        return d
+    def _p(self, text: str):
+        return Paragraph(text, self._styles["body"])
 
-    def _divider(self, elements: list) -> None:
-        elements.append(Spacer(1, 2 * mm))
-        t = Table([[""]],  colWidths=[174 * mm], rowHeights=[0.5])
-        t.setStyle(TableStyle([("LINEABOVE", (0, 0), (-1, 0), 0.5, DIVIDER)]))
-        elements.append(t)
-        elements.append(Spacer(1, 2 * mm))
+    def _small(self, text: str):
+        return Paragraph(text, self._styles["small"])
 
-    def _styled_table(self, data: list[list], col_widths: list | None = None) -> Table:
-        t = Table(data, colWidths=col_widths, repeatRows=1)
+    def _bullet(self, text: str):
+        return Paragraph(f"• {text}", self._styles["bullet"])
+
+    def _spacer(self, height: float = 3):
+        return Spacer(1, height * mm)
+
+    def _divider(self, el: list) -> None:
+        t = Table([[""]], colWidths=[CONTENT_W], rowHeights=[0.6])
+        t.setStyle(TableStyle([("LINEABOVE", (0, 0), (-1, 0), 0.6, LINE)]))
+        el.append(t)
+
+    def _table(
+        self,
+        rows: list[list],
+        widths: list[float] | None = None,
+        header: bool = True,
+        font_size: float = 8,
+    ) -> Table:
+        if widths is None:
+            widths = [CONTENT_W / len(rows[0])] * len(rows[0])
+        cells = []
+        for r_idx, row in enumerate(rows):
+            cells.append(
+                [
+                    (
+                        cell
+                        if isinstance(cell, Paragraph)
+                        else Paragraph(
+                            str(cell) if cell not in (None, "") else "—",
+                            ParagraphStyle(
+                                f"cell_{r_idx}_{c_idx}",
+                                parent=self._styles["small"],
+                                fontName=(
+                                    "Helvetica-Bold"
+                                    if (header and r_idx == 0)
+                                    else "Helvetica"
+                                ),
+                                fontSize=(
+                                    font_size
+                                    if not (header and r_idx == 0)
+                                    else font_size + 0.4
+                                ),
+                                leading=font_size + 3,
+                                textColor=(
+                                    NAVY
+                                    if (header and r_idx == 0)
+                                    else colors.HexColor("#1B2A36")
+                                ),
+                            ),
+                        )
+                    )
+                    for c_idx, cell in enumerate(row)
+                ]
+            )
+        t = Table(cells, colWidths=widths, repeatRows=1 if header else 0, hAlign="LEFT")
         style = [
-            ("BACKGROUND", (0, 0), (-1, 0), TABLE_HEADER_BG),
-            ("TEXTCOLOR", (0, 0), (-1, 0), TABLE_HEADER_FG),
-            ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-            ("FONTSIZE", (0, 0), (-1, 0), 9),
-            ("FONTSIZE", (0, 1), (-1, -1), 8),
-            ("ALIGN", (0, 0), (-1, 0), "LEFT"),
             ("VALIGN", (0, 0), (-1, -1), "TOP"),
-            ("GRID", (0, 0), (-1, -1), 0.4, DIVIDER),
-            ("TOPPADDING", (0, 0), (-1, -1), 4),
-            ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
-            ("LEFTPADDING", (0, 0), (-1, -1), 6),
+            ("GRID", (0, 0), (-1, -1), 0.35, LINE),
+            ("TOPPADDING", (0, 0), (-1, -1), 3),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+            ("LEFTPADDING", (0, 0), (-1, -1), 5),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 4),
         ]
-        for i in range(1, len(data)):
-            if i % 2 == 0:
-                style.append(("BACKGROUND", (0, i), (-1, i), TABLE_ALT_ROW))
+        if header:
+            style += [
+                ("BACKGROUND", (0, 0), (-1, 0), NAVY_2),
+                ("TEXTCOLOR", (0, 0), (-1, 0), WHITE),
+            ]
+            for idx in range(1, len(rows)):
+                if idx % 2 == 0:
+                    style.append(("BACKGROUND", (0, idx), (-1, idx), PAPER_ALT))
+        else:
+            for idx in range(len(rows)):
+                if idx % 2 == 0:
+                    style.append(("BACKGROUND", (0, idx), (-1, idx), PAPER_ALT))
         t.setStyle(TableStyle(style))
         return t
 
-    def _esc(self, text: str, max_len: int = 0) -> str:
-        if not text:
-            return ""
-        text = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-        if max_len and len(text) > max_len:
-            text = text[:max_len] + "..."
-        return text
+    def _kv_table(
+        self, pairs: list[tuple[str, object]], widths=(45 * mm, CONTENT_W - 45 * mm)
+    ):
+        rows = [["Field", "Value"]] + [
+            [k, v if v not in (None, "", [], {}) else C.NOT_RECORDED] for k, v in pairs
+        ]
+        return self._table(rows, widths=list(widths))
 
-    def _sorted_vulns(self) -> list[Vulnerability]:
-        return sorted(
-            self.report.vulnerabilities,
-            key=lambda v: SEV_ORDER.get(v.severity, 5),
+    def _section(self, el: list, title: str, *flowables) -> None:
+        el.append(self._h1(title))
+        for item in flowables:
+            el.append(item)
+        el.append(PageBreak())
+
+    # ── 1. Cover ────────────────────────────────────────────────────
+
+    def _cover(self, el: list) -> None:
+        logo_path = decode_logo(self.options, self.data_dir)
+        if logo_path:
+            logo_img = Image(str(logo_path))
+            max_w = 45 * mm
+            scale = min(max_w / logo_img.imageWidth, 28 * mm / logo_img.imageHeight)
+            logo_img.drawWidth = logo_img.imageWidth * scale
+            logo_img.drawHeight = logo_img.imageHeight * scale
+            el.append(logo_img)
+        else:
+            mark = Table([["WARDYN"]], colWidths=[45 * mm], rowHeights=[14 * mm])
+            mark.setStyle(
+                TableStyle(
+                    [
+                        ("BACKGROUND", (0, 0), (-1, -1), CYAN),
+                        ("TEXTCOLOR", (0, 0), (-1, -1), NAVY),
+                        ("FONTNAME", (0, 0), (-1, -1), "Helvetica-Bold"),
+                        ("FONTSIZE", (0, 0), (-1, -1), 12),
+                        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                    ]
+                )
+            )
+            el.append(mark)
+        el.append(self._spacer(14))
+
+        cover_title = Paragraph(self._esc(self.options.title), self._styles["title"])
+        el.append(cover_title)
+        el.append(
+            Paragraph("CONFIDENTIAL SECURITY ASSESSMENT", self._styles["subtitle"])
+        )
+        self._divider(el)
+        el.append(self._spacer(4))
+
+        client = (
+            self.options.client_name
+            or self.report.client_name
+            or "Not recorded in assessment records"
+        )
+        app = (
+            self.options.application_name
+            or self.report.application_name
+            or "Not recorded in assessment records"
+        )
+        period = (
+            self.options.assessment_period
+            or self.report.assessment_period
+            or f"{self.report.scan_start[:10]}"
+            + (f" – {self.report.scan_end[:10]}" if self.report.scan_end else "")
+        )
+        meta_rows = [
+            ["Client organization", C.esc(client, 180)],
+            ["Application", C.esc(app, 180)],
+            ["Application URL", C.esc(self.report.target_url, 180)],
+            [
+                "Assessment type",
+                C.esc(
+                    self.report.assessment_type or self.options.report_type.value, 180
+                ),
+            ],
+            ["Assessment period", C.esc(period, 180)],
+            ["Report generated", self._generated_at],
+            ["Report version", self.options.version],
+            [
+                "Prepared by",
+                C.esc(
+                    self.options.prepared_by or self.report.prepared_by or "Wardyn", 180
+                ),
+            ],
+            ["Report ID", C.esc(self.report.scan_id)],
+            ["Classification", "CONFIDENTIAL — restricted to authorized recipients"],
+        ]
+        t = Table(
+            [
+                [
+                    Paragraph(f"<b>{C.esc(k)}</b>", self._styles["cover_meta"]),
+                    Paragraph(v, self._styles["cover_meta"]),
+                ]
+                for k, v in meta_rows
+            ],
+            colWidths=[52 * mm, CONTENT_W - 52 * mm],
+            hAlign="LEFT",
+        )
+        t.setStyle(
+            TableStyle(
+                [
+                    ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                    ("LINEBELOW", (0, 0), (-1, -2), 0.3, colors.HexColor("#33506A")),
+                    ("TOPPADDING", (0, 0), (-1, -1), 4),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                ]
+            )
+        )
+        el.append(t)
+        el.append(self._spacer(12))
+        el.append(
+            Paragraph(
+                "This document contains sensitive security information. Distribution, copying "
+                "and retention are restricted to personnel with a legitimate need to know.",
+                self._styles["confidential"],
+            )
+        )
+        el.append(NextPageTemplate("content"))
+        el.append(PageBreak())
+
+    # ── 2. Document control ─────────────────────────────────────────
+
+    def _document_control(self, el: list) -> None:
+        rows = [
+            ["Report ID", self.report.scan_id],
+            ["Version", self.options.version],
+            [
+                "Prepared by",
+                C.esc(self.options.prepared_by or self.report.prepared_by or "Wardyn"),
+            ],
+            [
+                "Reviewed by",
+                C.available(self.options.reviewed_by or self.report.reviewed_by),
+            ],
+            [
+                "Approved by",
+                C.available(self.options.approved_by or self.report.approved_by),
+            ],
+            [
+                "Assessment date",
+                self.report.scan_start[:19].replace("T", " ") or C.NOT_RECORDED,
+            ],
+            ["Report date", self._generated_at],
+            ["Document classification", "CONFIDENTIAL"],
+            ["Report template", C.esc(self.options.template)],
+            [
+                "Report scope",
+                f"{len(self._findings)} of {len(self.report.vulnerabilities)} recorded findings included",
+            ],
+        ]
+        version_history = [
+            ["Version", "Date", "Summary", "Author"],
+            [
+                self.options.version,
+                self._generated_at,
+                "Initial report generation",
+                C.esc(self.options.prepared_by or "Wardyn"),
+            ],
+        ]
+        self._section(
+            el,
+            "2. Document Control",
+            self._kv_table([(k, v) for k, v in rows]),
+            self._spacer(4),
+            self._h2("Version history"),
+            self._table(
+                version_history, [24 * mm, 42 * mm, 70 * mm, CONTENT_W - 136 * mm]
+            ),
+            self._small(
+                "No prior versions were recorded in the assessment data for this report ID."
+            ),
         )
 
-    # ── 1. Cover Page ──────────────────────────────────────────────
+    # ── 3. Confidentiality ─────────────────────────────────────────
 
-    def _cover_page(self, el: list, S: dict) -> None:
-        el.append(Spacer(1, 30 * mm))
-
-        # Add Wardyn logo
-        logo = self._create_logo_drawing(size=80)
-        el.append(logo)
-        el.append(Spacer(1, 6 * mm))
-
-        # App name
-        el.append(Paragraph(
-            '<font color="#3b82f6">Wardyn</font>',
-            ParagraphStyle("LogoText", parent=S["title"], fontSize=32, spaceAfter=2 * mm)
-        ))
-        el.append(Paragraph(
-            '<font color="#64748b" size="12">AI-Powered Security Testing Platform</font>',
-            ParagraphStyle("LogoSub", parent=S["subtitle"], fontSize=12, spaceAfter=8 * mm)
-        ))
-
-        el.append(Spacer(1, 4 * mm))
-        el.append(Paragraph("VULNERABILITY ASSESSMENT", S["title"]))
-        el.append(Paragraph("&amp; PENETRATION TESTING REPORT", S["title"]))
-        el.append(Spacer(1, 10 * mm))
-        self._divider(el)
-        el.append(Spacer(1, 8 * mm))
-
-        meta = [
-            ["Target", self.report.target_url],
-            ["Report ID", self.report.scan_id],
-            ["Assessment Date", self.report.scan_start[:10]],
-            ["Report Generated", datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")],
-            ["Classification", "CONFIDENTIAL"],
+    def _confidentiality(self, el: list) -> None:
+        paragraphs = [
+            "This report and all accompanying evidence are confidential and were prepared "
+            "solely for the authorized recipient named in the cover page. They contain "
+            "details of security weaknesses that could be used to compromise the target "
+            "application if disclosed to unauthorized parties.",
+            "Authorized use: the recipient may use this document only to assess, remediate "
+            "and manage the reported security issues for the assessed application. Any "
+            " redistribution, publication or use for testing against systems other than "
+            "the authorized target is prohibited.",
+            "Handling: store the report and evidence in access-controlled systems, limit "
+            "distribution to personnel with a need to know, and remove it from records "
+            "when retention is no longer required by policy or regulation.",
+            "Evidence integrity: evidence references and hashes, where recorded, are "
+            "reproduced from the assessment records. The report generator does not create "
+            "or alter evidence and does not claim exploitation that was not recorded.",
         ]
-        for label, value in meta:
-            el.append(Paragraph(f"<b>{label}:</b>  {self._esc(value)}", S["body"]))
+        self._section(
+            el, "3. Confidentiality Statement", *[self._p(p) for p in paragraphs]
+        )
 
-        el.append(Spacer(1, 20 * mm))
-        el.append(Paragraph(
-            "CONFIDENTIAL - This document contains sensitive security findings. "
-            "Distribution is restricted to authorized personnel only.",
-            S["confidential"],
-        ))
-        el.append(PageBreak())
+    # ── 4. Executive summary ───────────────────────────────────────
 
-    # ── 2. Document Control ────────────────────────────────────────
-
-    def _document_control(self, el: list, S: dict) -> None:
-        el.append(Paragraph("Document Control", S["h1"]))
-
-        data = [
-            ["Field", "Details"],
-            ["Document Title", "VAPT Assessment Report"],
-            ["Target Application", self.report.target_url],
-            ["Assessment Type", "Automated + AI-Assisted VAPT"],
-            ["Assessor", "Wardyn v2.0"],
-            ["Classification", "CONFIDENTIAL"],
-            ["Version", "1.0"],
-            ["Scan Start", self.report.scan_start[:19].replace("T", " ")],
-            ["Scan End", self.report.scan_end[:19].replace("T", " ") if self.report.scan_end else "N/A"],
+    def _executive_summary(self, el: list) -> None:
+        overview = C.executive_overview(self.report, self.options)
+        block: list = [
+            self._h2("Assessment objective"),
+            self._p(overview["objective"]),
+            self._h2("Application overview"),
+            self._p(overview["overview"]),
+            self._h2("Overall security observations"),
+            self._p(overview["observations"]),
+            self._h2("Major vulnerabilities and critical business risks"),
         ]
-        el.append(self._styled_table(data, col_widths=[45 * mm, 129 * mm]))
-
-        el.append(Spacer(1, 6 * mm))
-        el.append(Paragraph(
-            "This report is intended solely for the authorized recipient. "
-            "Unauthorized disclosure, copying, or distribution is prohibited. "
-            "Findings must be remediated per the roadmap provided.",
-            S["small"],
-        ))
-        el.append(PageBreak())
-
-    # ── 3. Table of Contents ───────────────────────────────────────
-
-    def _table_of_contents(self, el: list, S: dict) -> None:
-        el.append(Paragraph("Table of Contents", S["h1"]))
-        sections = [
-            "1.  Executive Summary",
-            "2.  Scope &amp; Methodology",
-            "3.  OWASP Top 10 Coverage",
-            "4.  Vulnerability Findings",
-            "5.  AI Pentester Analysis",
-            "6.  Remediation Roadmap",
-            "7.  Compliance Mapping",
-            "8.  Technical Appendix",
-            "9.  Disclaimer",
-        ]
-        for s in sections:
-            el.append(Paragraph(s, S["body"]))
-        el.append(PageBreak())
-
-    # ── 4. Executive Summary ───────────────────────────────────────
-
-    def _executive_summary(self, el: list, S: dict) -> None:
-        el.append(Paragraph("1. Executive Summary", S["h1"]))
-        s = self.report.severity_summary
-        total = len(self.report.vulnerabilities)
-
-        # Risk rating
-        risk = "Informational"
-        if s.critical > 0: risk = "Critical"
-        elif s.high > 0: risk = "High"
-        elif s.medium > 0: risk = "Medium"
-        elif s.low > 0: risk = "Low"
-
-        risk_color = SEV_COLORS.get(risk.lower(), colors.black)
-        el.append(Paragraph(
-            f'<b>Overall Risk Rating:</b> <font color="{risk_color.hexval()}">'
-            f'<b>{risk.upper()}</b></font>', S["body"]
-        ))
-
-        if self.report.ai_analysis and self.report.ai_analysis.summary:
-            el.append(Paragraph(self._esc(self.report.ai_analysis.summary), S["body"]))
+        if self._findings:
+            for v in C.sorted_findings(self._findings)[:8]:
+                c = SEV_COLORS.get(C.sev_of(v), colors.black)
+                block.append(
+                    Paragraph(
+                        f'<font color="{c.hexval()}"><b>[{C.sev_of(v).upper()}]</b></font> '
+                        f"{C.esc(v.name, 120)} — {C.esc(v.url, 90)}",
+                        self._styles["bullet"],
+                    )
+                )
         else:
-            el.append(Paragraph(
-                f"The automated assessment of {self._esc(self.report.target_url)} "
-                f"identified {total} findings across "
-                f"{len(self.report.crawl_result.discovered_urls) if self.report.crawl_result else 0} pages.",
-                S["body"],
-            ))
-
-        # Severity breakdown table
-        el.append(Paragraph("<b>Findings Summary</b>", S["h3"]))
-        sev_data = [
-            ["Severity", "Count", "CVSS Range", "Remediation Window"],
-            ["Critical", str(s.critical), "9.0 - 10.0", "Immediate (24-48h)"],
-            ["High", str(s.high), "7.0 - 8.9", "Urgent (1-2 weeks)"],
-            ["Medium", str(s.medium), "4.0 - 6.9", "Short-term (30 days)"],
-            ["Low", str(s.low), "0.1 - 3.9", "Planned (90 days)"],
-            ["Informational", str(s.info), "0.0", "Best effort"],
-            ["Total", str(total), "", ""],
+            block.append(self._p("No findings were recorded for this assessment."))
+        block += [
+            self._h2("Important remediation recommendations"),
+            self._p(overview["recommendations"]),
+            self._h2("Overall security posture"),
+            self._p(overview["posture_text"]),
+            self._spacer(3),
+            severity_chart(
+                {
+                    sev: sum(1 for v in self._findings if C.sev_of(v) == sev)
+                    for sev in SEV_ORDER
+                }
+            ),
+            self._small("Figure 1 — Severity distribution from recorded findings."),
         ]
-        t = self._styled_table(sev_data, col_widths=[30 * mm, 20 * mm, 35 * mm, 89 * mm])
-        # Color severity cells
-        sev_styles = []
-        for i, sev in enumerate(["critical", "high", "medium", "low", "info"], 1):
-            sev_styles.append(("TEXTCOLOR", (0, i), (0, i), SEV_COLORS.get(sev, colors.black)))
-            sev_styles.append(("FONTNAME", (0, i), (0, i), "Helvetica-Bold"))
-        sev_styles.append(("FONTNAME", (0, -1), (-1, -1), "Helvetica-Bold"))
-        sev_styles.append(("BACKGROUND", (0, -1), (-1, -1), colors.HexColor("#e9ecef")))
-        t.setStyle(TableStyle(t._argW and [] or sev_styles))  # merge styles
-        el.append(t)
+        self._section(el, "4. Executive Summary", *block)
 
-        # Top findings
-        if total > 0:
-            el.append(Spacer(1, 4 * mm))
-            el.append(Paragraph("<b>Critical / High Findings</b>", S["h3"]))
-            top_vulns = [v for v in self._sorted_vulns() if v.severity in ("critical", "high")]
-            if top_vulns:
-                for v in top_vulns[:5]:
-                    c = SEV_COLORS.get(v.severity, colors.black)
-                    el.append(Paragraph(
-                        f'<font color="{c.hexval()}">[{v.severity.upper()}]</font> '
-                        f'<b>{self._esc(v.name)}</b> - {self._esc(v.url, 80)}',
-                        S["bullet"],
-                    ))
-            else:
-                el.append(Paragraph("No critical or high severity findings.", S["body"]))
+    # ── 5. Scope ────────────────────────────────────────────────────
 
-        el.append(PageBreak())
+    def _scope(self, el: list) -> None:
+        cr = self.report.crawl_result
+        period = (
+            self.options.assessment_period
+            or self.report.assessment_period
+            or (
+                self.report.scan_start[:19].replace("T", " ")
+                + (
+                    f" – {self.report.scan_end[:19].replace('T', ' ')}"
+                    if self.report.scan_end
+                    else " – not recorded"
+                )
+            )
+        )
+        rows = [
+            ["Target application", C.esc(self.report.target_url)],
+            [
+                "Application name",
+                C.available(
+                    self.options.application_name or self.report.application_name
+                ),
+            ],
+            ["Assessment environment", C.available(self.report.testing_environment)],
+            ["Testing period", C.esc(period)],
+            [
+                "Application roles tested",
+                (
+                    ", ".join(self.report.roles_tested)
+                    if self.report.roles_tested
+                    else C.NOT_RECORDED
+                ),
+            ],
+            [
+                "Authorization context",
+                "Scan authorization attestation is tracked in the assessment records; "
+                "the report generator does not assert authorization beyond that record.",
+            ],
+            [
+                "Excluded components",
+                (
+                    ", ".join(self.report.excluded_components)
+                    if self.report.excluded_components
+                    else C.NOT_RECORDED
+                ),
+            ],
+        ]
+        block: list = [
+            self._kv_table(
+                [(k, v) for k, v in rows], widths=[48 * mm, CONTENT_W - 48 * mm]
+            )
+        ]
+        block.append(self._h2("In-scope URLs and assets"))
+        if cr and cr.discovered_urls:
+            block.append(
+                self._p(
+                    f"{len(cr.discovered_urls)} URLs were discovered during the assessment. "
+                    f"The first 25 are listed below."
+                )
+            )
+            for url in cr.discovered_urls[:25]:
+                block.append(Paragraph(C.esc(url, 180), self._styles["code"]))
+        else:
+            block.append(
+                self._p("No discovered URL inventory was recorded for this assessment.")
+            )
+        block.append(self._h2("Assessment limitations"))
+        for text in [
+            "Automated scanning does not replace manual testing of business logic or multi-step flows.",
+            "Stored and second-order vulnerabilities may not be observable in automated responses.",
+            "Authenticated coverage is limited to the roles and credentials recorded for the assessment.",
+            "Scanner payloads may be blocked by protective controls, which can cause false negatives.",
+            "Findings with no supporting response evidence remain unverified until manually retested.",
+        ]:
+            block.append(self._bullet(text))
+        self._section(el, "5. Assessment Scope", *block)
 
-    # ── 5. Scope & Methodology ─────────────────────────────────────
+    # ── 6. Methodology ─────────────────────────────────────────────
 
-    def _scope_methodology(self, el: list, S: dict) -> None:
-        el.append(Paragraph("2. Scope &amp; Methodology", S["h1"]))
-
-        el.append(Paragraph("<b>2.1 Target Scope</b>", S["h2"]))
-        el.append(Paragraph(f"Target URL: {self._esc(self.report.target_url)}", S["body"]))
+    def _methodology(self, el: list) -> None:
+        categories = C.methodology_categories([v for v in self._findings])
+        scanners = sorted(
+            {(v.scanner or "unspecified scanner") for v in self._findings}
+        )
+        tools = [["Tool / component", "Evidence in records", "Use"]]
         if self.report.crawl_result:
-            cr = self.report.crawl_result
-            el.append(Paragraph(
-                f"Pages Discovered: {len(cr.discovered_urls)} | "
-                f"Forms: {len(cr.forms)} | "
-                f"Endpoints: {len(cr.endpoints)} | "
-                f"Scan Duration: {cr.crawl_duration_seconds}s",
-                S["body"],
-            ))
-
-        el.append(Paragraph("<b>2.2 Assessment Methodology</b>", S["h2"]))
-        methodology = [
-            "Automated crawling with JavaScript rendering fallback (Playwright)",
-            "13 specialized security scanners covering OWASP Top 10",
-            "External tool integration (nmap, nuclei, curl) in safe mode",
-            "AI-powered analysis with attacker-mindset simulation",
-            "WAF/CDN detection and technology fingerprinting",
-            "OWASP Top 10 (2021) and CWE vulnerability classification",
-            "CVSS v3.1 severity scoring",
+            tools.append(
+                ["Crawler", "Crawl result recorded", "Endpoint and form discovery"]
+            )
+        for scanner in scanners:
+            tools.append(
+                [
+                    C.esc(scanner, 60),
+                    "Scanner attribution on findings",
+                    "Automated detection",
+                ]
+            )
+        if self.report.ai_analysis:
+            tools.append(
+                [
+                    "AI analysis",
+                    "AI analysis record present",
+                    "Correlation and narrative support (unverified)",
+                ]
+            )
+        if len(tools) == 1:
+            tools.append(
+                [C.NOT_RECORDED, "No tool attribution recorded", C.NOT_RECORDED]
+            )
+        block: list = [
+            self._p(
+                "The categories below are listed only where the recorded scanner categories "
+                "support them. Reference standards describe the testing approach; they do not "
+                "imply certification or full standards conformance."
+            ),
+            self._h2("Testing categories supported by records"),
         ]
-        for m in methodology:
-            el.append(Paragraph(f"&bull; {m}", S["bullet"]))
-
-        el.append(Paragraph("<b>2.3 Tools Used</b>", S["h2"]))
-        tools = [
-            ["Tool", "Purpose", "Mode"],
-            ["Wardyn Scanner", "XSS, SQLi, CSRF, SSRF, IDOR, etc.", "Safe payloads"],
-            ["Wardyn Crawler", "Endpoint discovery, form extraction", "BFS + Playwright"],
-            ["nmap", "Port/service discovery", "Non-aggressive (-T3)"],
-            ["nuclei", "Known CVE detection", "Safe templates only"],
-            ["curl", "HTTP method + SSL analysis", "Read-only probes"],
-            ["AI Agent", "Risk analysis, attack narrative", "Claude API / rule-based"],
+        block += [self._bullet(C.esc(c)) for c in categories]
+        block += [
+            self._h2("Referenced standards"),
+            self._bullet(
+                "OWASP Web Security Testing Guide (WSTG) — testing workflow reference"
+            ),
+            self._bullet(
+                "OWASP Application Security Verification Standard (ASVS) — control reference"
+            ),
+            self._bullet("OWASP Top 10 — risk category reference"),
+            self._bullet("MITRE CWE — weakness classification reference"),
+            self._h2("Tools and components evidenced by the assessment records"),
+            self._table(tools, [58 * mm, 62 * mm, CONTENT_W - 120 * mm]),
         ]
-        el.append(self._styled_table(tools, col_widths=[38 * mm, 80 * mm, 56 * mm]))
+        self._section(el, "6. Methodology", *block)
 
-        el.append(Paragraph("<b>2.4 Limitations</b>", S["h2"]))
-        limitations = [
-            "Automated scanning cannot detect business logic vulnerabilities",
-            "Stored XSS and second-order injection require manual validation",
-            "Authenticated testing requires valid credentials provided by the client",
-            "WAF/CDN may block some scanner payloads, causing false negatives",
-            "JavaScript-heavy SPAs may have unreachable endpoints",
+    # ── 7. Risk rating methodology ─────────────────────────────────
+
+    def _risk_methodology(self, el: list) -> None:
+        versions = sorted(
+            {
+                C.cvss_version(v.cvss_vector)
+                for v in self._findings
+                if C.cvss_version(v.cvss_vector)
+            }
+        )
+        version_text = (
+            ", ".join(f"v{v}" for v in versions) if versions else "none recorded"
+        )
+        definitions = [
+            [
+                "Severity",
+                "Definition used in this report",
+                "Suggested remediation window",
+            ],
+            [
+                "Critical",
+                "Direct, low-effort compromise with major impact",
+                "Immediate (24–48 hours)",
+            ],
+            [
+                "High",
+                "Serious weakness with meaningful impact or prerequisites",
+                "Urgent (1–2 weeks)",
+            ],
+            [
+                "Medium",
+                "Important weakness with limited reach or impact",
+                "Short-term (30 days)",
+            ],
+            ["Low", "Limited-impact weakness or hardening gap", "Planned (90 days)"],
+            [
+                "Informational",
+                "Observation without demonstrated security impact",
+                "Best effort",
+            ],
         ]
-        for lim in limitations:
-            el.append(Paragraph(f"&bull; {lim}", S["bullet"]))
-        el.append(PageBreak())
-
-    # ── 6. OWASP Coverage ──────────────────────────────────────────
-
-    def _owasp_coverage(self, el: list, S: dict) -> None:
-        el.append(Paragraph("3. OWASP Top 10 (2021) Coverage", S["h1"]))
-        el.append(Paragraph(
-            "The following matrix shows which OWASP Top 10 categories were "
-            "tested and whether findings were identified in each.",
-            S["body"],
-        ))
-
-        owasp_counts: Counter = Counter()
-        for v in self.report.vulnerabilities:
-            if v.owasp_category:
-                owasp_counts[v.owasp_category] += 1
-
-        owasp_categories = [
-            "A01:2021 - Broken Access Control",
-            "A02:2021 - Cryptographic Failures",
-            "A03:2021 - Injection",
-            "A04:2021 - Insecure Design",
-            "A05:2021 - Security Misconfiguration",
-            "A06:2021 - Vulnerable and Outdated Components",
-            "A07:2021 - Identification and Authentication Failures",
-            "A08:2021 - Software and Data Integrity Failures",
-            "A09:2021 - Security Logging and Monitoring Failures",
-            "A10:2021 - Server-Side Request Forgery",
+        table = self._table(definitions, [30 * mm, 84 * mm, CONTENT_W - 114 * mm])
+        block = [
+            self._p(
+                "Severity labels are reproduced from the assessment records. Where a CVSS "
+                "vector is present, its version is shown with the score. This report does not "
+                "generate new CVSS scores; findings without a recorded vector are marked as "
+                "requiring assessment."
+            ),
+            self._p(
+                f"CVSS versions present in the recorded vectors: {C.esc(version_text)}. "
+                "CVSS v4.0 vectors are displayed when supplied; otherwise the recorded version "
+                "(commonly v3.1) is displayed verbatim."
+            ),
+            table,
+            self._h2("Confidence and validation"),
+            self._bullet(
+                "High confidence — strong automated signal, possibly with response evidence; manual validation is recorded only when present."
+            ),
+            self._bullet(
+                "Medium confidence — moderate automated signal; treat as unverified until retested."
+            ),
+            self._bullet(
+                "Low confidence — weak or heuristic signal; validate before acting on it."
+            ),
+            self._h2("Scoring rationale"),
+            self._p(
+                "The base scores recorded by the scanning engine are severity-derived and have "
+                "not been independently recalculated with a validated CVSS calculator. Each "
+                "finding repeats the exact recorded vector so a qualified assessor can verify "
+                "or recalculate it."
+            ),
         ]
+        self._section(el, "7. Risk Rating Methodology", *block)
 
-        data = [["OWASP Category", "Tested", "Findings"]]
-        for cat in owasp_categories:
-            count = owasp_counts.get(cat, 0)
-            tested = "Yes" if count > 0 or any(
-                cat.split(" - ")[1].lower()[:6] in s.lower()
-                for s in ["Access Control", "Injection", "Misconfiguration",
-                          "Authentication", "SSRF", "Cryptographic"]
-                if s.lower()[:6] in cat.lower()
-            ) else "Partial"
-            findings = str(count) if count > 0 else "-"
-            data.append([cat, tested, findings])
+    # ── 8. Dashboard ───────────────────────────────────────────────
 
-        el.append(self._styled_table(data, col_widths=[100 * mm, 30 * mm, 44 * mm]))
-        el.append(PageBreak())
+    def _dashboard(self, el: list) -> None:
+        counts = {
+            sev: sum(1 for v in self._findings if C.sev_of(v) == sev)
+            for sev in SEV_ORDER
+        }
+        statuses = C.status_counts(self._findings)
+        confirmed = sum(
+            1
+            for v in self._findings
+            if C.confidence_label(v) == "high"
+            and (v.evidence or v.raw_response_snippet)
+        )
+        needs_validation = sum(
+            1
+            for v in self._findings
+            if C.confidence_label(v) != "high" or not v.validation_status
+        )
+        kpi = [
+            ["Metric", "Value", "Basis"],
+            [
+                "Total findings",
+                str(len(self._findings)),
+                "Findings included in this report",
+            ],
+            ["Critical", str(counts["critical"]), "Recorded severity"],
+            ["High", str(counts["high"]), "Recorded severity"],
+            ["Medium", str(counts["medium"]), "Recorded severity"],
+            ["Low", str(counts["low"]), "Recorded severity"],
+            ["Informational", str(counts["info"]), "Recorded severity"],
+            ["Confirmed", str(confirmed), "High confidence with response evidence"],
+            [
+                "False positives",
+                "Not tracked",
+                "No false-positive flag in assessment records",
+            ],
+            [
+                "Requiring validation",
+                str(needs_validation),
+                "No manual validation status recorded",
+            ],
+            [
+                "Fixed",
+                str(statuses.get("fixed", 0) + statuses.get("closed", 0)),
+                "Recorded remediation status",
+            ],
+            ["Open", str(statuses.get("open", 0)), "Recorded remediation status"],
+            [
+                "Risk accepted",
+                str(statuses.get("risk-accepted", 0)),
+                "Recorded remediation status",
+            ],
+        ]
+        risk_rows = [(C.sev_of(v), C.confidence_label(v)) for v in self._findings]
+        risk_counter = Counter(risk_rows)
+        block = [
+            self._p(
+                "All figures below are computed from the findings included in this report."
+            ),
+            self._table(kpi, [56 * mm, 28 * mm, CONTENT_W - 84 * mm]),
+            self._spacer(3),
+            severity_chart(counts),
+            self._small("Figure 2 — Severity distribution."),
+            category_chart(
+                Counter((v.category or "Uncategorized") for v in self._findings)
+            ),
+            self._small("Figure 3 — Finding categories."),
+            remediation_chart(statuses),
+            self._small("Figure 4 — Remediation progress."),
+            risk_distribution_chart(list(risk_counter.items())),
+            self._small(
+                "Figure 5 — Risk distribution by recorded severity and confidence."
+            ),
+        ]
+        self._section(el, "8. Vulnerability Dashboard", *block)
 
-    # ── 7. Vulnerability Findings ──────────────────────────────────
+    # ── 9. Summary table ───────────────────────────────────────────
 
-    def _vulnerability_findings(self, el: list, S: dict) -> None:
-        el.append(Paragraph("4. Vulnerability Findings", S["h1"]))
+    def _summary_table(self, el: list) -> None:
+        rows = [
+            [
+                "Finding ID",
+                "Vulnerability",
+                "Affected asset",
+                "Severity",
+                "CVSS",
+                "Status",
+            ]
+        ]
+        for v in C.sorted_findings(self._findings):
+            score, _ = C.cvss_display(v)
+            rows.append(
+                [
+                    C.esc(v.vuln_id),
+                    C.esc(v.name, 90),
+                    C.esc(v.url, 90),
+                    C.sev_of(v).upper(),
+                    C.esc(score, 40),
+                    C.esc((v.remediation_status or "open").replace("-", " ").title()),
+                ]
+            )
+        if len(rows) == 1:
+            rows.append(["—", "No findings recorded", "—", "—", "—", "—"])
+        widths = [20 * mm, 42 * mm, 38 * mm, 18 * mm, 20 * mm, CONTENT_W - 138 * mm]
+        self._section(
+            el,
+            "9. Vulnerability Summary",
+            self._p(f"{len(self._findings)} finding(s) included in this report."),
+            self._table(rows, widths, font_size=7.6),
+        )
 
-        if not self.report.vulnerabilities:
-            el.append(Paragraph("No vulnerabilities were identified during this assessment.", S["body"]))
+    # ── 10. Detailed findings ──────────────────────────────────────
+
+    def _findings_section(self, el: list) -> None:
+        el.append(self._h1("10. Detailed Vulnerability Findings"))
+        if not self._findings:
+            el.append(self._p("No findings were included in this report."))
             el.append(PageBreak())
             return
-
-        for idx, v in enumerate(self._sorted_vulns(), 1):
-            sev_color = SEV_COLORS.get(v.severity, colors.black)
-            sev_bg = SEV_BG.get(v.severity, colors.white)
-
-            # Finding header with severity badge
-            el.append(Paragraph(
-                f'<b>Finding {idx}:</b> '
-                f'<font color="{sev_color.hexval()}">[{v.severity.upper()}]</font> '
-                f'<b>{self._esc(v.name)}</b>',
-                S["h2"],
-            ))
-
-            # Metadata table
+        for idx, v in enumerate(C.sorted_findings(self._findings), 1):
+            el.append(
+                KeepTogether(
+                    [
+                        severity_badge_table(
+                            C.sev_of(v), f"  V-{idx:02d}  {C.esc(v.name, 110)}"
+                        ),
+                        self._spacer(2),
+                    ]
+                )
+            )
+            score, vector = C.cvss_display(v)
             meta = [
                 ["Property", "Value"],
-                ["Affected URL", self._esc(v.url, 120)],
-                ["HTTP Method", v.method],
-                ["Severity", v.severity.upper()],
-                ["CVSS v3.1 Score", f"{v.cvss_score} ({v.cvss_vector})" if v.cvss_score else "N/A"],
-                ["OWASP Category", v.owasp_category or "N/A"],
-                ["CWE", v.cwe_id or "N/A"],
-                ["Confidence", v.confidence.capitalize()],
-                ["Scanner", v.scanner],
+                ["Finding ID", C.esc(v.vuln_id)],
+                ["Vulnerability title", C.esc(v.name)],
+                ["Severity", C.sev_of(v).upper()],
+                ["CVSS score / version", C.esc(score)],
+                ["CVSS vector", C.esc(vector)],
+                ["CVSS scoring rationale", C.esc(C.cvss_rationale(v))],
+                ["Confidence level", C.confidence_label(v).upper()],
+                ["Validation status", C.validation_label(v)],
+                ["CWE ID", C.available(v.cwe_id)],
+                ["OWASP category", C.available(v.owasp_category)],
+                ["Affected hostname", C.esc(self._hostname(v.url))],
+                ["Affected URL", C.esc(v.url, 240)],
+                ["HTTP method", C.available(v.method)],
+                ["Affected parameter", C.available(v.parameter)],
+                ["Application role", C.available(", ".join(self.report.roles_tested))],
+                ["Detection source", C.available(v.scanner)],
+                ["First detected", C.available(v.first_detected)],
+                [
+                    "Remediation status",
+                    C.esc((v.remediation_status or "open").replace("-", " ").title()),
+                ],
             ]
-            if v.parameter:
-                meta.append(["Parameter", self._esc(v.parameter)])
-            el.append(self._styled_table(meta, col_widths=[40 * mm, 134 * mm]))
+            el.append(self._table(meta, [45 * mm, CONTENT_W - 45 * mm], font_size=7.8))
 
-            # Description
-            if v.description:
-                # Split off attacker perspective if present
-                desc_parts = v.description.split("--- ATTACKER PERSPECTIVE ---")
-                el.append(Paragraph("<b>Description</b>", S["h3"]))
-                el.append(Paragraph(self._esc(desc_parts[0].strip(), 600), S["body"]))
+            el.append(self._h3("A. Description"))
+            desc = v.description or "No description was recorded for this finding."
+            el.append(
+                self._p(
+                    C.redact(
+                        desc.split("--- ATTACKER PERSPECTIVE ---")[0].strip(), 1800
+                    )
+                )
+            )
+            if "--- ATTACKER PERSPECTIVE ---" in desc:
+                attacker = desc.split("--- ATTACKER PERSPECTIVE ---", 1)[1].strip()
+                el.append(self._h3("Attacker perspective (recorded narrative)"))
+                el.append(self._p(C.redact(attacker, 900)))
 
-                if len(desc_parts) > 1:
-                    el.append(Paragraph("<b>Attacker Perspective</b>", S["h3"]))
-                    el.append(Paragraph(
-                        f"<i>{self._esc(desc_parts[1].strip(), 500)}</i>", S["small"]
-                    ))
+            el.append(self._h3("B. Technical Details"))
+            for line in C.technical_details(v):
+                el.append(self._bullet(C.esc(line, 700)))
 
-            # Proof of Concept
-            if v.payload or v.evidence:
-                el.append(Paragraph("<b>Proof of Concept (Safe)</b>", S["h3"]))
-                if v.payload:
-                    el.append(Paragraph(f"Payload: {self._esc(v.payload, 200)}", S["code"]))
-                if v.evidence:
-                    el.append(Paragraph(f"Evidence: {self._esc(v.evidence, 300)}", S["code"]))
+            el.append(self._h3("C. Proof of Concept (sanitized)"))
+            el.append(
+                self._small(
+                    "Authorized validation context only. Parameters and values are "
+                    "redacted where they may contain credentials or tokens."
+                )
+            )
+            evidences = self._evidence.get(v.vuln_id, [])
+            poc_rows = [["Element", "Sanitized excerpt"]]
+            if v.payload:
+                poc_rows.append(["Validation payload", C.redact(v.payload, 600)])
+            for item in evidences:
+                poc_rows.append(
+                    [f"{item.ref} — {item.description}", C.esc(item.text, 700)]
+                )
+            if len(poc_rows) == 1:
+                poc_rows.append(
+                    [
+                        C.NOT_RECORDED,
+                        "No request/response excerpt was recorded for this finding.",
+                    ]
+                )
+            el.append(
+                self._table(poc_rows, [45 * mm, CONTENT_W - 45 * mm], font_size=7.6)
+            )
 
-            # Impact
-            if v.impact:
-                el.append(Paragraph("<b>Impact</b>", S["h3"]))
-                el.append(Paragraph(self._esc(v.impact, 400), S["body"]))
+            el.append(self._h3("D. Evidence and Screenshots"))
+            if evidences:
+                e_rows = [["Evidence ID", "Description", "Timestamp", "SHA-256"]]
+                for item in evidences:
+                    e_rows.append(
+                        [
+                            C.esc(item.ref),
+                            C.esc(item.description, 90),
+                            C.esc(item.timestamp, 40),
+                            C.esc(item.sha256, 32),
+                        ]
+                    )
+                el.append(
+                    self._table(
+                        e_rows,
+                        [32 * mm, 62 * mm, 38 * mm, CONTENT_W - 132 * mm],
+                        font_size=7.2,
+                    )
+                )
+                for item in evidences:
+                    if item.image_path and item.image_path.is_file():
+                        self._figure_no += 1
+                        screenshot = Image(str(item.image_path))
+                        max_w, max_h = CONTENT_W, 70 * mm
+                        scale = min(
+                            max_w / screenshot.imageWidth,
+                            max_h / screenshot.imageHeight,
+                            1.0,
+                        )
+                        screenshot.drawWidth = screenshot.imageWidth * scale
+                        screenshot.drawHeight = screenshot.imageHeight * scale
+                        el.append(
+                            KeepTogether(
+                                [
+                                    screenshot,
+                                    Paragraph(
+                                        f"Figure {self._figure_no} — Evidence {item.ref} for finding "
+                                        f"{v.vuln_id} ({C.esc(item.description, 60)}).",
+                                        self._styles["caption"],
+                                    ),
+                                ]
+                            )
+                        )
+            else:
+                el.append(
+                    self._p(
+                        "No evidence was attached to this finding in the assessment records. "
+                        "No screenshot or proof of exploitation is presented."
+                    )
+                )
 
-            # Remediation
+            el.append(self._h3("E. Technical Impact"))
+            el.append(
+                self._p(
+                    C.redact(
+                        v.impact
+                        or "Technical impact was not recorded for this finding.",
+                        900,
+                    )
+                )
+            )
+
+            el.append(self._h3("F. Business Impact"))
+            el.append(self._p(C.business_impact(v)))
+
+            el.append(self._h3("G. Root Cause"))
+            el.append(self._p(C.root_cause(v)))
+
+            el.append(self._h3("H. Remediation Recommendations"))
             if v.recommendation:
-                el.append(Paragraph("<b>Remediation</b>", S["h3"]))
                 for line in v.recommendation.split("\n"):
                     line = line.strip()
                     if line:
-                        el.append(Paragraph(self._esc(line, 300), S["bullet"]))
+                        el.append(self._bullet(C.redact(line, 500)))
+            else:
+                el.append(
+                    self._p(
+                        "No specific remediation was recorded. Restrict access to the "
+                        "affected functionality where practical and have a qualified "
+                        "engineer determine and implement the appropriate control."
+                    )
+                )
+            el.append(
+                self._bullet(
+                    "Permanent fix: implement the recorded recommendation and add a "
+                    "regression test in the affected code path."
+                )
+            )
+            el.append(
+                self._bullet(
+                    "Recommended controls: validate input at trust boundaries, apply "
+                    "context-aware output encoding, and enforce authorization on every "
+                    "request that accesses or changes application state."
+                )
+            )
+            el.append(
+                self._bullet(
+                    "Configuration: remove verbose diagnostics in production, retain "
+                    "security headers, and keep frameworks and dependencies patched."
+                )
+            )
 
+            el.append(self._h3("I. Developer Guidance"))
+            framework, example = C.developer_guidance(v, self.report)
+            el.append(
+                self._small(
+                    f"Technology basis: {C.esc(framework)}. "
+                    "Code below is illustrative and must be adapted to the actual framework."
+                )
+            )
+            el.append(Paragraph(C.esc(example), self._styles["code"]))
+
+            el.append(self._h3("J. Retest Recommendations"))
+            for text in [
+                f"Verify that {C.esc(v.name, 100)} is no longer reproducible on {C.esc(v.url, 100)} "
+                f"using the recorded method {C.esc(v.method)} and parameter {C.esc(v.parameter or 'n/a')}.",
+                "Expected secure behavior: the original payload must be rejected, encoded or ignored, "
+                "and the application must continue to enforce the relevant authorization control.",
+                "Regression test: add an automated test that replays the sanitized request and asserts "
+                "the secure response; include negative and authenticated-role cases where applicable.",
+                "Evidence required for closure: sanitized request/response, retest date, tester identity "
+                "and a recorded retest result of Pass. Findings are not marked fixed without this evidence.",
+            ]:
+                el.append(self._bullet(text))
             self._divider(el)
-            el.append(Spacer(1, 3 * mm))
-
+            el.append(self._spacer(3))
         el.append(PageBreak())
 
-    # ── 8. AI Analysis ─────────────────────────────────────────────
+    # ── 11. Roadmap ────────────────────────────────────────────────
 
-    def _ai_analysis_section(self, el: list, S: dict) -> None:
-        ai = self.report.ai_analysis
-        if not ai:
-            return
-
-        el.append(Paragraph("5. AI Pentester Analysis", S["h1"]))
-
-        if ai.risk_rating:
-            c = SEV_COLORS.get(ai.risk_rating.lower(), BRAND_DARK)
-            el.append(Paragraph(
-                f'<b>Overall Risk:</b> <font color="{c.hexval()}"><b>'
-                f'{ai.risk_rating.upper()}</b></font>', S["body"]
-            ))
-
-        if ai.summary:
-            el.append(Paragraph(self._esc(ai.summary), S["body"]))
-
-        if ai.attacker_narrative:
-            el.append(Paragraph("<b>5.1 Attacker Narrative</b>", S["h2"]))
-            el.append(Paragraph(
-                f"<i>{self._esc(ai.attacker_narrative, 800)}</i>", S["body"]
-            ))
-
-        if ai.attack_chains:
-            el.append(Paragraph("<b>5.2 Attack Chains</b>", S["h2"]))
-            for chain in ai.attack_chains:
-                el.append(Paragraph(f"&bull; {self._esc(chain, 300)}", S["bullet"]))
-
-        if ai.quick_wins:
-            el.append(Paragraph("<b>5.3 Quick Wins</b>", S["h2"]))
-            for win in ai.quick_wins:
-                el.append(Paragraph(f"&bull; {self._esc(win)}", S["bullet"]))
-
-        if ai.missed_attack_surfaces:
-            el.append(Paragraph("<b>5.4 Potential Missed Attack Surfaces</b>", S["h2"]))
-            for surface in ai.missed_attack_surfaces:
-                el.append(Paragraph(f"&bull; {self._esc(surface)}", S["bullet"]))
-
-        if ai.suggested_next_tests:
-            el.append(Paragraph("<b>5.5 Recommended Manual Tests</b>", S["h2"]))
-            for test in ai.suggested_next_tests:
-                el.append(Paragraph(f"&bull; {self._esc(test)}", S["bullet"]))
-
-        if ai.payload_ideas:
-            el.append(Paragraph("<b>5.6 Safe PoC Payload Ideas</b>", S["h2"]))
-            for p in ai.payload_ideas:
-                el.append(Paragraph(self._esc(p), S["code"]))
-
-        el.append(PageBreak())
-
-    # ── 9. Remediation Roadmap ─────────────────────────────────────
-
-    def _remediation_roadmap(self, el: list, S: dict) -> None:
-        el.append(Paragraph("6. Remediation Roadmap", S["h1"]))
-        el.append(Paragraph(
-            "Findings are grouped by priority to guide remediation efforts.",
-            S["body"],
-        ))
-
-        groups = {
-            "Immediate (24-48 hours)": [v for v in self._sorted_vulns() if v.severity == "critical"],
-            "Urgent (1-2 weeks)": [v for v in self._sorted_vulns() if v.severity == "high"],
-            "Short-term (30 days)": [v for v in self._sorted_vulns() if v.severity == "medium"],
-            "Planned (90 days)": [v for v in self._sorted_vulns() if v.severity in ("low", "info")],
+    def _roadmap(self, el: list) -> None:
+        priority = {
+            "critical": "P0",
+            "high": "P1",
+            "medium": "P2",
+            "low": "P3",
+            "info": "P4",
         }
-
-        for timeline, vulns in groups.items():
-            if not vulns:
-                continue
-            el.append(Paragraph(f"<b>{timeline}</b> ({len(vulns)} findings)", S["h2"]))
-            data = [["Finding", "CVSS", "Remediation"]]
-            for v in vulns:
-                rec_short = (v.recommendation or "See finding details").split("\n")[0][:80]
-                data.append([
-                    self._esc(v.name, 50),
-                    str(v.cvss_score),
-                    self._esc(rec_short),
-                ])
-            el.append(self._styled_table(data, col_widths=[60 * mm, 18 * mm, 96 * mm]))
-            el.append(Spacer(1, 4 * mm))
-
-        el.append(PageBreak())
-
-    # ── 10. Compliance Mapping ─────────────────────────────────────
-
-    def _compliance_mapping(self, el: list, S: dict) -> None:
-        el.append(Paragraph("7. Compliance Mapping", S["h1"]))
-        el.append(Paragraph(
-            "Findings are mapped to relevant compliance frameworks to assist "
-            "with regulatory requirements and audit preparation.",
-            S["body"],
-        ))
-
-        owasp_cats = set()
-        for v in self.report.vulnerabilities:
-            if v.owasp_category:
-                owasp_cats.add(v.owasp_category)
-
-        if not owasp_cats:
-            el.append(Paragraph("No compliance-mapped findings.", S["body"]))
-            el.append(PageBreak())
-            return
-
-        data = [["OWASP Category", "PCI DSS 4.0", "SOC 2", "GDPR", "ISO 27001"]]
-        for cat in sorted(owasp_cats):
-            mapping = COMPLIANCE_MAP.get(cat, {})
-            data.append([
-                cat,
-                mapping.get("PCI DSS 4.0", "-"),
-                mapping.get("SOC 2", "-"),
-                mapping.get("GDPR", "-"),
-                mapping.get("ISO 27001", "-"),
-            ])
-        el.append(self._styled_table(data, col_widths=[56 * mm, 30 * mm, 30 * mm, 28 * mm, 30 * mm]))
-        el.append(PageBreak())
-
-    # ── 11. Technical Appendix ─────────────────────────────────────
-
-    def _technical_appendix(self, el: list, S: dict) -> None:
-        el.append(Paragraph("8. Technical Appendix", S["h1"]))
-
-        if self.report.crawl_result:
-            cr = self.report.crawl_result
-            el.append(Paragraph("<b>8.1 Crawl Statistics</b>", S["h2"]))
-            stats = [
-                ["Metric", "Value"],
-                ["Pages Discovered", str(len(cr.discovered_urls))],
-                ["Endpoints", str(len(cr.endpoints))],
-                ["Forms Detected", str(len(cr.forms))],
-                ["Login Forms", str(sum(1 for f in cr.forms if f.is_login_form))],
-                ["File Upload Forms", str(sum(1 for f in cr.forms if f.is_file_upload))],
-                ["External URLs", str(len(cr.external_urls))],
-                ["Emails Found", str(len(cr.emails))],
-                ["Crawl Duration", f"{cr.crawl_duration_seconds}s"],
+        rows = [
+            [
+                "Finding ID",
+                "Severity",
+                "Recommended action",
+                "Owner",
+                "Priority",
+                "Target",
+                "Ticket",
+                "Status",
             ]
-            el.append(self._styled_table(stats, col_widths=[60 * mm, 114 * mm]))
+        ]
+        for v in C.sorted_findings(self._findings):
+            action = (v.recommendation or "See detailed finding").split("\n")[0].strip()
+            rows.append(
+                [
+                    C.esc(v.vuln_id),
+                    C.sev_of(v).upper(),
+                    C.esc(action, 140),
+                    C.available(v.assigned_owner),
+                    priority.get(C.sev_of(v), "P4"),
+                    C.available(v.target_date),
+                    C.available(v.ticket_reference),
+                    C.esc((v.remediation_status or "open").replace("-", " ").title()),
+                ]
+            )
+        if len(rows) == 1:
+            rows.append(["—", "—", "No findings to remediate", "—", "—", "—", "—", "—"])
+        widths = [
+            20 * mm,
+            18 * mm,
+            50 * mm,
+            20 * mm,
+            12 * mm,
+            18 * mm,
+            16 * mm,
+            CONTENT_W - 154 * mm,
+        ]
+        self._section(
+            el,
+            "11. Remediation Roadmap",
+            self._p(
+                "Owners, target dates and ticket references are shown only when they "
+                "were recorded. Default status is Open; no finding is treated as fixed "
+                "without a recorded retest."
+            ),
+            self._table(rows, widths, font_size=7.1),
+        )
 
-            el.append(Paragraph("<b>8.2 Discovered URLs</b>", S["h2"]))
-            for url in cr.discovered_urls[:30]:
-                el.append(Paragraph(self._esc(url), S["code"]))
+    # ── 12. Retesting ──────────────────────────────────────────────
 
-        if self.report.errors:
-            el.append(Paragraph("<b>8.3 Scan Errors &amp; Warnings</b>", S["h2"]))
-            for err in self.report.errors:
-                el.append(Paragraph(f"&bull; {self._esc(err, 200)}", S["small"]))
+    def _retesting(self, el: list) -> None:
+        rows = [
+            [
+                "Finding",
+                "Original evidence",
+                "Remediated",
+                "Retested",
+                "Result",
+                "Evidence",
+                "Remaining risk",
+                "Closure",
+            ]
+        ]
+        recorded = 0
+        for v in C.sorted_findings(self._findings):
+            record = C.retest_for(self.report, v)
+            if record:
+                recorded += 1
+                rows.append(
+                    [
+                        C.esc(v.vuln_id),
+                        C.available(record.original_evidence_ref),
+                        C.available(record.remediation_date),
+                        C.available(record.retest_date),
+                        C.esc(record.result.replace("-", " ").title()),
+                        C.available(record.evidence_ref),
+                        C.available(record.remaining_risk),
+                        C.esc(record.closure_status.replace("-", " ").title()),
+                    ]
+                )
+            else:
+                items = self._evidence.get(v.vuln_id, [])
+                rows.append(
+                    [
+                        C.esc(v.vuln_id),
+                        C.esc(items[0].ref) if items else C.NOT_RECORDED,
+                        C.available(
+                            v.remediation_status
+                            if v.remediation_status != "open"
+                            else ""
+                        ),
+                        C.NOT_RECORDED,
+                        "Not Retested",
+                        C.NOT_RECORDED,
+                        "Not assessed",
+                        "Open",
+                    ]
+                )
+        if len(rows) == 1:
+            rows.append(["—", "—", "—", "—", "Not Retested", "—", "—", "—"])
+        widths = [
+            20 * mm,
+            24 * mm,
+            20 * mm,
+            20 * mm,
+            20 * mm,
+            22 * mm,
+            24 * mm,
+            CONTENT_W - 150 * mm,
+        ]
+        self._section(
+            el,
+            "12. Retesting Results",
+            self._p(
+                f"{recorded} retest record(s) were present in the assessment data. "
+                "Findings without a retest record are shown as Not Retested and must "
+                "not be treated as remediated."
+            ),
+            self._table(rows, widths, font_size=7.0),
+        )
 
+    # ── 13. Conclusion ────────────────────────────────────────────
+
+    def _conclusion(self, el: list) -> None:
+        overview = C.executive_overview(self.report, self.options)
+        s = self.report.severity_summary
+        concluded = (
+            f"The assessment recorded {len(self._findings)} finding(s), including "
+            f"{s.critical} critical and {s.high} high severity item(s). {overview['posture_text']} "
+            "Remediation should follow the prioritized roadmap, and every fix should be "
+            "confirmed with a documented retest before closure."
+        )
+        self._section(
+            el,
+            "13. Conclusion",
+            self._p(concluded),
+            self._p(
+                "This conclusion is limited to the findings and scope recorded in the "
+                "assessment data and does not constitute a security certification."
+            ),
+        )
+
+    # ── 14. Appendix ──────────────────────────────────────────────
+
+    def _appendix(self, el: list) -> None:
+        block: list = []
+        block.append(self._h2("A. Evidence register"))
+        e_rows = [
+            [
+                "Finding ID",
+                "Evidence ID",
+                "Description",
+                "Timestamp",
+                "SHA-256",
+                "Screenshot",
+            ]
+        ]
+        for v in C.sorted_findings(self._findings):
+            items = self._evidence.get(v.vuln_id, [])
+            if not items:
+                e_rows.append(
+                    [C.esc(v.vuln_id), "—", "No evidence attached", "—", "—", "No"]
+                )
+                continue
+            for item in items:
+                e_rows.append(
+                    [
+                        C.esc(v.vuln_id),
+                        C.esc(item.ref),
+                        C.esc(item.description, 80),
+                        C.esc(item.timestamp, 30),
+                        C.esc(item.sha256, 32),
+                        "Yes" if item.image_path else "No",
+                    ]
+                )
+        block.append(
+            self._table(
+                e_rows,
+                [20 * mm, 26 * mm, 42 * mm, 24 * mm, 30 * mm, CONTENT_W - 142 * mm],
+                font_size=7.0,
+            )
+        )
+
+        block.append(self._h2("B. Tools and standards"))
+        scanners = sorted({v.scanner for v in self._findings if v.scanner})
+        block.append(
+            self._p(
+                "Scanner attribution recorded: "
+                + (C.esc(", ".join(scanners)) if scanners else C.NOT_RECORDED)
+            )
+        )
+        for label, url in C.REFERENCE_LINKS:
+            block.append(
+                Paragraph(
+                    f'<link href="{url}" color="#0066CC">{C.esc(label)}</link> — {C.esc(url)}',
+                    self._styles["small"],
+                )
+            )
+
+        block.append(self._h2("C. CWE and OWASP references by finding"))
+        ref_rows = [["Finding ID", "CWE", "OWASP", "Reference links"]]
+        for v in C.sorted_findings(self._findings):
+            refs = C.references_for(v)
+            ref_rows.append(
+                [
+                    C.esc(v.vuln_id),
+                    C.available(v.cwe_id),
+                    C.available(v.owasp_category),
+                    ", ".join(
+                        f'<link href="{url}" color="#0066CC">{C.esc(label)}</link>'
+                        for label, url in refs
+                    )
+                    or C.NOT_RECORDED,
+                ]
+            )
+        block.append(
+            self._table(
+                ref_rows,
+                [24 * mm, 22 * mm, 64 * mm, CONTENT_W - 110 * mm],
+                font_size=7.2,
+            )
+        )
+
+        block.append(self._h2("D. Approval and sign-off"))
+        sign_rows = [
+            ["Role", "Name", "Date", "Signature / status"],
+            [
+                "Prepared by",
+                C.esc(self.options.prepared_by or self.report.prepared_by or "Wardyn"),
+                self._generated_at,
+                "Generated",
+            ],
+            [
+                "Reviewed by",
+                C.available(self.options.reviewed_by or self.report.reviewed_by),
+                "—",
+                "Not recorded",
+            ],
+            [
+                "Approved by",
+                C.available(self.options.approved_by or self.report.approved_by),
+                "—",
+                "Not recorded",
+            ],
+        ]
+        block.append(
+            self._table(sign_rows, [30 * mm, 55 * mm, 42 * mm, CONTENT_W - 127 * mm])
+        )
+
+        ai = self.report.ai_analysis
+        if ai and self.options.include_ai_analysis:
+            block.append(self._h2("E. AI-assisted content status"))
+            status = self.options.ai_review_status.value
+            block.append(
+                self._p(
+                    f"AI-generated narrative is stored separately from scanner findings. Review status "
+                    f"for this report: {C.esc(status.upper())}. "
+                    + (
+                        "It is provided for analyst consideration and must not be treated as verified "
+                        "until approved by a human reviewer."
+                        if status != "approved"
+                        else "It was marked approved by the report requester; scanner facts remain the source "
+                        "of truth for URLs, evidence and scores."
+                    )
+                )
+            )
+            if ai.summary:
+                block.append(self._small(C.esc(ai.summary, 1200)))
+
+        self._section(el, "14. Appendix", *block)
+
+    # ── Compliance (complete report) ───────────────────────────────
+
+    def _compliance(self, el: list) -> None:
+        cats = sorted({v.owasp_category for v in self._findings if v.owasp_category})
+        rows = [["OWASP category", "PCI DSS 4.0", "SOC 2", "GDPR", "ISO 27001"]]
+        for cat in cats:
+            mapping = COMPLIANCE_MAP.get(cat, {})
+            rows.append(
+                [C.esc(cat, 90)]
+                + [
+                    C.available(mapping.get(k))
+                    for k in ("PCI DSS 4.0", "SOC 2", "GDPR", "ISO 27001")
+                ]
+            )
+        if len(rows) == 1:
+            rows.append([C.NOT_RECORDED, "—", "—", "—", "—"])
+        self._section(
+            el,
+            "15. Compliance Mapping (supplementary)",
+            self._p(
+                "Mappings are indicative and reproduced from static category references; "
+                "they are not a compliance certification."
+            ),
+            self._table(
+                rows,
+                [56 * mm, 30 * mm, 30 * mm, 28 * mm, CONTENT_W - 144 * mm],
+                font_size=7.2,
+            ),
+        )
+
+    # ── Story assembly ─────────────────────────────────────────────
+
+    def _build_story(self, toc):
+        el: list = []
+        self._cover(el)
+        el.append(toc)
         el.append(PageBreak())
 
-    # ── 12. Disclaimer ─────────────────────────────────────────────
+        self._document_control(el)
+        self._confidentiality(el)
+        self._executive_summary(el)
 
-    def _disclaimer(self, el: list, S: dict) -> None:
-        el.append(Paragraph("9. Disclaimer &amp; Confidentiality", S["h1"]))
+        rtype = self.options.report_type
+        if rtype in (ReportType.FULL, ReportType.COMPLETE, ReportType.EXECUTIVE):
+            self._scope(el)
+            self._methodology(el)
+            self._risk_methodology(el)
+        self._dashboard(el)
+        self._summary_table(el)
+        if rtype in (ReportType.FULL, ReportType.COMPLETE, ReportType.REMEDIATION):
+            self._findings_section(el)
+        self._roadmap(el)
+        if self.options.include_retest:
+            self._retesting(el)
+        self._conclusion(el)
+        self._appendix(el)
+        if rtype == ReportType.COMPLETE:
+            self._compliance(el)
 
-        el.append(Paragraph(
-            "This report documents the findings of a Vulnerability Assessment and "
-            "Penetration Testing (VAPT) engagement conducted using the Wardyn "
-            "automated security framework. The assessment was performed in a "
-            "non-destructive manner using safe detection techniques only.",
-            S["body"],
-        ))
-        el.append(Paragraph(
-            "<b>Limitations:</b> This assessment provides a point-in-time snapshot of "
-            "the security posture. New vulnerabilities may emerge after the assessment "
-            "date. The absence of findings does not guarantee the absence of "
-            "vulnerabilities. Manual testing by qualified security professionals is "
-            "recommended to complement automated results.",
-            S["body"],
-        ))
-        el.append(Paragraph(
-            "<b>Confidentiality:</b> This report contains sensitive security information. "
-            "It must be handled in accordance with the recipient's information security "
-            "policies. Unauthorized disclosure may enable malicious actors to exploit "
-            "identified vulnerabilities.",
-            S["body"],
-        ))
-        el.append(Paragraph(
-            "<b>Ethical Use:</b> All testing was performed using safe, non-destructive "
-            "techniques. No data was extracted, modified, or destroyed. Proof-of-concept "
-            "demonstrations use harmless payloads that verify vulnerability existence "
-            "without causing damage.",
-            S["body"],
-        ))
+        el.append(Spacer(1, 8 * mm))
+        el.append(
+            Paragraph(
+                "END OF REPORT — CONFIDENTIAL",
+                ParagraphStyle(
+                    "WEnd",
+                    parent=self._styles["body"],
+                    alignment=1,
+                    fontSize=9,
+                    textColor=NAVY,
+                    spaceBefore=6 * mm,
+                ),
+            )
+        )
+        return el
 
-        el.append(Spacer(1, 10 * mm))
-        el.append(Paragraph(
-            f"Report generated by Wardyn v2.0 on "
-            f"{datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}",
-            S["small"],
-        ))
-        el.append(Paragraph(
-            "END OF REPORT",
-            ParagraphStyle("End", parent=S["body"], alignment=1, fontSize=10,
-                           textColor=BRAND_ACCENT, spaceBefore=10 * mm),
-        ))
+    @staticmethod
+    def _hostname(url: str) -> str:
+        from urllib.parse import urlparse
+
+        try:
+            return urlparse(url).hostname or C.NOT_RECORDED
+        except ValueError:
+            return C.esc(url, 120)

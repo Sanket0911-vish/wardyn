@@ -20,11 +20,31 @@ from backend.models import Vulnerability
 from backend.scanner.base import BaseScanner
 
 REDIRECT_PARAM_NAMES = {
-    "url", "redirect", "redirect_url", "redirect_uri", "next",
-    "return", "return_url", "returnto", "rurl", "destination",
-    "dest", "go", "goto", "target", "link", "to", "out",
-    "continue", "forward", "ref", "callback", "redir",
-    "return_to", "checkout_url", "login_to",
+    "url",
+    "redirect",
+    "redirect_url",
+    "redirect_uri",
+    "next",
+    "return",
+    "return_url",
+    "returnto",
+    "rurl",
+    "destination",
+    "dest",
+    "go",
+    "goto",
+    "target",
+    "link",
+    "to",
+    "out",
+    "continue",
+    "forward",
+    "ref",
+    "callback",
+    "redir",
+    "return_to",
+    "checkout_url",
+    "login_to",
 }
 
 REDIRECT_PAYLOADS = [
@@ -74,13 +94,17 @@ class RedirectScanner(BaseScanner):
         for payload in REDIRECT_PAYLOADS:
             if method == "GET":
                 resp = await self._request(
-                    client, "GET", url,
+                    client,
+                    "GET",
+                    url,
                     params={param: payload},
                     allow_redirects=False,
                 )
             else:
                 resp = await self._request(
-                    client, "POST", url,
+                    client,
+                    "POST",
+                    url,
                     data={param: payload},
                     allow_redirects=False,
                 )
@@ -92,39 +116,40 @@ class RedirectScanner(BaseScanner):
             if resp.status_code in (301, 302, 303, 307, 308):
                 location = resp.headers.get("location", "")
                 if "evil-attacker.com" in location:
-                    self._add_finding(Vulnerability(
-                        name=(
-                            f"Open Redirect via {method} "
-                            f"parameter '{param}'"
-                        ),
-                        category="Open Redirect",
-                        severity=Severity.MEDIUM,
-                        url=url,
-                        method=method,
-                        parameter=param,
-                        payload=payload,
-                        evidence=f"Location: {location}",
-                        description=(
-                            f"The parameter '{param}' causes the server to "
-                            f"redirect to an attacker-controlled URL. "
-                            f"Payload: {payload} → Location: {location}"
-                        ),
-                        impact=(
-                            "An attacker can craft links that appear to be "
-                            "on the legitimate site but redirect users to "
-                            "phishing pages. This abuses trust in the domain."
-                        ),
-                        recommendation=(
-                            "1. Validate redirect URLs against an allowlist "
-                            "of permitted destinations.\n"
-                            "2. Use relative paths instead of full URLs.\n"
-                            "3. If full URLs are needed, validate the host "
-                            "against a list of trusted domains.\n"
-                            "4. Display a warning page before redirecting "
-                            "to external URLs."
-                        ),
-                        confidence="high",
-                    ))
+                    self._add_finding(
+                        Vulnerability(
+                            name=(
+                                f"Open Redirect via {method} " f"parameter '{param}'"
+                            ),
+                            category="Open Redirect",
+                            severity=Severity.MEDIUM,
+                            url=url,
+                            method=method,
+                            parameter=param,
+                            payload=payload,
+                            evidence=f"Location: {location}",
+                            description=(
+                                f"The parameter '{param}' causes the server to "
+                                f"redirect to an attacker-controlled URL. "
+                                f"Payload: {payload} → Location: {location}"
+                            ),
+                            impact=(
+                                "An attacker can craft links that appear to be "
+                                "on the legitimate site but redirect users to "
+                                "phishing pages. This abuses trust in the domain."
+                            ),
+                            recommendation=(
+                                "1. Validate redirect URLs against an allowlist "
+                                "of permitted destinations.\n"
+                                "2. Use relative paths instead of full URLs.\n"
+                                "3. If full URLs are needed, validate the host "
+                                "against a list of trusted domains.\n"
+                                "4. Display a warning page before redirecting "
+                                "to external URLs."
+                            ),
+                            confidence="high",
+                        )
+                    )
                     return
 
             # Also check for meta refresh or JS redirect in body
@@ -132,7 +157,7 @@ class RedirectScanner(BaseScanner):
                 if any(
                     tag in resp.text.lower()
                     for tag in [
-                        "http-equiv=\"refresh\"",
+                        'http-equiv="refresh"',
                         "window.location",
                         "document.location",
                         "location.href",
@@ -142,13 +167,17 @@ class RedirectScanner(BaseScanner):
                     # to confirm the client-side redirect actually fires
                     if method == "GET":
                         resp2 = await self._request(
-                            client, "GET", url,
+                            client,
+                            "GET",
+                            url,
                             params={param: payload},
                             allow_redirects=True,
                         )
                     else:
                         resp2 = await self._request(
-                            client, "POST", url,
+                            client,
+                            "POST",
+                            url,
                             data={param: payload},
                             allow_redirects=True,
                         )
@@ -156,32 +185,40 @@ class RedirectScanner(BaseScanner):
                     final_url = resp2.url if resp2 else ""
                     redirect_confirmed = "evil-attacker.com" in str(final_url)
 
-                    self._add_finding(Vulnerability(
-                        name=(
-                            f"Open Redirect (client-side) via {method} "
-                            f"parameter '{param}'"
-                        ),
-                        category="Open Redirect",
-                        severity=Severity.MEDIUM,
-                        url=url,
-                        method=method,
-                        parameter=param,
-                        payload=payload,
-                        evidence=self._snippet(resp.text, 300)
-                        + (f" [followed to: {final_url}]" if redirect_confirmed else ""),
-                        description=(
-                            f"The parameter '{param}' injects a URL into a "
-                            f"client-side redirect mechanism (meta refresh "
-                            f"or JavaScript redirect)."
-                            + (f" Follow-up request confirmed redirect to "
-                               f"attacker domain." if redirect_confirmed else "")
-                        ),
-                        impact="Users can be redirected to phishing sites.",
-                        recommendation=(
-                            "Validate all redirect URLs server-side."
-                        ),
-                        confidence="high",
-                    ))
+                    self._add_finding(
+                        Vulnerability(
+                            name=(
+                                f"Open Redirect (client-side) via {method} "
+                                f"parameter '{param}'"
+                            ),
+                            category="Open Redirect",
+                            severity=Severity.MEDIUM,
+                            url=url,
+                            method=method,
+                            parameter=param,
+                            payload=payload,
+                            evidence=self._snippet(resp.text, 300)
+                            + (
+                                f" [followed to: {final_url}]"
+                                if redirect_confirmed
+                                else ""
+                            ),
+                            description=(
+                                f"The parameter '{param}' injects a URL into a "
+                                f"client-side redirect mechanism (meta refresh "
+                                f"or JavaScript redirect)."
+                                + (
+                                    " Follow-up request confirmed redirect to "
+                                    "attacker domain."
+                                    if redirect_confirmed
+                                    else ""
+                                )
+                            ),
+                            impact="Users can be redirected to phishing sites.",
+                            recommendation=("Validate all redirect URLs server-side."),
+                            confidence="high",
+                        )
+                    )
                     return
 
     async def scan(self) -> list[Vulnerability]:
@@ -194,9 +231,7 @@ class RedirectScanner(BaseScanner):
             for endpoint in self.crawl_result.endpoints:
                 for param in endpoint.params:
                     if self._is_redirect_param(param):
-                        await self._test_param(
-                            client, endpoint.url, param, "GET"
-                        )
+                        await self._test_param(client, endpoint.url, param, "GET")
 
             for form in self.crawl_result.forms:
                 for field in form.fields:

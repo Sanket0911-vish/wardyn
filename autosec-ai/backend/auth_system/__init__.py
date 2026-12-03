@@ -6,7 +6,14 @@ from backend.auth_system.middleware import require_auth, require_admin, get_curr
 from backend.auth_system.login_limiter import LoginLimiter
 
 __all__ = [
-    "User", "UserRole", "JWTService", "UserStore",
-    "GoogleOAuth", "LoginLimiter",
-    "require_auth", "require_admin", "get_current_user",
+    "User",
+    "UserRole",
+    "JWTService",
+    "UserStore",
+    "GoogleOAuth",
+    "MicrosoftOAuth",
+    "LoginLimiter",
+    "require_auth",
+    "require_admin",
+    "get_current_user",
 ]

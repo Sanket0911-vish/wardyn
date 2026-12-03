@@ -1,6 +1,5 @@
 """Tests for the authentication system."""
 
-import pytest
 from backend.auth_system.jwt_service import JWTService
 from backend.auth_system.user_store import UserStore
 from backend.auth_system.login_limiter import LoginLimiter
@@ -9,6 +8,7 @@ from backend.auth_system.models import UserRole
 
 
 # ── JWT Tests ──────────────────────────────────────────────────────
+
 
 class TestJWT:
     def test_create_and_verify_access_token(self):
@@ -44,12 +44,16 @@ class TestJWT:
 
 # ── User Store Tests ───────────────────────────────────────────────
 
+
 class TestUserStore:
     def setup_method(self):
         self.store = UserStore()
 
-    def test_default_admin_exists(self):
-        admin = self.store.get_by_email("admin@wardyn.local")
+    def test_default_admin_exists(self, monkeypatch):
+        monkeypatch.setenv("AUTOSECAI_ADMIN_EMAIL", "admin@wardyn.local")
+        monkeypatch.setenv("AUTOSECAI_ADMIN_PASSWORD", "Strong@1234!")
+        store = UserStore()
+        admin = store.get_by_email("admin@wardyn.local")
         assert admin is not None
         assert admin.role == UserRole.ADMIN
 
@@ -103,6 +107,7 @@ class TestUserStore:
 
 # ── Login Limiter Tests ────────────────────────────────────────────
 
+
 class TestLoginLimiter:
     def test_allows_initial_attempts(self):
         lim = LoginLimiter()
@@ -132,10 +137,11 @@ class TestLoginLimiter:
 
 # ── OAuth Tests ────────────────────────────────────────────────────
 
+
 class TestOAuth:
     def test_not_configured_by_default(self):
         assert GoogleOAuth.is_configured() is False
 
     def test_state_verification(self):
         # State not in set should fail
-        assert GoogleOAuth.verify_state("random_state") is False
+        assert GoogleOAuth.verify_state("random_state", "random_state") is False

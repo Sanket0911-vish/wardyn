@@ -20,7 +20,6 @@ from __future__ import annotations
 import re
 from urllib.parse import urlparse
 
-import httpx
 from loguru import logger
 
 # Regex to find external <script src> and <link href> tags
@@ -135,9 +134,7 @@ class HeadersScanner(BaseScanner):
                 if resp is None:
                     continue
 
-                headers_lower = {
-                    k.lower(): v for k, v in resp.headers.items()
-                }
+                headers_lower = {k.lower(): v for k, v in resp.headers.items()}
 
                 # Check for missing security headers
                 for header_key, info in SECURITY_HEADERS.items():
@@ -145,19 +142,21 @@ class HeadersScanner(BaseScanner):
                         continue
                     if header_key not in headers_lower:
                         reported_headers.add(header_key)
-                        self._add_finding(Vulnerability(
-                            name=info["name"],
-                            category="Security Misconfiguration",
-                            severity=info["severity"],
-                            url=url,
-                            description=info["description"],
-                            impact=(
-                                "Missing security headers weaken the "
-                                "application's defense-in-depth posture."
-                            ),
-                            recommendation=info["recommendation"],
-                            confidence="high",
-                        ))
+                        self._add_finding(
+                            Vulnerability(
+                                name=info["name"],
+                                category="Security Misconfiguration",
+                                severity=info["severity"],
+                                url=url,
+                                description=info["description"],
+                                impact=(
+                                    "Missing security headers weaken the "
+                                    "application's defense-in-depth posture."
+                                ),
+                                recommendation=info["recommendation"],
+                                confidence="high",
+                            )
+                        )
 
                 # Check server information disclosure
                 server_header = headers_lower.get("server", "")
@@ -167,89 +166,93 @@ class HeadersScanner(BaseScanner):
                     for pattern, name in SERVER_DISCLOSURE_PATTERNS:
                         if pattern in server_header.lower():
                             reported_headers.add("server_disclosure")
-                            self._add_finding(Vulnerability(
-                                name="Server Version Disclosure",
-                                category="Security Misconfiguration",
-                                severity=Severity.LOW,
-                                url=url,
-                                evidence=f"Server: {server_header}",
-                                description=(
-                                    f"The Server header reveals the web server "
-                                    f"software: '{server_header}'. This helps "
-                                    f"attackers identify specific vulnerabilities."
-                                ),
-                                impact=(
-                                    "Server version information aids attackers "
-                                    "in finding known vulnerabilities for the "
-                                    "specific version."
-                                ),
-                                recommendation=(
-                                    "Remove or genericize the Server header. "
-                                    "For Nginx: server_tokens off; "
-                                    "For Apache: ServerTokens Prod"
-                                ),
-                                confidence="high",
-                            ))
+                            self._add_finding(
+                                Vulnerability(
+                                    name="Server Version Disclosure",
+                                    category="Security Misconfiguration",
+                                    severity=Severity.LOW,
+                                    url=url,
+                                    evidence=f"Server: {server_header}",
+                                    description=(
+                                        f"The Server header reveals the web server "
+                                        f"software: '{server_header}'. This helps "
+                                        f"attackers identify specific vulnerabilities."
+                                    ),
+                                    impact=(
+                                        "Server version information aids attackers "
+                                        "in finding known vulnerabilities for the "
+                                        "specific version."
+                                    ),
+                                    recommendation=(
+                                        "Remove or genericize the Server header. "
+                                        "For Nginx: server_tokens off; "
+                                        "For Apache: ServerTokens Prod"
+                                    ),
+                                    confidence="high",
+                                )
+                            )
                             break
 
                 if x_powered and "x_powered_disclosure" not in reported_headers:
                     reported_headers.add("x_powered_disclosure")
-                    self._add_finding(Vulnerability(
-                        name="Technology Stack Disclosure (X-Powered-By)",
-                        category="Security Misconfiguration",
-                        severity=Severity.LOW,
-                        url=url,
-                        evidence=f"X-Powered-By: {x_powered}",
-                        description=(
-                            f"The X-Powered-By header reveals the backend "
-                            f"technology: '{x_powered}'."
-                        ),
-                        impact=(
-                            "Knowing the exact technology stack helps attackers "
-                            "target specific framework vulnerabilities."
-                        ),
-                        recommendation="Remove the X-Powered-By header.",
-                        confidence="high",
-                    ))
+                    self._add_finding(
+                        Vulnerability(
+                            name="Technology Stack Disclosure (X-Powered-By)",
+                            category="Security Misconfiguration",
+                            severity=Severity.LOW,
+                            url=url,
+                            evidence=f"X-Powered-By: {x_powered}",
+                            description=(
+                                f"The X-Powered-By header reveals the backend "
+                                f"technology: '{x_powered}'."
+                            ),
+                            impact=(
+                                "Knowing the exact technology stack helps attackers "
+                                "target specific framework vulnerabilities."
+                            ),
+                            recommendation="Remove the X-Powered-By header.",
+                            confidence="high",
+                        )
+                    )
 
                 # Check for CORS misconfiguration
                 origin_resp = await self._request(
-                    client, "GET", url,
+                    client,
+                    "GET",
+                    url,
                     headers={"Origin": "https://evil-attacker.com"},
                 )
                 if origin_resp:
-                    acao = origin_resp.headers.get(
-                        "access-control-allow-origin", ""
-                    )
+                    acao = origin_resp.headers.get("access-control-allow-origin", "")
                     if acao == "*" or acao == "https://evil-attacker.com":
                         if "cors" not in reported_headers:
                             reported_headers.add("cors")
-                            self._add_finding(Vulnerability(
-                                name="Permissive CORS Policy",
-                                category="Security Misconfiguration",
-                                severity=Severity.MEDIUM,
-                                url=url,
-                                evidence=(
-                                    f"Access-Control-Allow-Origin: {acao}"
-                                ),
-                                description=(
-                                    f"The server reflects or wildcards the "
-                                    f"Access-Control-Allow-Origin header "
-                                    f"(value: '{acao}'). This allows any "
-                                    f"website to make authenticated requests."
-                                ),
-                                impact=(
-                                    "An attacker's website can read responses "
-                                    "from this API using the victim's cookies, "
-                                    "potentially stealing sensitive data."
-                                ),
-                                recommendation=(
-                                    "Restrict CORS to specific trusted origins. "
-                                    "Never use '*' with credentials. Validate "
-                                    "the Origin header against an allowlist."
-                                ),
-                                confidence="high",
-                            ))
+                            self._add_finding(
+                                Vulnerability(
+                                    name="Permissive CORS Policy",
+                                    category="Security Misconfiguration",
+                                    severity=Severity.MEDIUM,
+                                    url=url,
+                                    evidence=(f"Access-Control-Allow-Origin: {acao}"),
+                                    description=(
+                                        f"The server reflects or wildcards the "
+                                        f"Access-Control-Allow-Origin header "
+                                        f"(value: '{acao}'). This allows any "
+                                        f"website to make authenticated requests."
+                                    ),
+                                    impact=(
+                                        "An attacker's website can read responses "
+                                        "from this API using the victim's cookies, "
+                                        "potentially stealing sensitive data."
+                                    ),
+                                    recommendation=(
+                                        "Restrict CORS to specific trusted origins. "
+                                        "Never use '*' with credentials. Validate "
+                                        "the Origin header against an allowlist."
+                                    ),
+                                    confidence="high",
+                                )
+                            )
 
             # ── Cookie Security Audit ──────────────────────────
             if "cookie_audit" not in reported_headers:
@@ -264,66 +267,76 @@ class HeadersScanner(BaseScanner):
                         cookie_name = hv.split("=")[0].strip()
 
                         if "httponly" not in cookie_lower:
-                            self._add_finding(Vulnerability(
-                                name=f"Cookie Missing HttpOnly Flag: {cookie_name}",
-                                category="Security Misconfiguration",
-                                severity=Severity.MEDIUM,
-                                url=url,
-                                evidence=f"Set-Cookie: {hv[:100]}",
-                                description=f"Cookie '{cookie_name}' is accessible via JavaScript (missing HttpOnly).",
-                                impact="XSS attacks can steal this cookie value.",
-                                recommendation="Add HttpOnly flag to all session/auth cookies.",
-                                confidence="high",
-                            ))
+                            self._add_finding(
+                                Vulnerability(
+                                    name=f"Cookie Missing HttpOnly Flag: {cookie_name}",
+                                    category="Security Misconfiguration",
+                                    severity=Severity.MEDIUM,
+                                    url=url,
+                                    evidence=f"Set-Cookie: {hv[:100]}",
+                                    description=f"Cookie '{cookie_name}' is accessible via JavaScript (missing HttpOnly).",
+                                    impact="XSS attacks can steal this cookie value.",
+                                    recommendation="Add HttpOnly flag to all session/auth cookies.",
+                                    confidence="high",
+                                )
+                            )
                         if "secure" not in cookie_lower and url.startswith("https"):
-                            self._add_finding(Vulnerability(
-                                name=f"Cookie Missing Secure Flag: {cookie_name}",
-                                category="Security Misconfiguration",
-                                severity=Severity.MEDIUM,
-                                url=url,
-                                evidence=f"Set-Cookie: {hv[:100]}",
-                                description=f"Cookie '{cookie_name}' can be sent over unencrypted HTTP (missing Secure flag).",
-                                impact="Cookie can be intercepted via MITM attacks.",
-                                recommendation="Add Secure flag to all cookies on HTTPS sites.",
-                                confidence="high",
-                            ))
+                            self._add_finding(
+                                Vulnerability(
+                                    name=f"Cookie Missing Secure Flag: {cookie_name}",
+                                    category="Security Misconfiguration",
+                                    severity=Severity.MEDIUM,
+                                    url=url,
+                                    evidence=f"Set-Cookie: {hv[:100]}",
+                                    description=f"Cookie '{cookie_name}' can be sent over unencrypted HTTP (missing Secure flag).",
+                                    impact="Cookie can be intercepted via MITM attacks.",
+                                    recommendation="Add Secure flag to all cookies on HTTPS sites.",
+                                    confidence="high",
+                                )
+                            )
 
                     reported_headers.add("cookie_audit")
                     break  # One page is enough
 
             # ── HTTP → HTTPS Redirect Check ───────────────────
             if self.crawl_result.target_url.startswith("https://"):
-                http_url = self.crawl_result.target_url.replace("https://", "http://", 1)
+                http_url = self.crawl_result.target_url.replace(
+                    "https://", "http://", 1
+                )
                 try:
                     http_resp = await self._request(
                         client, "GET", http_url, allow_redirects=False
                     )
                     if http_resp and http_resp.status_code not in (301, 302, 307, 308):
-                        self._add_finding(Vulnerability(
-                            name="HTTP Does Not Redirect to HTTPS",
-                            category="Security Misconfiguration",
-                            severity=Severity.MEDIUM,
-                            url=http_url,
-                            evidence=f"HTTP request returned {http_resp.status_code} instead of redirect",
-                            description="The HTTP version of the site does not redirect to HTTPS.",
-                            impact="Users may access the site over unencrypted connections.",
-                            recommendation="Configure 301 redirect from HTTP to HTTPS for all paths.",
-                            confidence="high",
-                        ))
-                    elif http_resp:
-                        location = http_resp.headers.get("location", "")
-                        if location and not location.startswith("https://"):
-                            self._add_finding(Vulnerability(
-                                name="HTTP Redirects to Non-HTTPS Location",
+                        self._add_finding(
+                            Vulnerability(
+                                name="HTTP Does Not Redirect to HTTPS",
                                 category="Security Misconfiguration",
                                 severity=Severity.MEDIUM,
                                 url=http_url,
-                                evidence=f"Redirects to: {location}",
-                                description="HTTP redirect target is not HTTPS.",
-                                impact="Redirect chain may expose traffic to interception.",
-                                recommendation="Ensure all HTTP redirects point to https:// URLs.",
+                                evidence=f"HTTP request returned {http_resp.status_code} instead of redirect",
+                                description="The HTTP version of the site does not redirect to HTTPS.",
+                                impact="Users may access the site over unencrypted connections.",
+                                recommendation="Configure 301 redirect from HTTP to HTTPS for all paths.",
                                 confidence="high",
-                            ))
+                            )
+                        )
+                    elif http_resp:
+                        location = http_resp.headers.get("location", "")
+                        if location and not location.startswith("https://"):
+                            self._add_finding(
+                                Vulnerability(
+                                    name="HTTP Redirects to Non-HTTPS Location",
+                                    category="Security Misconfiguration",
+                                    severity=Severity.MEDIUM,
+                                    url=http_url,
+                                    evidence=f"Redirects to: {location}",
+                                    description="HTTP redirect target is not HTTPS.",
+                                    impact="Redirect chain may expose traffic to interception.",
+                                    recommendation="Ensure all HTTP redirects point to https:// URLs.",
+                                    confidence="high",
+                                )
+                            )
                 except Exception:
                     pass
 
@@ -359,35 +372,37 @@ class HeadersScanner(BaseScanner):
 
                     if missing_sri:
                         reported_headers.add("sri_check")
-                        self._add_finding(Vulnerability(
-                            name="Missing Subresource Integrity (SRI) on External Resources",
-                            category="Security Misconfiguration",
-                            severity=Severity.MEDIUM,
-                            url=self.crawl_result.target_url,
-                            evidence=(
-                                f"{len(missing_sri)} external resource(s) missing SRI: "
-                                + "; ".join(missing_sri[:3])
-                            ),
-                            description=(
-                                "One or more external scripts or stylesheets are loaded "
-                                "without a Subresource Integrity (SRI) hash. If the CDN "
-                                "or third-party host is compromised, malicious code could "
-                                "be injected into the page."
-                            ),
-                            impact=(
-                                "A supply-chain attack against any referenced CDN can "
-                                "silently inject malicious JavaScript into all page loads, "
-                                "bypassing CSP and stealing user data."
-                            ),
-                            recommendation=(
-                                "Add integrity and crossorigin attributes to all external "
-                                "script/link tags. Example:\n"
-                                '<script src="https://cdn.example.com/lib.js" '
-                                'integrity="sha384-..." crossorigin="anonymous"></script>\n'
-                                "Use https://www.srihash.org/ to generate hashes."
-                            ),
-                            confidence="high",
-                        ))
+                        self._add_finding(
+                            Vulnerability(
+                                name="Missing Subresource Integrity (SRI) on External Resources",
+                                category="Security Misconfiguration",
+                                severity=Severity.MEDIUM,
+                                url=self.crawl_result.target_url,
+                                evidence=(
+                                    f"{len(missing_sri)} external resource(s) missing SRI: "
+                                    + "; ".join(missing_sri[:3])
+                                ),
+                                description=(
+                                    "One or more external scripts or stylesheets are loaded "
+                                    "without a Subresource Integrity (SRI) hash. If the CDN "
+                                    "or third-party host is compromised, malicious code could "
+                                    "be injected into the page."
+                                ),
+                                impact=(
+                                    "A supply-chain attack against any referenced CDN can "
+                                    "silently inject malicious JavaScript into all page loads, "
+                                    "bypassing CSP and stealing user data."
+                                ),
+                                recommendation=(
+                                    "Add integrity and crossorigin attributes to all external "
+                                    "script/link tags. Example:\n"
+                                    '<script src="https://cdn.example.com/lib.js" '
+                                    'integrity="sha384-..." crossorigin="anonymous"></script>\n'
+                                    "Use https://www.srihash.org/ to generate hashes."
+                                ),
+                                confidence="high",
+                            )
+                        )
 
         logger.info(f"[{self.name}] Complete — {len(self.findings)} findings")
         self._log_scan_summary()

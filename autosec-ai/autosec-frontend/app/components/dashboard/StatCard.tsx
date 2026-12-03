@@ -1,4 +1,4 @@
-'use client';
+"use client";
 
 import { useEffect, useRef, useState } from "react";
 import { type LucideIcon, TrendingUp, TrendingDown, Minus } from "lucide-react";
@@ -8,7 +8,6 @@ interface StatCardProps {
   title: string;
   value: string | number;
   change?: number;
-  changeLabel?: string;
   icon: LucideIcon;
   iconColor: string;
   iconBg: string;
@@ -20,7 +19,8 @@ function AnimatedNumber({ value, duration = 1 }: { value: string | number; durat
   const [displayValue, setDisplayValue] = useState<string | number>(0);
   const ref = useRef<HTMLSpanElement>(null);
   const isInView = useInView(ref, { once: true, margin: "-50px" });
-  const numericValue = typeof value === "string" ? parseFloat(value.replace(/[^0-9.-]/g, "")) : value;
+  const numericValue =
+    typeof value === "string" ? parseFloat(value.replace(/[^0-9.-]/g, "")) : value;
   const suffix = typeof value === "string" ? value.replace(/[0-9.-]/g, "") : "";
   const isDecimal = typeof value === "string" && value.includes(".");
 
@@ -54,7 +54,16 @@ function AnimatedNumber({ value, duration = 1 }: { value: string | number; durat
   return <span ref={ref}>{displayValue}</span>;
 }
 
-export function StatCard({ title, value, change, changeLabel, icon: Icon, iconColor, iconBg, subtitle, delay = 0 }: StatCardProps) {
+export function StatCard({
+  title,
+  value,
+  change,
+  icon: Icon,
+  iconColor,
+  iconBg,
+  subtitle,
+  delay = 0,
+}: StatCardProps) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 12 }}
@@ -73,20 +82,45 @@ export function StatCard({ title, value, change, changeLabel, icon: Icon, iconCo
           <div
             className="flex items-center gap-0.5 text-[11px] font-semibold px-1.5 py-0.5 rounded"
             style={{
-              background: change > 0 ? "var(--success-subtle)" : change < 0 ? "var(--danger-subtle)" : "var(--bg-inset)",
-              color: change > 0 ? "var(--success)" : change < 0 ? "var(--danger)" : "var(--text-dim)",
+              background:
+                change > 0
+                  ? "var(--success-subtle)"
+                  : change < 0
+                    ? "var(--danger-subtle)"
+                    : "var(--bg-inset)",
+              color:
+                change > 0 ? "var(--success)" : change < 0 ? "var(--danger)" : "var(--text-dim)",
             }}
           >
-            {change > 0 ? <TrendingUp className="w-3 h-3" /> : change < 0 ? <TrendingDown className="w-3 h-3" /> : <Minus className="w-3 h-3" />}
-            {change > 0 ? "+" : ""}{change}%
+            {change > 0 ? (
+              <TrendingUp className="w-3 h-3" />
+            ) : change < 0 ? (
+              <TrendingDown className="w-3 h-3" />
+            ) : (
+              <Minus className="w-3 h-3" />
+            )}
+            {change > 0 ? "+" : ""}
+            {change}%
           </div>
         )}
       </div>
-      <p className="text-[11px] font-medium uppercase tracking-wider mb-1" style={{ color: "var(--text-dim)" }}>{title}</p>
-      <p className="text-[22px] font-bold" style={{ color: "var(--text-primary)", letterSpacing: "-0.03em", lineHeight: 1.1 }}>
+      <p
+        className="text-[11px] font-medium uppercase tracking-wider mb-1"
+        style={{ color: "var(--text-dim)" }}
+      >
+        {title}
+      </p>
+      <p
+        className="text-[22px] font-bold"
+        style={{ color: "var(--text-primary)", letterSpacing: "-0.03em", lineHeight: 1.1 }}
+      >
         <AnimatedNumber value={value} />
       </p>
-      {subtitle && <p className="text-[11px] mt-1" style={{ color: "var(--text-muted)" }}>{subtitle}</p>}
+      {subtitle && (
+        <p className="text-[11px] mt-1" style={{ color: "var(--text-muted)" }}>
+          {subtitle}
+        </p>
+      )}
     </motion.div>
   );
 }

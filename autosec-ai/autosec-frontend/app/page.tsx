@@ -1,4 +1,4 @@
-'use client';
+"use client";
 
 import { MouseGlow } from "./components/landing/Primitives";
 import { Navbar } from "./components/landing/Navbar";
@@ -18,7 +18,7 @@ import { Footer } from "./components/landing/Footer";
 
 export default function LandingPage() {
   return (
-    <div className="landing-dark bg-mesh" style={{ minHeight: "100vh", background: "#020617" }}>
+    <div className="landing-dark bg-mesh" style={{ minHeight: "100dvh", background: "#020617" }}>
       <MouseGlow />
       <Navbar />
       <Hero />

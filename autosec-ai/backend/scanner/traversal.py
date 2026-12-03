@@ -51,7 +51,10 @@ TRAVERSAL_PAYLOADS = [
 
 EXPOSED_PATHS = [
     # Environment & secrets
-    ("/.env", ["DB_PASSWORD", "DB_HOST", "SECRET_KEY", "API_KEY", "APP_KEY", "DATABASE_URL"]),
+    (
+        "/.env",
+        ["DB_PASSWORD", "DB_HOST", "SECRET_KEY", "API_KEY", "APP_KEY", "DATABASE_URL"],
+    ),
     ("/.env.local", ["DB_PASSWORD", "SECRET_KEY", "API_KEY"]),
     ("/.env.production", ["DB_PASSWORD", "SECRET_KEY"]),
     ("/.env.backup", ["DB_PASSWORD", "SECRET_KEY"]),
@@ -111,11 +114,11 @@ EXPOSED_PATHS = [
     ("/administrator/", []),
     ("/debug/", []),
     ("/console/", []),
-    ("/actuator/", ["status", "health"]),       # Spring Boot
-    ("/actuator/env", ["activeProfiles"]),       # Spring Boot env dump
+    ("/actuator/", ["status", "health"]),  # Spring Boot
+    ("/actuator/env", ["activeProfiles"]),  # Spring Boot env dump
     ("/actuator/health", ["status"]),
-    ("/__debug__/", []),                         # Django debug toolbar
-    ("/_profiler/", []),                         # Symfony profiler
+    ("/__debug__/", []),  # Django debug toolbar
+    ("/_profiler/", []),  # Symfony profiler
 ]
 
 
@@ -133,51 +136,48 @@ class TraversalScanner(BaseScanner):
         """Test a parameter for path traversal."""
         for payload, marker in TRAVERSAL_PAYLOADS:
             if method == "GET":
-                resp = await self._request(
-                    client, "GET", url, params={param: payload}
-                )
+                resp = await self._request(client, "GET", url, params={param: payload})
             else:
-                resp = await self._request(
-                    client, "POST", url, data={param: payload}
-                )
+                resp = await self._request(client, "POST", url, data={param: payload})
 
             if resp is None:
                 continue
 
             if marker and marker in resp.text:
-                self._add_finding(Vulnerability(
-                    name=(
-                        f"Directory Traversal via {method} "
-                        f"parameter '{param}'"
-                    ),
-                    category="Directory Traversal",
-                    severity=Severity.CRITICAL,
-                    url=url,
-                    method=method,
-                    parameter=param,
-                    payload=payload,
-                    evidence=self._snippet(resp.text, 300),
-                    description=(
-                        f"The parameter '{param}' is vulnerable to directory "
-                        f"traversal. The payload '{payload}' retrieved system "
-                        f"file contents (marker: '{marker}' found in response)."
-                    ),
-                    impact=(
-                        "An attacker can read arbitrary files from the server, "
-                        "including configuration files with credentials, "
-                        "source code, and other sensitive data."
-                    ),
-                    recommendation=(
-                        "1. Never use user input directly in file paths.\n"
-                        "2. Use an allowlist of permitted files/directories.\n"
-                        "3. Canonicalize paths and verify they stay within "
-                        "the intended directory.\n"
-                        "4. Run the application with minimal filesystem "
-                        "permissions."
-                    ),
-                    confidence="high",
-                    raw_response_snippet=self._snippet(resp.text),
-                ))
+                self._add_finding(
+                    Vulnerability(
+                        name=(
+                            f"Directory Traversal via {method} " f"parameter '{param}'"
+                        ),
+                        category="Directory Traversal",
+                        severity=Severity.CRITICAL,
+                        url=url,
+                        method=method,
+                        parameter=param,
+                        payload=payload,
+                        evidence=self._snippet(resp.text, 300),
+                        description=(
+                            f"The parameter '{param}' is vulnerable to directory "
+                            f"traversal. The payload '{payload}' retrieved system "
+                            f"file contents (marker: '{marker}' found in response)."
+                        ),
+                        impact=(
+                            "An attacker can read arbitrary files from the server, "
+                            "including configuration files with credentials, "
+                            "source code, and other sensitive data."
+                        ),
+                        recommendation=(
+                            "1. Never use user input directly in file paths.\n"
+                            "2. Use an allowlist of permitted files/directories.\n"
+                            "3. Canonicalize paths and verify they stay within "
+                            "the intended directory.\n"
+                            "4. Run the application with minimal filesystem "
+                            "permissions."
+                        ),
+                        confidence="high",
+                        raw_response_snippet=self._snippet(resp.text),
+                    )
+                )
                 return
 
     async def _check_exposed_paths(self, client: httpx.AsyncClient) -> None:
@@ -205,52 +205,59 @@ class TraversalScanner(BaseScanner):
                 if resp.status_code == 200:
                     if not markers:
                         if len(resp.text) > 100:
-                            self._add_finding(Vulnerability(
-                                name=f"Exposed Path: {path}",
-                                category="Sensitive Data Exposure",
-                                severity=Severity.MEDIUM,
-                                url=url,
-                                evidence=f"HTTP {resp.status_code}, body length: {len(resp.text)}",
-                                description=(
-                                    f"The path {path} is accessible and returned "
-                                    f"a response with {len(resp.text)} bytes."
-                                ),
-                                impact="Sensitive functionality or data may be exposed.",
-                                recommendation=f"Restrict access to {path} or remove it from production.",
-                                confidence="medium",
-                            ))
+                            self._add_finding(
+                                Vulnerability(
+                                    name=f"Exposed Path: {path}",
+                                    category="Sensitive Data Exposure",
+                                    severity=Severity.MEDIUM,
+                                    url=url,
+                                    evidence=f"HTTP {resp.status_code}, body length: {len(resp.text)}",
+                                    description=(
+                                        f"The path {path} is accessible and returned "
+                                        f"a response with {len(resp.text)} bytes."
+                                    ),
+                                    impact="Sensitive functionality or data may be exposed.",
+                                    recommendation=f"Restrict access to {path} or remove it from production.",
+                                    confidence="medium",
+                                )
+                            )
                         return
 
                     for marker in markers:
                         if marker in resp.text:
                             severity = Severity.CRITICAL
-                            if path in ("/robots.txt", "/sitemap.xml",
-                                        "/.well-known/security.txt"):
+                            if path in (
+                                "/robots.txt",
+                                "/sitemap.xml",
+                                "/.well-known/security.txt",
+                            ):
                                 severity = Severity.INFO
 
-                            self._add_finding(Vulnerability(
-                                name=f"Sensitive File Exposed: {path}",
-                                category="Sensitive Data Exposure",
-                                severity=severity,
-                                url=url,
-                                evidence=f"Marker found: '{marker}'",
-                                description=(
-                                    f"The file {path} is publicly accessible and "
-                                    f"contains sensitive content (matched: '{marker}')."
-                                ),
-                                impact=(
-                                    "Exposed configuration files, backups, or source "
-                                    "control metadata can reveal credentials, internal "
-                                    "architecture, and other sensitive information."
-                                ),
-                                recommendation=(
-                                    f"1. Remove {path} from the web root.\n"
-                                    f"2. Block access via web server configuration.\n"
-                                    f"3. Review exposed data for credential leaks."
-                                ),
-                                confidence="high",
-                                raw_response_snippet=self._snippet(resp.text, 300),
-                            ))
+                            self._add_finding(
+                                Vulnerability(
+                                    name=f"Sensitive File Exposed: {path}",
+                                    category="Sensitive Data Exposure",
+                                    severity=severity,
+                                    url=url,
+                                    evidence=f"Marker found: '{marker}'",
+                                    description=(
+                                        f"The file {path} is publicly accessible and "
+                                        f"contains sensitive content (matched: '{marker}')."
+                                    ),
+                                    impact=(
+                                        "Exposed configuration files, backups, or source "
+                                        "control metadata can reveal credentials, internal "
+                                        "architecture, and other sensitive information."
+                                    ),
+                                    recommendation=(
+                                        f"1. Remove {path} from the web root.\n"
+                                        f"2. Block access via web server configuration.\n"
+                                        f"3. Review exposed data for credential leaks."
+                                    ),
+                                    confidence="high",
+                                    raw_response_snippet=self._snippet(resp.text, 300),
+                                )
+                            )
                             break
 
         await asyncio.gather(
@@ -259,7 +266,9 @@ class TraversalScanner(BaseScanner):
         )
 
     async def scan(self) -> list[Vulnerability]:
-        logger.info(f"[{self.name}] Starting directory traversal scan (mode={self.mode})...")
+        logger.info(
+            f"[{self.name}] Starting directory traversal scan (mode={self.mode})..."
+        )
 
         tested: set[str] = set()
 
@@ -268,7 +277,9 @@ class TraversalScanner(BaseScanner):
             await self._check_exposed_paths(client)
 
             if not self._mode_allows("inject_payloads"):
-                logger.info(f"[{self.name}] Safe mode — skipping traversal payload injection")
+                logger.info(
+                    f"[{self.name}] Safe mode — skipping traversal payload injection"
+                )
             else:
                 # Test ALL GET parameters for traversal
                 for endpoint in self.crawl_result.endpoints:
@@ -277,7 +288,9 @@ class TraversalScanner(BaseScanner):
                         if key in tested:
                             continue
                         tested.add(key)
-                        logger.debug(f"[{self.name}] Testing GET param '{param}' on {endpoint.url}")
+                        logger.debug(
+                            f"[{self.name}] Testing GET param '{param}' on {endpoint.url}"
+                        )
                         await self._test_param_traversal(
                             client, endpoint.url, param, "GET"
                         )

@@ -1,4 +1,4 @@
-'use client';
+"use client";
 
 import { motion } from "framer-motion";
 import { Shield, Lock, Eye, Trash2, CheckCircle } from "lucide-react";
@@ -6,11 +6,10 @@ import { Shield, Lock, Eye, Trash2, CheckCircle } from "lucide-react";
 const EASE = [0.22, 1, 0.36, 1] as const;
 
 interface SecurityStatusProps {
-  activeScans?: number;
   dataRetentionDays?: number;
 }
 
-export function SecurityStatus({ activeScans = 0, dataRetentionDays = 30 }: SecurityStatusProps) {
+export function SecurityStatus({ dataRetentionDays = 30 }: SecurityStatusProps) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 12 }}
@@ -27,7 +26,10 @@ export function SecurityStatus({ activeScans = 0, dataRetentionDays = 30 }: Secu
         <span className="text-[12px] font-semibold" style={{ color: "var(--success)" }}>
           Security Status
         </span>
-        <span className="ml-auto px-2 py-0.5 rounded-full text-[10px] font-bold" style={{ background: "var(--success-strong)", color: "var(--success)" }}>
+        <span
+          className="ml-auto px-2 py-0.5 rounded-full text-[10px] font-bold"
+          style={{ background: "var(--success-strong)", color: "var(--success)" }}
+        >
           HEALTHY
         </span>
       </div>
@@ -36,9 +38,14 @@ export function SecurityStatus({ activeScans = 0, dataRetentionDays = 30 }: Secu
         {[
           { icon: Lock, label: "Encryption", value: "AES-256", color: "var(--success)" },
           { icon: Eye, label: "AI Privacy", value: "Sanitized", color: "var(--purple)" },
-          { icon: Trash2, label: "Auto-Delete", value: `${dataRetentionDays}d`, color: "var(--warning)" },
+          {
+            icon: Trash2,
+            label: "Auto-Delete",
+            value: `${dataRetentionDays}d`,
+            color: "var(--warning)",
+          },
           { icon: CheckCircle, label: "Audit Log", value: "Active", color: "var(--info)" },
-        ].map(item => {
+        ].map((item) => {
           const Icon = item.icon;
           return (
             <div
@@ -48,8 +55,12 @@ export function SecurityStatus({ activeScans = 0, dataRetentionDays = 30 }: Secu
             >
               <Icon className="w-3.5 h-3.5" style={{ color: item.color }} />
               <div>
-                <p className="text-[10px]" style={{ color: "var(--text-dim)" }}>{item.label}</p>
-                <p className="text-[11px] font-semibold" style={{ color: "var(--text-secondary)" }}>{item.value}</p>
+                <p className="text-[10px]" style={{ color: "var(--text-dim)" }}>
+                  {item.label}
+                </p>
+                <p className="text-[11px] font-semibold" style={{ color: "var(--text-secondary)" }}>
+                  {item.value}
+                </p>
               </div>
             </div>
           );

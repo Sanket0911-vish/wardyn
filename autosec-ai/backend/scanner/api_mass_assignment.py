@@ -45,15 +45,32 @@ PRIVILEGE_PAYLOADS = [
 
 # Parameters that suggest user/role management
 USER_PARAMS = {
-    "user_id", "account_id", "profile_id", "id", "uid",
-    "order_id", "invoice_id", "item_id", "product_id",
+    "user_id",
+    "account_id",
+    "profile_id",
+    "id",
+    "uid",
+    "order_id",
+    "invoice_id",
+    "item_id",
+    "product_id",
 }
 
 # JSON API endpoints to test
 API_ENDPOINT_PATTERNS = [
-    "/api/", "/v1/", "/v2/", "/graphql", "/rest/",
-    "/users", "/accounts", "/profile", "/orders",
-    "/products", "/admin", "/settings", "/billing",
+    "/api/",
+    "/v1/",
+    "/v2/",
+    "/graphql",
+    "/rest/",
+    "/users",
+    "/accounts",
+    "/profile",
+    "/orders",
+    "/products",
+    "/admin",
+    "/settings",
+    "/billing",
 ]
 
 
@@ -88,7 +105,9 @@ class MassAssignmentScanner(BaseScanner):
             for http_method in ["PUT", "PATCH"]:
                 try:
                     resp = await self._request(
-                        client, http_method, url,
+                        client,
+                        http_method,
+                        url,
                         json=payload_set,
                     )
                 except Exception:
@@ -110,49 +129,53 @@ class MassAssignmentScanner(BaseScanner):
                         if key in resp_data:
                             resp_val = resp_data[key]
                             if resp_val == value or (
-                                isinstance(resp_val, bool) and value is True and resp_val is True
+                                isinstance(resp_val, bool)
+                                and value is True
+                                and resp_val is True
                             ):
                                 persisted.append(key)
 
                     if persisted:
                         severity = Severity.CRITICAL
-                        self._add_finding(Vulnerability(
-                            name=f"Mass Assignment via {http_method} on {url}",
-                            category="Broken Object Property Level Authorization",
-                            severity=severity,
-                            url=url,
-                            method=http_method,
-                            parameter=", ".join(persisted),
-                            payload=json.dumps(payload_set),
-                            evidence=(
-                                f"Injected properties persisted in response: "
-                                f"{persisted}. "
-                                f"Response contained: {json.dumps(resp_data)[:300]}"
-                            ),
-                            description=(
-                                f"The API endpoint {url} accepts and persists "
-                                f"extra properties via {http_method}. "
-                                f"Injected fields {persisted} were saved, "
-                                f"allowing privilege escalation or data manipulation."
-                            ),
-                            impact=(
-                                "An attacker can modify object properties they "
-                                "should not have access to, including role "
-                                "escalation, price manipulation, and account "
-                                "takeover."
-                            ),
-                            recommendation=(
-                                "1. Use allowlists for accepted properties on "
-                                "every API endpoint.\n"
-                                "2. Use DTOs (Data Transfer Objects) that only "
-                                "include permitted fields.\n"
-                                "3. Validate and sanitize all input on the server "
-                                "side.\n"
-                                "4. Never bind request body directly to domain "
-                                "objects."
-                            ),
-                            confidence="high",
-                        ))
+                        self._add_finding(
+                            Vulnerability(
+                                name=f"Mass Assignment via {http_method} on {url}",
+                                category="Broken Object Property Level Authorization",
+                                severity=severity,
+                                url=url,
+                                method=http_method,
+                                parameter=", ".join(persisted),
+                                payload=json.dumps(payload_set),
+                                evidence=(
+                                    f"Injected properties persisted in response: "
+                                    f"{persisted}. "
+                                    f"Response contained: {json.dumps(resp_data)[:300]}"
+                                ),
+                                description=(
+                                    f"The API endpoint {url} accepts and persists "
+                                    f"extra properties via {http_method}. "
+                                    f"Injected fields {persisted} were saved, "
+                                    f"allowing privilege escalation or data manipulation."
+                                ),
+                                impact=(
+                                    "An attacker can modify object properties they "
+                                    "should not have access to, including role "
+                                    "escalation, price manipulation, and account "
+                                    "takeover."
+                                ),
+                                recommendation=(
+                                    "1. Use allowlists for accepted properties on "
+                                    "every API endpoint.\n"
+                                    "2. Use DTOs (Data Transfer Objects) that only "
+                                    "include permitted fields.\n"
+                                    "3. Validate and sanitize all input on the server "
+                                    "side.\n"
+                                    "4. Never bind request body directly to domain "
+                                    "objects."
+                                ),
+                                confidence="high",
+                            )
+                        )
                         return  # One finding per endpoint
 
             # Also try JSON body with Content-Type: application/json on POST
@@ -160,7 +183,9 @@ class MassAssignmentScanner(BaseScanner):
                 for payload_set in PRIVILEGE_PAYLOADS[:3]:  # Top 3 most critical
                     try:
                         resp = await self._request(
-                            client, "POST", url,
+                            client,
+                            "POST",
+                            url,
                             json=payload_set,
                         )
                     except Exception:
@@ -176,33 +201,36 @@ class MassAssignmentScanner(BaseScanner):
                             continue
 
                         persisted = [
-                            k for k, v in payload_set.items()
+                            k
+                            for k, v in payload_set.items()
                             if k in resp_data and resp_data[k] == v
                         ]
                         if persisted:
-                            self._add_finding(Vulnerability(
-                                name=f"Mass Assignment via POST on {url}",
-                                category="Broken Object Property Level Authorization",
-                                severity=Severity.CRITICAL,
-                                url=url,
-                                method="POST",
-                                parameter=", ".join(persisted),
-                                payload=json.dumps(payload_set),
-                                evidence=(
-                                    f"Injected properties persisted: {persisted}"
-                                ),
-                                description=(
-                                    f"POST to {url} accepts extra properties. "
-                                    f"Fields {persisted} were saved."
-                                ),
-                                impact=(
-                                    "Privilege escalation via mass assignment."
-                                ),
-                                recommendation=(
-                                    "Use allowlists for accepted properties."
-                                ),
-                                confidence="high",
-                            ))
+                            self._add_finding(
+                                Vulnerability(
+                                    name=f"Mass Assignment via POST on {url}",
+                                    category="Broken Object Property Level Authorization",
+                                    severity=Severity.CRITICAL,
+                                    url=url,
+                                    method="POST",
+                                    parameter=", ".join(persisted),
+                                    payload=json.dumps(payload_set),
+                                    evidence=(
+                                        f"Injected properties persisted: {persisted}"
+                                    ),
+                                    description=(
+                                        f"POST to {url} accepts extra properties. "
+                                        f"Fields {persisted} were saved."
+                                    ),
+                                    impact=(
+                                        "Privilege escalation via mass assignment."
+                                    ),
+                                    recommendation=(
+                                        "Use allowlists for accepted properties."
+                                    ),
+                                    confidence="high",
+                                )
+                            )
                             return
 
     async def scan(self) -> list[Vulnerability]:
@@ -220,21 +248,37 @@ class MassAssignmentScanner(BaseScanner):
 
                 # Focus on endpoints with ID parameters (object manipulation)
                 has_id = any(
-                    p.lower().replace("-", "").replace("_", "") in
-                    {"id", "uid", "user_id", "account_id", "profile_id",
-                     "order_id", "product_id", "item_id", "doc_id"}
+                    p.lower().replace("-", "").replace("_", "")
+                    in {
+                        "id",
+                        "uid",
+                        "user_id",
+                        "account_id",
+                        "profile_id",
+                        "order_id",
+                        "product_id",
+                        "item_id",
+                        "doc_id",
+                    }
                     for p in endpoint.params
                 )
 
-                if has_id or any(pat in url.lower() for pat in [
-                    "/users", "/accounts", "/profile", "/orders",
-                    "/products", "/admin", "/settings", "/billing",
-                ]):
+                if has_id or any(
+                    pat in url.lower()
+                    for pat in [
+                        "/users",
+                        "/accounts",
+                        "/profile",
+                        "/orders",
+                        "/products",
+                        "/admin",
+                        "/settings",
+                        "/billing",
+                    ]
+                ):
                     logger.debug(f"[{self.name}] Testing mass assignment on {url}")
                     await self._test_mass_assignment(client, url, "GET")
 
-        logger.info(
-            f"[{self.name}] Complete — {len(self.findings)} findings"
-        )
+        logger.info(f"[{self.name}] Complete — {len(self.findings)} findings")
         self._log_scan_summary()
         return self.findings

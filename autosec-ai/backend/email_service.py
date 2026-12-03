@@ -28,19 +28,20 @@ from loguru import logger
 
 # ── Config helpers (lazy — read from env at call time, never at import) ───
 
+
 def _cfg() -> dict:
     """Return SMTP config read fresh from environment every call."""
     host = os.getenv("SMTP_HOST", "")
     user = os.getenv("SMTP_USER", "")
     name = os.getenv("APP_NAME", "Wardyn")
     return {
-        "host":     host,
-        "port":     int(os.getenv("SMTP_PORT", "587")),
-        "user":     user,
+        "host": host,
+        "port": int(os.getenv("SMTP_PORT", "587")),
+        "user": user,
         "password": os.getenv("SMTP_PASSWORD", ""),
-        "from":     os.getenv("SMTP_FROM", "") or f"{name} <noreply@wardyn.local>",
-        "use_tls":  os.getenv("SMTP_USE_TLS", "true").lower() != "false",
-        "use_ssl":  os.getenv("SMTP_USE_SSL", "false").lower() == "true",
+        "from": os.getenv("SMTP_FROM", "") or f"{name} <noreply@wardyn.local>",
+        "use_tls": os.getenv("SMTP_USE_TLS", "true").lower() != "false",
+        "use_ssl": os.getenv("SMTP_USE_SSL", "false").lower() == "true",
     }
 
 
@@ -132,14 +133,17 @@ def _build_msg(subject: str, to: str, body_html: str, body_plain: str) -> MIMEMu
     msg["From"] = c["from"]
     msg["To"] = to
     msg.attach(MIMEText(body_plain, "plain"))
-    msg.attach(MIMEText(
-        _HTML_WRAP.format(subject=subject, app_name=app_name, body=body_html),
-        "html",
-    ))
+    msg.attach(
+        MIMEText(
+            _HTML_WRAP.format(subject=subject, app_name=app_name, body=body_html),
+            "html",
+        )
+    )
     return msg
 
 
 # ── Low-level send ─────────────────────────────────────────────────
+
 
 async def _send(msg: MIMEMultipart, recipient: str) -> bool:
     c = _cfg()
@@ -184,6 +188,7 @@ def _guard(recipient: str, label: str, fallback_log: str = "") -> bool:
 
 # ── 1. Password reset ──────────────────────────────────────────────
 
+
 async def send_password_reset_email(recipient_email: str, reset_url: str) -> bool:
     """
     Send a password-reset email.
@@ -213,16 +218,19 @@ async def send_password_reset_email(recipient_email: str, reset_url: str) -> boo
         f'<div class="btn-wrap"><a href="{reset_url}" class="btn">Reset my password</a></div>'
         f'<p style="font-size:13px;color:#888;">If the button doesn\'t work, copy and paste this URL:</p>'
         f'<div class="link-fallback">{reset_url}</div>'
-        f"<hr class=\"divider\"/>"
+        f'<hr class="divider"/>'
         f'<p style="font-size:12px;color:#aaa;">'
         f"If you didn't request a password reset, please ignore this email — "
         f"your password will remain unchanged.</p>"
     )
 
-    return await _send(_build_msg(subject, recipient_email, html, plain), recipient_email)
+    return await _send(
+        _build_msg(subject, recipient_email, html, plain), recipient_email
+    )
 
 
 # ── 2. Welcome / registration ──────────────────────────────────────
+
 
 async def send_welcome_email(recipient_email: str, display_name: str) -> bool:
     """
@@ -254,15 +262,18 @@ async def send_welcome_email(recipient_email: str, display_name: str) -> bool:
         f"vulnerability and penetration testing platform.</p>"
         f"<p>Your account is all set up and ready to go.</p>"
         f'<div class="btn-wrap"><a href="{dashboard_url}" class="btn">Go to Dashboard</a></div>'
-        f"<hr class=\"divider\"/>"
+        f'<hr class="divider"/>'
         f'<p style="font-size:12px;color:#aaa;">'
         f"Only scan systems you own or have explicit written authorization to test.</p>"
     )
 
-    return await _send(_build_msg(subject, recipient_email, html, plain), recipient_email)
+    return await _send(
+        _build_msg(subject, recipient_email, html, plain), recipient_email
+    )
 
 
 # ── 3. Scan complete notification ─────────────────────────────────
+
 
 async def send_scan_complete_email(
     recipient_email: str,
@@ -292,13 +303,18 @@ async def send_scan_complete_email(
     )
 
     def _badge(level: str, count: int) -> str:
-        return f'<span class="badge badge-{level}">{level.upper()}: {count}</span>&nbsp;'
+        return (
+            f'<span class="badge badge-{level}">{level.upper()}: {count}</span>&nbsp;'
+        )
 
-    severity_html = "".join(
-        _badge(k, severity_summary.get(k, 0))
-        for k in ("critical", "high", "medium", "low", "info")
-        if severity_summary.get(k, 0) > 0
-    ) or "<em style='color:#aaa;'>No vulnerabilities found</em>"
+    severity_html = (
+        "".join(
+            _badge(k, severity_summary.get(k, 0))
+            for k in ("critical", "high", "medium", "low", "info")
+            if severity_summary.get(k, 0) > 0
+        )
+        or "<em style='color:#aaa;'>No vulnerabilities found</em>"
+    )
 
     duration_str = ""
     if scan_duration_secs > 0:
@@ -327,12 +343,14 @@ async def send_scan_complete_email(
     risk_row = (
         f'<div class="row"><span class="label">AI risk rating</span>'
         f'<span class="value">{ai_risk_rating}</span></div>'
-        if ai_risk_rating else ""
+        if ai_risk_rating
+        else ""
     )
     duration_row = (
         f'<div class="row"><span class="label">Duration</span>'
         f'<span class="value">{duration_str}</span></div>'
-        if duration_str else ""
+        if duration_str
+        else ""
     )
 
     html = (
@@ -353,10 +371,13 @@ async def send_scan_complete_email(
         f'<div class="btn-wrap"><a href="{report_url}" class="btn">View Full Report</a></div>'
     )
 
-    return await _send(_build_msg(subject, recipient_email, html, plain), recipient_email)
+    return await _send(
+        _build_msg(subject, recipient_email, html, plain), recipient_email
+    )
 
 
 # ── 4. Admin SMTP test ─────────────────────────────────────────────
+
 
 async def send_test_email(recipient_email: str) -> bool:
     """Send a test email to verify SMTP config is working. Admin use only."""
@@ -393,4 +414,6 @@ async def send_test_email(recipient_email: str) -> bool:
         f'<div class="btn-wrap"><a href="{app_url}" class="btn">Open {app_name}</a></div>'
     )
 
-    return await _send(_build_msg(subject, recipient_email, html, plain), recipient_email)
+    return await _send(
+        _build_msg(subject, recipient_email, html, plain), recipient_email
+    )

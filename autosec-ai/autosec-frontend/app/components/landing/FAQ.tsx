@@ -1,4 +1,4 @@
-'use client';
+"use client";
 
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -64,7 +64,10 @@ function FaqItem({ q, a }: { q: string; a: string }) {
           className="w-full flex items-center justify-between gap-4 p-6 text-left"
           aria-expanded={open}
         >
-          <span className="font-semibold text-[15px] font-display" style={{ color: "#e2e8f0", letterSpacing: "-0.01em" }}>
+          <span
+            className="font-semibold text-[15px] font-display"
+            style={{ color: "#e2e8f0", letterSpacing: "-0.01em" }}
+          >
             {q}
           </span>
           <motion.div
@@ -83,7 +86,10 @@ function FaqItem({ q, a }: { q: string; a: string }) {
               exit={{ height: 0, opacity: 0 }}
               transition={{ duration: 0.3, ease: EASE }}
             >
-              <p className="px-6 pb-6 text-[14px] leading-[1.75]" style={{ color: "var(--text-secondary)" }}>
+              <p
+                className="px-6 pb-6 text-[14px] leading-[1.75]"
+                style={{ color: "var(--text-secondary)" }}
+              >
                 {a}
               </p>
             </motion.div>

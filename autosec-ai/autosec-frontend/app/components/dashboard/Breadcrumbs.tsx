@@ -1,4 +1,4 @@
-'use client';
+"use client";
 
 import Link from "next/link";
 import { ChevronRight, Home } from "lucide-react";
@@ -19,8 +19,12 @@ export function Breadcrumbs({ items }: BreadcrumbsProps) {
         href="/dashboard"
         className="flex items-center gap-1 transition-colors"
         style={{ color: "var(--text-dim)" }}
-        onMouseEnter={(e) => { e.currentTarget.style.color = "var(--primary)"; }}
-        onMouseLeave={(e) => { e.currentTarget.style.color = "var(--text-dim)"; }}
+        onMouseEnter={(e) => {
+          e.currentTarget.style.color = "var(--primary)";
+        }}
+        onMouseLeave={(e) => {
+          e.currentTarget.style.color = "var(--text-dim)";
+        }}
       >
         <Home className="w-3.5 h-3.5" />
         <span>Home</span>
@@ -34,8 +38,12 @@ export function Breadcrumbs({ items }: BreadcrumbsProps) {
               href={item.href}
               className="transition-colors"
               style={{ color: "var(--text-muted)" }}
-              onMouseEnter={(e) => { e.currentTarget.style.color = "var(--primary)"; }}
-              onMouseLeave={(e) => { e.currentTarget.style.color = "var(--text-muted)"; }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.color = "var(--primary)";
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.color = "var(--text-muted)";
+              }}
             >
               {item.label}
             </Link>

@@ -22,18 +22,18 @@ from backend.models import Vulnerability
 
 # Map ZAP risk levels to our severity
 ZAP_RISK_MAP = {
-    "0": Severity.INFO,     # Informational
-    "1": Severity.LOW,      # Low
-    "2": Severity.MEDIUM,   # Medium
-    "3": Severity.HIGH,     # High
+    "0": Severity.INFO,  # Informational
+    "1": Severity.LOW,  # Low
+    "2": Severity.MEDIUM,  # Medium
+    "3": Severity.HIGH,  # High
 }
 
 ZAP_CONFIDENCE_MAP = {
-    "0": "low",      # False Positive
-    "1": "low",      # Low
-    "2": "medium",   # Medium
-    "3": "high",     # High
-    "4": "high",     # Confirmed
+    "0": "low",  # False Positive
+    "1": "low",  # Low
+    "2": "medium",  # Medium
+    "3": "high",  # High
+    "4": "high",  # Confirmed
 }
 
 
@@ -53,6 +53,7 @@ class ZAPScanner:
 
         try:
             from zapv2 import ZAPv2
+
             self.zap = ZAPv2(
                 apikey=self.config.zap_api_key,
                 proxies={
@@ -102,28 +103,28 @@ class ZAPScanner:
             # Collect alerts
             alerts = self.zap.core.alerts(baseurl=target_url)
             for alert in alerts:
-                severity = ZAP_RISK_MAP.get(
-                    str(alert.get("risk", "0")), Severity.INFO
-                )
+                severity = ZAP_RISK_MAP.get(str(alert.get("risk", "0")), Severity.INFO)
                 confidence = ZAP_CONFIDENCE_MAP.get(
                     str(alert.get("confidence", "1")), "low"
                 )
 
-                findings.append(Vulnerability(
-                    name=alert.get("name", "Unknown"),
-                    category=alert.get("cweid", "ZAP Finding"),
-                    severity=severity,
-                    url=alert.get("url", target_url),
-                    method=alert.get("method", "GET"),
-                    parameter=alert.get("param", ""),
-                    payload=alert.get("attack", ""),
-                    evidence=alert.get("evidence", ""),
-                    description=alert.get("description", ""),
-                    impact=alert.get("otherinfo", ""),
-                    recommendation=alert.get("solution", ""),
-                    scanner="owasp-zap",
-                    confidence=confidence,
-                ))
+                findings.append(
+                    Vulnerability(
+                        name=alert.get("name", "Unknown"),
+                        category=alert.get("cweid", "ZAP Finding"),
+                        severity=severity,
+                        url=alert.get("url", target_url),
+                        method=alert.get("method", "GET"),
+                        parameter=alert.get("param", ""),
+                        payload=alert.get("attack", ""),
+                        evidence=alert.get("evidence", ""),
+                        description=alert.get("description", ""),
+                        impact=alert.get("otherinfo", ""),
+                        recommendation=alert.get("solution", ""),
+                        scanner="owasp-zap",
+                        confidence=confidence,
+                    )
+                )
 
             logger.info(f"[zap] Found {len(findings)} alerts")
 
@@ -145,9 +146,7 @@ class ZAPScanner:
                 break
             await asyncio.sleep(2)
 
-    async def _wait_for_active_scan(
-        self, scan_id: str, timeout: int = 300
-    ) -> None:
+    async def _wait_for_active_scan(self, scan_id: str, timeout: int = 300) -> None:
         """Wait for ZAP active scan to complete."""
         start = time.time()
         while True:

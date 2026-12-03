@@ -67,7 +67,7 @@ def crawl_result_with_forms():
 
 
 def test_all_scanners_registered():
-    assert len(ALL_SCANNERS) == 24
+    assert len(ALL_SCANNERS) == 30
     names = [s.name for s in ALL_SCANNERS]
     assert "xss" in names
     assert "sqli" in names
@@ -84,6 +84,13 @@ def test_all_scanners_registered():
     assert "jwt" in names
     assert "admin" in names
     assert "infoleak" in names
+    assert "cors" in names
+    assert "secrets" in names
+    assert "api_mass_assignment" in names
+    assert "api_method_auth" in names
+    assert "api_inventory" in names
+    assert "api_pagination" in names
+    assert "dos" in names
 
 
 def test_scanner_init(config, crawl_result):

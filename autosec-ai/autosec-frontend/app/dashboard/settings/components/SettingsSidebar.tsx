@@ -1,7 +1,6 @@
-'use client';
+"use client";
 
 import { type LucideIcon } from "lucide-react";
-import { motion } from "framer-motion";
 
 interface SectionItem {
   key: string;
@@ -20,12 +19,19 @@ interface SettingsSidebarProps {
   onSectionChange: (key: string) => void;
 }
 
-export function SettingsSidebar({ sections, activeSection, onSectionChange }: SettingsSidebarProps) {
+export function SettingsSidebar({
+  sections,
+  activeSection,
+  onSectionChange,
+}: SettingsSidebarProps) {
   return (
     <nav className="w-full space-y-6">
       {sections.map((group) => (
         <div key={group.category}>
-          <p className="text-[10px] font-bold uppercase tracking-[0.12em] mb-2 px-3" style={{ color: "var(--text-dim)" }}>
+          <p
+            className="text-[10px] font-bold uppercase tracking-[0.12em] mb-2 px-3"
+            style={{ color: "var(--text-dim)" }}
+          >
             {group.category}
           </p>
           <div className="space-y-0.5">
@@ -40,13 +46,13 @@ export function SettingsSidebar({ sections, activeSection, onSectionChange }: Se
                     background: isActive ? "var(--primary-subtle)" : "transparent",
                     color: isActive ? "var(--primary)" : "var(--text-secondary)",
                   }}
-                  onMouseEnter={e => {
+                  onMouseEnter={(e) => {
                     if (!isActive) {
                       e.currentTarget.style.background = "var(--bg-card-hover)";
                       e.currentTarget.style.color = "var(--text-primary)";
                     }
                   }}
-                  onMouseLeave={e => {
+                  onMouseLeave={(e) => {
                     if (!isActive) {
                       e.currentTarget.style.background = "transparent";
                       e.currentTarget.style.color = "var(--text-secondary)";

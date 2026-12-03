@@ -4,11 +4,11 @@ Wardyn - Data Sanitizer for AI Analysis
 Strips PII, credentials, and identifying information before sending
 scan data to external AI services (Anthropic Claude).
 
-Privacy guarantee:
-- Target URLs are hashed (irreversible)
-- Credentials, tokens, API keys are redacted
-- User emails are never included in AI prompts
-- Only vulnerability patterns (not raw data) reach the AI layer
+Privacy controls implemented here:
+- Raw HTTP(S) URLs are replaced with non-reversible hashes
+- Credentials, tokens, API keys and header secrets are redacted
+- Email addresses and private IP literals are redacted
+- Arbitrary nested scan structures can be sanitized with sanitize_structure()
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ class DataSanitizer:
     Usage:
         sanitizer = DataSanitizer()
         safe_data = sanitizer.sanitize_for_ai(vulnerabilities, target_url)
-        # safe_data contains no PII, no credentials, no raw URLs
+        safe_surface = sanitizer.sanitize_structure(attack_surface)
     """
 
     # Patterns that look like secrets / tokens
@@ -60,6 +60,35 @@ class DataSanitizer:
         r"\b(?:10\.|172\.(?:1[6-9]|2\d|3[01])\.|192\.168\.)\d{1,3}\.\d{1,3}\b"
     )
 
+    _URL_PATTERN: re.Pattern = re.compile(r"https?://[^\s\"'<>)`]+", re.I)
+
+    _HEADER_PATTERN: re.Pattern = re.compile(
+        r"(?im)^(authorization|cookie|set-cookie|x-api-key|x-auth-token)\s*:\s*[^\r\n]*"
+    )
+
+    _SENSITIVE_KEYS = frozenset(
+        {
+            "authorization",
+            "cookie",
+            "cookies",
+            "set-cookie",
+            "headers",
+            "request_headers",
+            "response_headers",
+            "password",
+            "passwd",
+            "pwd",
+            "secret",
+            "token",
+            "api_key",
+            "apikey",
+            "credential",
+            "credentials",
+        }
+    )
+
+    _MAX_STRUCTURE_TEXT = 2000
+
     def __init__(self) -> None:
         self._url_hash_cache: dict[str, str] = {}
 
@@ -73,13 +102,7 @@ class DataSanitizer:
         """
         Create a sanitized snapshot of scan data safe for AI analysis.
 
-        Returns a dict containing:
-        - scan_id: truncated SHA-256 of target URL (for correlation only)
-        - findings: sanitized vulnerability list
-        - url_count: number of discovered URLs (not the URLs themselves)
-        - form_count: number of discovered forms
-        - tech_stack: framework/server info (safe to include)
-        - finding_categories: set of vulnerability categories found
+        Returns a dict containing only hashed URL references and redacted text.
         """
         url_hash = self._hash_url(target_url)
 
@@ -94,8 +117,10 @@ class DataSanitizer:
             "findings": sanitized_findings,
             "url_count": len(crawl_urls) if crawl_urls else 0,
             "form_count": len(forms) if forms else 0,
-            "finding_categories": list({v.get("category", "") for v in vulnerabilities}),
-            "severity_distribution": self._severity_dist(vulnerabilities),
+            "finding_categories": sorted(
+                {v.get("category", "") for v in sanitized_findings}
+            ),
+            "severity_distribution": self._severity_dist(sanitized_findings),
         }
 
         logger.debug(
@@ -116,15 +141,49 @@ class DataSanitizer:
             "pages_crawled": len(crawl_result.discovered_urls) if crawl_result else 0,
             "forms_found": len(crawl_result.forms) if crawl_result else 0,
             "endpoints_found": len(crawl_result.endpoints) if crawl_result else 0,
-            "login_forms": sum(1 for f in (crawl_result.forms or []) if f.is_login_form),
-            "upload_forms": sum(1 for f in (crawl_result.forms or []) if f.is_file_upload),
+            "login_forms": sum(
+                1 for f in (crawl_result.forms or []) if f.is_login_form
+            ),
+            "upload_forms": sum(
+                1 for f in (crawl_result.forms or []) if f.is_file_upload
+            ),
             "forms_without_csrf": sum(
-                1 for f in (crawl_result.forms or [])
+                1
+                for f in (crawl_result.forms or [])
                 if f.method == "POST" and not f.has_csrf_token
             ),
             "is_spa": getattr(crawl_result, "is_spa", False),
-            "spa_framework": getattr(crawl_result, "spa_framework", ""),
+            "spa_framework": self._safe_text(
+                str(getattr(crawl_result, "spa_framework", "") or "")
+            ),
         }
+
+    def sanitize_structure(self, value: Any) -> Any:
+        """Recursively remove raw URLs, headers and secrets from any structure."""
+        if isinstance(value, dict):
+            sanitized = {}
+            for key, item in value.items():
+                key_str = str(key)
+                if key_str.lower() in self._SENSITIVE_KEYS:
+                    sanitized[key_str] = "[REDACTED]"
+                else:
+                    sanitized[key_str] = self.sanitize_structure(item)
+            return sanitized
+        if isinstance(value, (list, tuple, set)):
+            return [self.sanitize_structure(item) for item in value]
+        if isinstance(value, str):
+            return self._safe_text(value)
+        return value
+
+    def _safe_text(self, text: str) -> str:
+        """Redact secrets and replace raw URLs with non-reversible references."""
+        safe = self._redact_secrets(text or "")
+        safe = self._URL_PATTERN.sub(
+            lambda match: f"url:{self._hash_url(match.group(0))}", safe
+        )
+        if len(safe) > self._MAX_STRUCTURE_TEXT:
+            safe = safe[: self._MAX_STRUCTURE_TEXT] + "...[truncated]"
+        return safe
 
     def _hash_url(self, url: str) -> str:
         """Create an irreversible hash of a URL for correlation."""
@@ -137,73 +196,56 @@ class DataSanitizer:
         self._url_hash_cache[url] = h
         return h
 
-    def _sanitize_finding(self, finding: dict[str, Any], url_hash: str) -> dict[str, Any]:
+    def _sanitize_finding(
+        self, finding: dict[str, Any], url_hash: str
+    ) -> dict[str, Any]:
         """Sanitize a single vulnerability finding."""
-        safe = {}
+        safe: dict[str, Any] = {}
 
-        # Safe fields — pass through as-is
-        safe["name"] = finding.get("name", "")
-        safe["category"] = finding.get("category", "")
-        safe["severity"] = finding.get("severity", "")
-        safe["confidence"] = finding.get("confidence", "")
-        safe["scanner"] = finding.get("scanner", "")
+        for field in ("name", "category", "severity", "confidence", "scanner"):
+            safe[field] = self._safe_text(str(finding.get(field, "") or ""))
 
-        # URL → hash
-        original_url = finding.get("url", "")
+        original_url = str(finding.get("url", "") or "")
         safe["url_hash"] = self._hash_url(original_url) if original_url else ""
         safe["url_path"] = self._extract_path_only(original_url)
 
-        # Parameter name (keep — it's structural, not PII)
-        safe["parameter"] = finding.get("parameter", "")
+        safe["parameter"] = self._safe_text(str(finding.get("parameter", "") or ""))
 
-        # Payload → truncate and redact secrets
-        payload = finding.get("payload", "")
-        if payload:
-            safe["payload"] = self._redact_secrets(payload[:200])
-        else:
-            safe["payload"] = ""
+        payload = str(finding.get("payload", "") or "")
+        safe["payload"] = self._safe_text(payload[:200])
 
-        # Evidence → heavily redact
-        evidence = finding.get("evidence", "")
-        if evidence:
-            safe["evidence"] = self._redact_secrets(evidence[:300])
-        else:
-            safe["evidence"] = ""
+        evidence = str(finding.get("evidence", "") or "")
+        safe["evidence"] = self._safe_text(evidence[:300])
 
-        # Description, impact, recommendation → pass through (no PII)
-        safe["description"] = finding.get("description", "")
-        safe["impact"] = finding.get("impact", "")
-        safe["recommendation"] = finding.get("recommendation", "")
+        for field in ("description", "impact", "recommendation"):
+            safe[field] = self._safe_text(str(finding.get(field, "") or ""))
 
         return safe
 
     def _redact_secrets(self, text: str) -> str:
-        """Replace any detected secrets with [REDACTED]."""
+        """Replace emails, private IPs, header secrets and tokens."""
         if not text:
             return text
 
-        # Remove emails
         text = self._EMAIL_PATTERN.sub("[EMAIL_REDACTED]", text)
-
-        # Remove private IPs
         text = self._PRIVATE_IP_PATTERN.sub("[IP_REDACTED]", text)
+        text = self._HEADER_PATTERN.sub("[REDACTED HEADER]", text)
 
-        # Remove tokens and secrets
         for pattern in self._SECRET_PATTERNS:
             text = pattern.sub("[REDACTED]", text)
 
         return text
 
     def _extract_path_only(self, url: str) -> str:
-        """Extract only the URL path (no host) for context."""
+        """Extract only the sanitized URL path (no host) for context."""
         try:
             from urllib.parse import urlparse
+
             parsed = urlparse(url)
             path = parsed.path or "/"
-            # Truncate long paths
             if len(path) > 200:
                 path = path[:200] + "..."
-            return path
+            return self._safe_text(path)
         except Exception:
             return "/"
 

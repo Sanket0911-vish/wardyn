@@ -1,109 +1,229 @@
-'use client';
+"use client";
 
-import { motion } from "framer-motion";
-import { CreditCard, DollarSign, Activity, HardDrive } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { RefreshCw } from "lucide-react";
+import { useAuth } from "@/contexts/auth-context";
+import {
+  ErrorState,
+  InlineNotice,
+  LoadingState,
+  PageHeader,
+  SectionCard,
+} from "@/app/components/dashboard/ui";
+import { fetchPlans, fetchUsage, type PlansResponse, type UsageResponse } from "@/lib/vapt-data";
 
-const stats = [
-  { title: "Plan", value: "Pro", icon: CreditCard, color: "var(--info)", bg: "var(--info-subtle)" },
-  { title: "Monthly", value: "$99", icon: DollarSign, color: "var(--success)", bg: "var(--success-subtle)" },
-  { title: "API Usage", value: "67%", icon: Activity, color: "var(--warning)", bg: "var(--warning-subtle)" },
-  { title: "Storage", value: "2.4GB", icon: HardDrive, color: "var(--purple)", bg: "var(--purple-subtle)" },
-];
-
-const usageBreakdown = [
-  { label: "API Requests", used: "67,000", limit: "100,000", percent: 67 },
-  { label: "Scans", used: "234", limit: "500", percent: 47 },
-  { label: "Agents", used: "12", limit: "20", percent: 60 },
-  { label: "Storage", used: "2.4GB", limit: "10GB", percent: 24 },
-];
+function priceLabel(cents: number) {
+  if (cents === 0) return "Free";
+  return `$${(cents / 100).toFixed(0)}/mo`;
+}
 
 export default function BillingPage() {
+  const { user } = useAuth();
+  const [usage, setUsage] = useState<UsageResponse | null>(null);
+  const [plans, setPlans] = useState<PlansResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [usageError, setUsageError] = useState("");
+  const [plansError, setPlansError] = useState("");
+
+  const load = useCallback(async () => {
+    if (!user) return;
+    setLoading(true);
+    setUsageError("");
+    setPlansError("");
+    const results = await Promise.allSettled([fetchUsage(user), fetchPlans(user)]);
+    const usageResult = results[0];
+    const plansResult = results[1];
+    if (usageResult.status === "fulfilled") setUsage(usageResult.value);
+    else
+      setUsageError(
+        usageResult.reason instanceof Error ? usageResult.reason.message : "Unable to load usage",
+      );
+    if (plansResult.status === "fulfilled") setPlans(plansResult.value);
+    else
+      setPlansError(
+        plansResult.reason instanceof Error ? plansResult.reason.message : "Unable to load plans",
+      );
+    setLoading(false);
+  }, [user]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const currentPlan = plans?.[usage?.plan ?? ""];
+
   return (
-    <div className="space-y-5">
-      <div>
-        <h1 className="text-[20px] font-bold" style={{ color: "var(--text-primary)" }}>Billing</h1>
-        <p className="text-[13px] mt-0.5" style={{ color: "var(--text-muted)" }}>Manage your subscription and usage</p>
-      </div>
-
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        {stats.map((s, i) => (
-          <motion.div
-            key={s.title}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: i * 0.05 }}
-            className="stat-card"
+    <div className="space-y-6 lg:space-y-7">
+      <PageHeader
+        eyebrow="Workspace"
+        title="Billing"
+        description="Plan and usage data come from the backend account record. Invoices and payment methods are not exposed by the current API."
+        actions={
+          <button
+            onClick={() => void load()}
+            disabled={loading}
+            className="btn btn-secondary btn-sm"
           >
-            <div className="flex items-center gap-2 mb-2">
-              <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: s.bg }}>
-                <s.icon className="w-4 h-4" style={{ color: s.color }} />
-              </div>
-            </div>
-            <p className="text-[10px] font-medium uppercase tracking-wider" style={{ color: "var(--text-dim)" }}>{s.title}</p>
-            <p className="text-[20px] font-bold mt-0.5" style={{ color: "var(--text-primary)", letterSpacing: "-0.03em" }}>{s.value}</p>
-          </motion.div>
-        ))}
-      </div>
+            <RefreshCw className="w-3.5 h-3.5" /> Refresh
+          </button>
+        }
+      />
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <motion.div
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.15 }}
-          className="card"
-        >
-          <div className="px-5 py-3.5" style={{ borderBottom: "1px solid var(--border-subtle)" }}>
-            <h3 className="text-[13px] font-semibold" style={{ color: "var(--text-primary)" }}>Current Plan</h3>
-          </div>
-          <div className="p-5 space-y-4">
-            <div className="flex items-center justify-between">
+      <InlineNotice tone="info" title="Plan data, no billing actions">
+        This page shows authoritative plan and usage values from{" "}
+        <span className="app-mono">/api/me/usage</span>
+        and <span className="app-mono">/api/plans</span>. It does not generate invoices, payment
+        methods, or upgrade actions.
+      </InlineNotice>
+
+      {usageError && (
+        <InlineNotice tone="danger" title="Usage unavailable">
+          {usageError}
+        </InlineNotice>
+      )}
+      {plansError && (
+        <InlineNotice tone="warning" title="Plan catalog unavailable">
+          {plansError}
+        </InlineNotice>
+      )}
+
+      <SectionCard
+        title="Current plan"
+        subtitle="Read from /api/me/usage"
+        bodyClassName={loading || usageError ? "p-0" : "p-5"}
+      >
+        {loading ? (
+          <LoadingState label="Loading plan and usage" compact />
+        ) : usageError || !usage ? (
+          <ErrorState
+            message={usageError || "No usage record was returned"}
+            onRetry={() => void load()}
+          />
+        ) : (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <p style={{ fontSize: 20, fontWeight: 700, color: "var(--text-primary)" }}>Pro Plan</p>
-                <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 2 }}>Billed monthly</p>
+                <p className="text-[16px] font-semibold" style={{ color: "var(--text-primary)" }}>
+                  {usage.plan_display ?? usage.plan}
+                </p>
+                <p className="mt-1 text-[11px]" style={{ color: "var(--text-dim)" }}>
+                  {currentPlan
+                    ? priceLabel(currentPlan.price_per_month_cents)
+                    : "Price not published"}
+                </p>
               </div>
-              <div style={{ padding: "6px 14px", borderRadius: 9999, background: "var(--primary-subtle)", color: "var(--info)", fontSize: 12, fontWeight: 600 }}>Active</div>
+              <span
+                className="chip"
+                style={{ background: "var(--primary-subtle)", color: "var(--primary)" }}
+              >
+                {usage.subscription_enabled ? "Subscription enforced" : "Development mode"}
+              </span>
             </div>
-            <div style={{ borderTop: "1px solid var(--border-subtle)", paddingTop: 16 }}>
-              <div className="flex justify-between mb-2">
-                <span style={{ fontSize: 13, color: "var(--text-muted)" }}>Next billing date</span>
-                <span style={{ fontSize: 13, color: "var(--text-primary)", fontWeight: 500 }}>Aug 23, 2026</span>
+            <div className="grid gap-3 sm:grid-cols-3" style={{ color: "var(--text-secondary)" }}>
+              <div
+                className="rounded-xl p-4"
+                style={{ background: "var(--bg-inset)", border: "1px solid var(--border)" }}
+              >
+                <p
+                  className="text-[10px] uppercase tracking-wider"
+                  style={{ color: "var(--text-dim)" }}
+                >
+                  Scans used
+                </p>
+                <p className="mt-1 text-[16px] font-semibold">{usage.scans_used}</p>
               </div>
-              <div className="flex justify-between mb-2">
-                <span style={{ fontSize: 13, color: "var(--text-muted)" }}>Payment method</span>
-                <span style={{ fontSize: 13, color: "var(--text-primary)", fontWeight: 500 }}>Visa ****4242</span>
+              <div
+                className="rounded-xl p-4"
+                style={{ background: "var(--bg-inset)", border: "1px solid var(--border)" }}
+              >
+                <p
+                  className="text-[10px] uppercase tracking-wider"
+                  style={{ color: "var(--text-dim)" }}
+                >
+                  Monthly limit
+                </p>
+                <p className="mt-1 text-[16px] font-semibold">
+                  {usage.scans_limit === null ? "Unlimited" : usage.scans_limit}
+                </p>
               </div>
-              <div className="flex justify-between">
-                <span style={{ fontSize: 13, color: "var(--text-muted)" }}>Amount</span>
-                <span style={{ fontSize: 13, color: "var(--text-primary)", fontWeight: 700 }}>$99/mo</span>
+              <div
+                className="rounded-xl p-4"
+                style={{ background: "var(--bg-inset)", border: "1px solid var(--border)" }}
+              >
+                <p
+                  className="text-[10px] uppercase tracking-wider"
+                  style={{ color: "var(--text-dim)" }}
+                >
+                  Page limit
+                </p>
+                <p className="mt-1 text-[16px] font-semibold">
+                  {currentPlan ? currentPlan.max_pages_per_scan : "Not published"}
+                </p>
               </div>
             </div>
+            {usage.features && usage.features.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {usage.features.map((feature) => (
+                  <span
+                    key={feature}
+                    className="chip"
+                    style={{ background: "var(--bg-inset)", color: "var(--text-muted)" }}
+                  >
+                    {feature}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
-        </motion.div>
+        )}
+      </SectionCard>
 
-        <motion.div
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.25 }}
-          className="card"
-        >
-          <div className="px-5 py-3.5" style={{ borderBottom: "1px solid var(--border-subtle)" }}>
-            <h3 className="text-[13px] font-semibold" style={{ color: "var(--text-primary)" }}>Usage Breakdown</h3>
-          </div>
-          <div className="p-5 space-y-4">
-            {usageBreakdown.map((item, i) => (
-              <div key={i}>
-                <div className="flex justify-between mb-1.5">
-                  <span style={{ fontSize: 13, color: "var(--text-secondary)" }}>{item.label}</span>
-                  <span style={{ fontSize: 12, color: "var(--text-dim)" }}>{item.used} / {item.limit}</span>
-                </div>
-                <div style={{ width: "100%", height: 6, borderRadius: 3, background: "var(--border)", overflow: "hidden" }}>
-                  <div style={{ width: `${item.percent}%`, height: "100%", borderRadius: 3, background: item.percent > 80 ? "var(--danger)" : item.percent > 60 ? "var(--warning)" : "var(--success)" }} />
+      <SectionCard title="Available plans" subtitle="Read from /api/plans" bodyClassName="p-0">
+        {loading ? (
+          <LoadingState label="Loading plans" compact />
+        ) : plansError || !plans ? (
+          <ErrorState
+            message={plansError || "No plans were returned"}
+            onRetry={() => void load()}
+          />
+        ) : (
+          <div className="divide-y" style={{ borderColor: "var(--border)" }}>
+            {Object.values(plans).map((plan) => (
+              <div key={plan.name} className="px-5 py-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p
+                      className="text-[13px] font-semibold"
+                      style={{ color: "var(--text-primary)" }}
+                    >
+                      {plan.display_name}
+                    </p>
+                    <p className="mt-0.5 text-[11px]" style={{ color: "var(--text-dim)" }}>
+                      {priceLabel(plan.price_per_month_cents)} · {plan.scans_per_month} scans/mo ·
+                      up to {plan.max_pages_per_scan} pages
+                    </p>
+                  </div>
+                  <span
+                    className="chip"
+                    style={{ background: "var(--bg-inset)", color: "var(--text-muted)" }}
+                  >
+                    {plan.allowed_policies.join(", ")}
+                  </span>
                 </div>
               </div>
             ))}
           </div>
-        </motion.div>
-      </div>
+        )}
+      </SectionCard>
+
+      <p className="text-[11px]" style={{ color: "var(--text-dim)" }}>
+        Need assessment history?{" "}
+        <Link href="/dashboard/scans" className="underline">
+          Open scans
+        </Link>
+        .
+      </p>
     </div>
   );
 }

@@ -29,14 +29,26 @@ from backend.scanner.base import BaseScanner
 
 # Pagination parameter patterns
 PAGINATION_PARAMS = [
-    "limit", "per_page", "page_size", "count", "size", "max",
-    "offset", "page", "skip", "start", "from",
+    "limit",
+    "per_page",
+    "page_size",
+    "count",
+    "size",
+    "max",
+    "offset",
+    "page",
+    "skip",
+    "start",
+    "from",
 ]
 
 # Large values to test
 LARGE_VALUES = [
-    "999999", "999999999", "2147483647",  # Max 32-bit int
-    "-1", "0",  # Negative/zero edge cases
+    "999999",
+    "999999999",
+    "2147483647",  # Max 32-bit int
+    "-1",
+    "0",  # Negative/zero edge cases
 ]
 
 # Batch operation patterns
@@ -74,7 +86,9 @@ class APIPaginationScanner(BaseScanner):
         for large_val in LARGE_VALUES:
             start = time.time()
             resp = await self._request(
-                client, "GET", url,
+                client,
+                "GET",
+                url,
                 params={param: large_val},
             )
             elapsed = time.time() - start
@@ -90,8 +104,73 @@ class APIPaginationScanner(BaseScanner):
 
                 # Check if the response contains a large dataset
                 if isinstance(data, list) and len(data) > 100:
-                    self._add_finding(Vulnerability(
-                        name=f"Unrestricted Page Size: {param}={large_val}",
+                    self._add_finding(
+                        Vulnerability(
+                            name=f"Unrestricted Page Size: {param}={large_val}",
+                            category="Unrestricted Resource Consumption",
+                            severity=Severity.HIGH,
+                            url=url,
+                            method="GET",
+                            parameter=param,
+                            payload=large_val,
+                            evidence=(
+                                f"Request with {param}={large_val} returned "
+                                f"{len(data)} items in {elapsed:.1f}s"
+                            ),
+                            description=(
+                                f"The API accepts {param}={large_val} and returns "
+                                f"{len(data)} items. No pagination limit is enforced, "
+                                f"allowing resource exhaustion."
+                            ),
+                            impact=(
+                                "An attacker can cause denial of service by "
+                                "requesting extremely large datasets, exhausting "
+                                "server memory and database connections."
+                            ),
+                            recommendation=(
+                                "1. Enforce maximum page size limits (e.g., 100).\n"
+                                "2. Return 400 for values exceeding the limit.\n"
+                                "3. Implement cursor-based pagination.\n"
+                                "4. Add rate limiting for large page requests."
+                            ),
+                            confidence="high",
+                        )
+                    )
+                    return
+
+                # Check if response is significantly larger than baseline
+                if isinstance(data, dict):
+                    for key, val in data.items():
+                        if isinstance(val, list) and len(val) > 100:
+                            self._add_finding(
+                                Vulnerability(
+                                    name=f"Unrestricted Resource: {param}={large_val}",
+                                    category="Unrestricted Resource Consumption",
+                                    severity=Severity.HIGH,
+                                    url=url,
+                                    method="GET",
+                                    parameter=param,
+                                    payload=large_val,
+                                    evidence=(
+                                        f"Response field '{key}' contains "
+                                        f"{len(val)} items"
+                                    ),
+                                    description=(
+                                        f"API returns {len(val)} items in '{key}' "
+                                        f"field with {param}={large_val}."
+                                    ),
+                                    impact="Resource exhaustion via large responses.",
+                                    recommendation="Enforce pagination limits.",
+                                    confidence="high",
+                                )
+                            )
+                            return
+
+            # Slow response indicates resource exhaustion
+            if elapsed > 10.0:
+                self._add_finding(
+                    Vulnerability(
+                        name=f"Slow Response with {param}={large_val}",
                         category="Unrestricted Resource Consumption",
                         severity=Severity.HIGH,
                         url=url,
@@ -99,78 +178,18 @@ class APIPaginationScanner(BaseScanner):
                         parameter=param,
                         payload=large_val,
                         evidence=(
-                            f"Request with {param}={large_val} returned "
-                            f"{len(data)} items in {elapsed:.1f}s"
+                            f"Request took {elapsed:.1f}s with " f"{param}={large_val}"
                         ),
                         description=(
-                            f"The API accepts {param}={large_val} and returns "
-                            f"{len(data)} items. No pagination limit is enforced, "
-                            f"allowing resource exhaustion."
+                            f"API response time of {elapsed:.1f}s with "
+                            f"{param}={large_val} indicates potential "
+                            f"resource exhaustion."
                         ),
-                        impact=(
-                            "An attacker can cause denial of service by "
-                            "requesting extremely large datasets, exhausting "
-                            "server memory and database connections."
-                        ),
-                        recommendation=(
-                            "1. Enforce maximum page size limits (e.g., 100).\n"
-                            "2. Return 400 for values exceeding the limit.\n"
-                            "3. Implement cursor-based pagination.\n"
-                            "4. Add rate limiting for large page requests."
-                        ),
+                        impact="Denial of service via slow responses.",
+                        recommendation="Enforce pagination limits and timeouts.",
                         confidence="high",
-                    ))
-                    return
-
-                # Check if response is significantly larger than baseline
-                if isinstance(data, dict):
-                    for key, val in data.items():
-                        if isinstance(val, list) and len(val) > 100:
-                            self._add_finding(Vulnerability(
-                                name=f"Unrestricted Resource: {param}={large_val}",
-                                category="Unrestricted Resource Consumption",
-                                severity=Severity.HIGH,
-                                url=url,
-                                method="GET",
-                                parameter=param,
-                                payload=large_val,
-                                evidence=(
-                                    f"Response field '{key}' contains "
-                                    f"{len(val)} items"
-                                ),
-                                description=(
-                                    f"API returns {len(val)} items in '{key}' "
-                                    f"field with {param}={large_val}."
-                                ),
-                                impact="Resource exhaustion via large responses.",
-                                recommendation="Enforce pagination limits.",
-                                confidence="high",
-                            ))
-                            return
-
-            # Slow response indicates resource exhaustion
-            if elapsed > 10.0:
-                self._add_finding(Vulnerability(
-                    name=f"Slow Response with {param}={large_val}",
-                    category="Unrestricted Resource Consumption",
-                    severity=Severity.HIGH,
-                    url=url,
-                    method="GET",
-                    parameter=param,
-                    payload=large_val,
-                    evidence=(
-                        f"Request took {elapsed:.1f}s with "
-                        f"{param}={large_val}"
-                    ),
-                    description=(
-                        f"API response time of {elapsed:.1f}s with "
-                        f"{param}={large_val} indicates potential "
-                        f"resource exhaustion."
-                    ),
-                    impact="Denial of service via slow responses.",
-                    recommendation="Enforce pagination limits and timeouts.",
-                    confidence="high",
-                ))
+                    )
+                )
                 return
 
     async def _test_batch_abuse(
@@ -181,7 +200,9 @@ class APIPaginationScanner(BaseScanner):
         """Test batch operation size limits."""
         for batch in BATCH_PATTERNS:
             resp = await self._request(
-                client, "POST", url,
+                client,
+                "POST",
+                url,
                 json=batch,
             )
             if resp is None:
@@ -197,32 +218,34 @@ class APIPaginationScanner(BaseScanner):
                 if isinstance(data, dict):
                     processed = data.get("processed", data.get("count", 0))
                     if isinstance(processed, int) and processed > 50:
-                        self._add_finding(Vulnerability(
-                            name=f"Unrestricted Batch Size on {url}",
-                            category="Unrestricted Resource Consumption",
-                            severity=Severity.HIGH,
-                            url=url,
-                            method="POST",
-                            payload=str(batch)[:200],
-                            evidence=(
-                                f"Batch of {len(str(batch).split(','))} items "
-                                f"processed: {processed}"
-                            ),
-                            description=(
-                                f"API processes large batch operations without "
-                                f"limits. {processed} items processed in one request."
-                            ),
-                            impact=(
-                                "An attacker can process thousands of operations "
-                                "in a single request, exhausting server resources."
-                            ),
-                            recommendation=(
-                                "1. Limit batch size (e.g., max 50 items).\n"
-                                "2. Return 400 for oversized batches.\n"
-                                "3. Implement async processing for large batches."
-                            ),
-                            confidence="high",
-                        ))
+                        self._add_finding(
+                            Vulnerability(
+                                name=f"Unrestricted Batch Size on {url}",
+                                category="Unrestricted Resource Consumption",
+                                severity=Severity.HIGH,
+                                url=url,
+                                method="POST",
+                                payload=str(batch)[:200],
+                                evidence=(
+                                    f"Batch of {len(str(batch).split(','))} items "
+                                    f"processed: {processed}"
+                                ),
+                                description=(
+                                    f"API processes large batch operations without "
+                                    f"limits. {processed} items processed in one request."
+                                ),
+                                impact=(
+                                    "An attacker can process thousands of operations "
+                                    "in a single request, exhausting server resources."
+                                ),
+                                recommendation=(
+                                    "1. Limit batch size (e.g., max 50 items).\n"
+                                    "2. Return 400 for oversized batches.\n"
+                                    "3. Implement async processing for large batches."
+                                ),
+                                confidence="high",
+                            )
+                        )
                         return
 
     async def _test_search_exhaustion(
@@ -234,7 +257,9 @@ class APIPaginationScanner(BaseScanner):
         for search in EXPENSIVE_SEARCHES:
             start = time.time()
             resp = await self._request(
-                client, "GET", url,
+                client,
+                "GET",
+                url,
                 params=search,
             )
             elapsed = time.time() - start
@@ -244,29 +269,29 @@ class APIPaginationScanner(BaseScanner):
 
             # Slow response to expensive search
             if elapsed > 5.0 and resp.status_code == 200:
-                self._add_finding(Vulnerability(
-                    name=f"Expensive Search on {url}",
-                    category="Unrestricted Resource Consumption",
-                    severity=Severity.HIGH,
-                    url=url,
-                    method="GET",
-                    parameter=list(search.keys())[0],
-                    payload=str(list(search.values())[0])[:100],
-                    evidence=(
-                        f"Search query took {elapsed:.1f}s to process"
-                    ),
-                    description=(
-                        f"API processes expensive search queries without "
-                        f"resource limits. Query took {elapsed:.1f}s."
-                    ),
-                    impact="Resource exhaustion via expensive queries.",
-                    recommendation=(
-                        "1. Implement query complexity limits.\n"
-                        "2. Add timeouts for search operations.\n"
-                        "3. Use indexed searches only."
-                    ),
-                    confidence="high",
-                ))
+                self._add_finding(
+                    Vulnerability(
+                        name=f"Expensive Search on {url}",
+                        category="Unrestricted Resource Consumption",
+                        severity=Severity.HIGH,
+                        url=url,
+                        method="GET",
+                        parameter=list(search.keys())[0],
+                        payload=str(list(search.values())[0])[:100],
+                        evidence=(f"Search query took {elapsed:.1f}s to process"),
+                        description=(
+                            f"API processes expensive search queries without "
+                            f"resource limits. Query took {elapsed:.1f}s."
+                        ),
+                        impact="Resource exhaustion via expensive queries.",
+                        recommendation=(
+                            "1. Implement query complexity limits.\n"
+                            "2. Add timeouts for search operations.\n"
+                            "3. Use indexed searches only."
+                        ),
+                        confidence="high",
+                    )
+                )
                 return
 
     async def scan(self) -> list[Vulnerability]:
@@ -289,9 +314,7 @@ class APIPaginationScanner(BaseScanner):
                         if key in tested:
                             continue
                         tested.add(key)
-                        await self._test_large_page_size(
-                            client, endpoint.url, param
-                        )
+                        await self._test_large_page_size(client, endpoint.url, param)
 
                 # Test batch operations on list endpoints
                 if any(
@@ -307,8 +330,6 @@ class APIPaginationScanner(BaseScanner):
                 ):
                     await self._test_search_exhaustion(client, endpoint.url)
 
-        logger.info(
-            f"[{self.name}] Complete — {len(self.findings)} findings"
-        )
+        logger.info(f"[{self.name}] Complete — {len(self.findings)} findings")
         self._log_scan_summary()
         return self.findings

@@ -59,7 +59,9 @@ class LocalDevBackend(VaultBackend):
             )
         key = path.read_bytes()
         if len(key) != 32:
-            raise ValueError(f"[vault] KEK at {path} is not 32 bytes — refusing to start")
+            raise ValueError(
+                f"[vault] KEK at {path} is not 32 bytes — refusing to start"
+            )
         self._aead = AESGCM(key)
         self._key_path = str(path)
         logger.info(f"[vault] LocalDevBackend ready (key={self._key_path})")

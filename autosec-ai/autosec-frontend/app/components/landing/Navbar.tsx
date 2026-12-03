@@ -1,4 +1,4 @@
-'use client';
+"use client";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -8,16 +8,25 @@ import { WardynLogo } from "../brand/Logo";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
-function NavLink({ href, children }: { href: string; children: React.ReactNode }) {
+function NavLink({
+  href,
+  active,
+  children,
+}: {
+  href: string;
+  active: boolean;
+  children: React.ReactNode;
+}) {
   return (
-    <Link
-      href={href}
-      className="relative text-[14px] font-medium px-3 py-2 rounded-lg group transition-colors"
-      style={{ color: "var(--text-secondary)", textDecoration: "none" }}
-      onMouseEnter={(e) => { e.currentTarget.style.background = "rgba(255,255,255,0.06)"; }}
-      onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
-    >
+    <Link href={href} className="hero-nav-link" aria-current={active ? "true" : undefined}>
       {children}
+      {active && (
+        <motion.span
+          layoutId="landing-nav-active"
+          className="hero-nav-active"
+          transition={{ duration: 0.35, ease: EASE }}
+        />
+      )}
     </Link>
   );
 }
@@ -25,6 +34,25 @@ function NavLink({ href, children }: { href: string; children: React.ReactNode }
 export function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [activeHref, setActiveHref] = useState("");
+
+  useEffect(() => {
+    const ids = ["features", "how-it-works", "pricing", "faq"];
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+        if (visible) setActiveHref(`#${visible.target.id}`);
+      },
+      { rootMargin: "-35% 0px -55% 0px", threshold: [0, 0.1, 0.5] },
+    );
+    ids.forEach((id) => {
+      const element = document.getElementById(id);
+      if (element) observer.observe(element);
+    });
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 32);
@@ -35,7 +63,9 @@ export function Navbar() {
 
   useEffect(() => {
     document.body.style.overflow = mobileOpen ? "hidden" : "";
-    return () => { document.body.style.overflow = ""; };
+    return () => {
+      document.body.style.overflow = "";
+    };
   }, [mobileOpen]);
 
   return (
@@ -48,36 +78,62 @@ export function Navbar() {
         background: scrolled || mobileOpen ? "rgba(2,6,23,0.92)" : "rgba(2,6,23,0.5)",
         backdropFilter: "blur(32px) saturate(150%)",
         WebkitBackdropFilter: "blur(32px) saturate(150%)",
-        borderBottom: scrolled || mobileOpen ? "1px solid rgba(255,255,255,0.06)" : "1px solid transparent",
+        borderBottom:
+          scrolled || mobileOpen ? "1px solid rgba(255,255,255,0.06)" : "1px solid transparent",
         boxShadow: scrolled ? "0 8px 32px rgba(0,0,0,0.3)" : "none",
         transition: "all 0.4s cubic-bezier(0.16,1,0.3,1)",
       }}
     >
-      <div className="absolute bottom-0 left-0 right-0 h-[1px]"
-        style={{ background: "linear-gradient(90deg,transparent 0%,rgba(37,99,235,0.2) 35%,rgba(124,58,237,0.15) 65%,transparent 100%)" }}
+      <div
+        className="absolute bottom-0 left-0 right-0 h-[1px]"
+        style={{
+          background:
+            "linear-gradient(90deg,transparent 0%,rgba(37,99,235,0.2) 35%,rgba(124,58,237,0.15) 65%,transparent 100%)",
+        }}
       />
+
+      <div className="hero-nav-utility">
+        <span className="hidden sm:inline">WARDYN / DAST CONTROL PLANE</span>
+        <span className="hero-nav-utility-status">
+          <span className="pulse-dot pulse-dot-success !h-[5px] !w-[5px]" />
+          SCANNER GRID ONLINE
+        </span>
+        <span className="hidden sm:inline">AUTHORIZED USE ONLY</span>
+      </div>
 
       <div
         className="w-full max-w-[1440px] mx-auto px-6 lg:px-12 xl:px-16 flex items-center justify-between"
-        style={{ height: scrolled ? 64 : 72, transition: "height 0.3s cubic-bezier(0.16,1,0.3,1)" }}
+        style={{ height: scrolled ? 60 : 68, transition: "height 0.3s cubic-bezier(0.16,1,0.3,1)" }}
       >
         <Link href="/" className="flex items-center" style={{ textDecoration: "none" }}>
           <WardynLogo variant="horizontal" size={40} showText={true} theme="dark" />
         </Link>
 
-        <div className="hidden md:flex items-center gap-0.5 px-2 py-1.5 rounded-xl"
-          style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}
+        <div
+          className="hidden md:flex items-center gap-0.5 px-2 py-1.5 rounded-xl"
+          style={{
+            background: "rgba(255,255,255,0.03)",
+            border: "1px solid rgba(255,255,255,0.06)",
+          }}
         >
-          <NavLink href="#features">Features</NavLink>
-          <NavLink href="#how-it-works">How it works</NavLink>
-          <NavLink href="#pricing">Pricing</NavLink>
-          <NavLink href="#faq">FAQ</NavLink>
+          <NavLink href="#features" active={activeHref === "#features"}>
+            Features
+          </NavLink>
+          <NavLink href="#how-it-works" active={activeHref === "#how-it-works"}>
+            How it works
+          </NavLink>
+          <NavLink href="#pricing" active={activeHref === "#pricing"}>
+            Pricing
+          </NavLink>
+          <NavLink href="#faq" active={activeHref === "#faq"}>
+            FAQ
+          </NavLink>
         </div>
 
         <div className="flex items-center gap-3">
           <Link
             href="/login"
-            className="hidden sm:inline-flex items-center justify-center rounded-xl font-semibold transition-all duration-200"
+            className="hidden lg:inline-flex items-center justify-center rounded-xl font-semibold transition-all duration-200"
             style={{
               height: 44,
               padding: "0 18px",
@@ -102,7 +158,7 @@ export function Navbar() {
           </Link>
           <Link
             href="/login"
-            className="inline-flex items-center justify-center rounded-xl font-bold transition-all duration-200"
+            className="hidden sm:inline-flex items-center justify-center rounded-xl font-bold transition-all duration-200"
             style={{
               height: 46,
               padding: "0 28px",
@@ -131,7 +187,7 @@ export function Navbar() {
               e.currentTarget.style.transform = "translateY(-2px)";
             }}
           >
-            Get Started
+            Start scan
             <ArrowRight className="w-4 h-4" />
           </Link>
           <button
@@ -165,12 +221,32 @@ export function Navbar() {
               onClick={() => setMobileOpen(false)}
               className="block text-[15px] font-medium py-3 px-3 rounded-lg transition-colors"
               style={{ color: "var(--text-secondary)" }}
-              onMouseEnter={(e) => { e.currentTarget.style.background = "rgba(255,255,255,0.06)"; e.currentTarget.style.color = "var(--text-primary)"; }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "var(--text-secondary)"; }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.background = "rgba(255,255,255,0.06)";
+                e.currentTarget.style.color = "var(--text-primary)";
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.background = "transparent";
+                e.currentTarget.style.color = "var(--text-secondary)";
+              }}
             >
               {label}
             </Link>
           ))}
+          <Link
+            href="/login"
+            onClick={() => setMobileOpen(false)}
+            className="mt-4 flex items-center justify-center gap-2 rounded-xl px-6 py-3 text-[15px] font-semibold"
+            style={{
+              background: "linear-gradient(135deg, #3b82f6, #2563eb)",
+              color: "#fff",
+              textDecoration: "none",
+              boxShadow: "0 4px 16px rgba(59,130,246,0.3)",
+            }}
+          >
+            Start scan
+            <ArrowRight className="w-4 h-4" />
+          </Link>
         </motion.div>
       )}
     </motion.nav>

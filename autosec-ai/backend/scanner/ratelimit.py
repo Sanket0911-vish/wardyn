@@ -34,18 +34,58 @@ TEST_REQUESTS = 15
 # API paths that are sensitive enough to warrant rate-limit checks
 _API_RATE_LIMIT_PATHS: list[tuple[str, str, str, dict]] = [
     # (path, human_name, method, body_json)
-    ("/auth/register",           "Registration",          "POST", {"email": "probe@wardyn-test.invalid", "password": "Probe123!"}),
-    ("/api/register",            "Registration",          "POST", {"email": "probe@wardyn-test.invalid", "password": "Probe123!"}),
-    ("/register",                "Registration",          "POST", {"email": "probe@wardyn-test.invalid", "password": "Probe123!"}),
-    ("/signup",                  "Registration",          "POST", {"email": "probe@wardyn-test.invalid", "password": "Probe123!"}),
-    ("/auth/forgot-password",    "Password Reset",        "POST", {"email": "probe@wardyn-test.invalid"}),
-    ("/forgot-password",         "Password Reset",        "POST", {"email": "probe@wardyn-test.invalid"}),
-    ("/api/auth/forgot-password","Password Reset",        "POST", {"email": "probe@wardyn-test.invalid"}),
-    ("/password-reset",          "Password Reset",        "POST", {"email": "probe@wardyn-test.invalid"}),
-    ("/api/search",              "Search API",            "GET",  {}),
-    ("/search",                  "Search",                "GET",  {}),
-    ("/api/users",               "User List API",         "GET",  {}),
-    ("/api/v1/search",           "Search API v1",         "GET",  {}),
+    (
+        "/auth/register",
+        "Registration",
+        "POST",
+        {"email": "probe@wardyn-test.invalid", "password": "Probe123!"},
+    ),
+    (
+        "/api/register",
+        "Registration",
+        "POST",
+        {"email": "probe@wardyn-test.invalid", "password": "Probe123!"},
+    ),
+    (
+        "/register",
+        "Registration",
+        "POST",
+        {"email": "probe@wardyn-test.invalid", "password": "Probe123!"},
+    ),
+    (
+        "/signup",
+        "Registration",
+        "POST",
+        {"email": "probe@wardyn-test.invalid", "password": "Probe123!"},
+    ),
+    (
+        "/auth/forgot-password",
+        "Password Reset",
+        "POST",
+        {"email": "probe@wardyn-test.invalid"},
+    ),
+    (
+        "/forgot-password",
+        "Password Reset",
+        "POST",
+        {"email": "probe@wardyn-test.invalid"},
+    ),
+    (
+        "/api/auth/forgot-password",
+        "Password Reset",
+        "POST",
+        {"email": "probe@wardyn-test.invalid"},
+    ),
+    (
+        "/password-reset",
+        "Password Reset",
+        "POST",
+        {"email": "probe@wardyn-test.invalid"},
+    ),
+    ("/api/search", "Search API", "GET", {}),
+    ("/search", "Search", "GET", {}),
+    ("/api/users", "User List API", "GET", {}),
+    ("/api/v1/search", "Search API v1", "GET", {}),
 ]
 
 
@@ -69,9 +109,7 @@ class RateLimitScanner(BaseScanner):
             return
 
         other_fields = {
-            f.name: f.value or ""
-            for f in form.fields
-            if f.field_type == "hidden"
+            f.name: f.value or "" for f in form.fields if f.field_type == "hidden"
         }
 
         responses = []
@@ -107,48 +145,55 @@ class RateLimitScanner(BaseScanner):
             body = resp.text.lower()
             if any(
                 sig in body
-                for sig in ("captcha", "too many", "try again later",
-                            "rate limit", "slow down")
+                for sig in (
+                    "captcha",
+                    "too many",
+                    "try again later",
+                    "rate limit",
+                    "slow down",
+                )
             ):
                 captcha_shown = True
                 break
 
         if not rate_limited and not captcha_shown:
-            self._add_finding(Vulnerability(
-                name="Missing Rate Limiting on Login Form",
-                category="Broken Authentication",
-                severity=Severity.MEDIUM,
-                url=form.action,
-                method="POST",
-                evidence=(
-                    f"Sent {n_requests} rapid login attempts with wrong "
-                    f"credentials. No 429/503 response, no CAPTCHA, no "
-                    f"account lockout observed."
-                ),
-                description=(
-                    f"The login form at {form.action} does not enforce rate "
-                    f"limiting or progressive delays. An attacker can send "
-                    f"unlimited login attempts to brute-force credentials or "
-                    f"enumerate valid usernames."
-                ),
-                impact=(
-                    "Enables brute-force attacks against user credentials. "
-                    "Combined with weak passwords or credential stuffing from "
-                    "breached databases, this often leads to account takeover."
-                ),
-                recommendation=(
-                    "1. Implement rate limiting on login endpoints: "
-                    "5 attempts per email/IP per 15 minutes.\n"
-                    "2. Add progressive delays (exponential backoff) after "
-                    "failed attempts.\n"
-                    "3. Lock accounts temporarily after N failed attempts.\n"
-                    "4. Use CAPTCHA after 3-5 failed attempts.\n"
-                    "5. Monitor for credential stuffing patterns and block "
-                    "suspicious IPs.\n"
-                    "6. Consider adopting passwordless or MFA."
-                ),
-                confidence="high",
-            ))
+            self._add_finding(
+                Vulnerability(
+                    name="Missing Rate Limiting on Login Form",
+                    category="Broken Authentication",
+                    severity=Severity.MEDIUM,
+                    url=form.action,
+                    method="POST",
+                    evidence=(
+                        f"Sent {n_requests} rapid login attempts with wrong "
+                        f"credentials. No 429/503 response, no CAPTCHA, no "
+                        f"account lockout observed."
+                    ),
+                    description=(
+                        f"The login form at {form.action} does not enforce rate "
+                        f"limiting or progressive delays. An attacker can send "
+                        f"unlimited login attempts to brute-force credentials or "
+                        f"enumerate valid usernames."
+                    ),
+                    impact=(
+                        "Enables brute-force attacks against user credentials. "
+                        "Combined with weak passwords or credential stuffing from "
+                        "breached databases, this often leads to account takeover."
+                    ),
+                    recommendation=(
+                        "1. Implement rate limiting on login endpoints: "
+                        "5 attempts per email/IP per 15 minutes.\n"
+                        "2. Add progressive delays (exponential backoff) after "
+                        "failed attempts.\n"
+                        "3. Lock accounts temporarily after N failed attempts.\n"
+                        "4. Use CAPTCHA after 3-5 failed attempts.\n"
+                        "5. Monitor for credential stuffing patterns and block "
+                        "suspicious IPs.\n"
+                        "6. Consider adopting passwordless or MFA."
+                    ),
+                    confidence="high",
+                )
+            )
 
     async def _test_api_rate_limit(
         self,
@@ -167,7 +212,9 @@ class RateLimitScanner(BaseScanner):
         try:
             probe_method = "POST" if method == "POST" else "GET"
             if probe_method == "POST":
-                probe = await client.post(url, json=body, timeout=self.config.scan_timeout)
+                probe = await client.post(
+                    url, json=body, timeout=self.config.scan_timeout
+                )
             else:
                 probe = await client.get(url, timeout=self.config.scan_timeout)
 
@@ -179,7 +226,9 @@ class RateLimitScanner(BaseScanner):
 
             # SPA app-shell response — not a real API endpoint
             if self._is_same_as_homepage(probe.text):
-                logger.debug(f"[{self.name}] Skipping {url} — SPA route (same as homepage)")
+                logger.debug(
+                    f"[{self.name}] Skipping {url} — SPA route (same as homepage)"
+                )
                 return
 
             # HTML response with no JSON → likely a SPA or non-API page
@@ -187,7 +236,9 @@ class RateLimitScanner(BaseScanner):
             is_json_api = "json" in ct
             is_form_redirect = probe.status_code in (200, 302, 400, 401, 403, 422)
             if not is_json_api and not is_form_redirect:
-                logger.debug(f"[{self.name}] Skipping {url} — not a JSON API (ct={ct!r})")
+                logger.debug(
+                    f"[{self.name}] Skipping {url} — not a JSON API (ct={ct!r})"
+                )
                 return
 
         except Exception:
@@ -197,7 +248,9 @@ class RateLimitScanner(BaseScanner):
         for _ in range(n_requests):
             try:
                 if method == "POST":
-                    resp = await client.post(url, json=body, timeout=self.config.scan_timeout)
+                    resp = await client.post(
+                        url, json=body, timeout=self.config.scan_timeout
+                    )
                 else:
                     resp = await client.get(url, timeout=self.config.scan_timeout)
                 responses.append(resp)
@@ -210,48 +263,50 @@ class RateLimitScanner(BaseScanner):
             return
 
         rate_limited = any(r.status_code in (429, 503) for r in responses)
-        has_retry_after = any(r.headers.get("retry-after") for r in responses)
         captcha_shown = any(
-            any(sig in r.text.lower() for sig in ("captcha", "too many", "rate limit", "slow down"))
+            any(
+                sig in r.text.lower()
+                for sig in ("captcha", "too many", "rate limit", "slow down")
+            )
             for r in responses
         )
 
         if not rate_limited and not captcha_shown:
-            self._add_finding(Vulnerability(
-                name=f"Missing Rate Limiting on {name} Endpoint",
-                category="Broken Authentication",
-                severity=Severity.MEDIUM,
-                url=url,
-                method=method,
-                evidence=(
-                    f"Sent {len(responses)} rapid requests to {url} "
-                    f"(all received HTTP {responses[-1].status_code}). "
-                    f"No 429/503, no Retry-After header, no CAPTCHA signal detected."
-                ),
-                description=(
-                    f"The {name.lower()} endpoint at {url} does not enforce "
-                    f"rate limiting. An attacker can send unlimited requests "
-                    f"to enumerate accounts, brute-force passwords, or abuse "
-                    f"the endpoint at high volume."
-                ),
-                impact=(
-                    f"Without rate limiting, attackers can automate attacks "
-                    f"against the {name.lower()} endpoint: account enumeration, "
-                    f"brute-force, credential stuffing, or resource abuse."
-                ),
-                recommendation=(
-                    f"1. Apply rate limiting to {url}: e.g., 5 requests/IP/min.\n"
-                    "2. Return HTTP 429 with a Retry-After header when exceeded.\n"
-                    "3. Add progressive backoff or CAPTCHA after repeated failures.\n"
-                    "4. Consider IP-based throttling at the reverse-proxy layer."
-                ),
-                confidence="high",
-            ))
+            self._add_finding(
+                Vulnerability(
+                    name=f"Missing Rate Limiting on {name} Endpoint",
+                    category="Broken Authentication",
+                    severity=Severity.MEDIUM,
+                    url=url,
+                    method=method,
+                    evidence=(
+                        f"Sent {len(responses)} rapid requests to {url} "
+                        f"(all received HTTP {responses[-1].status_code}). "
+                        f"No 429/503, no Retry-After header, no CAPTCHA signal detected."
+                    ),
+                    description=(
+                        f"The {name.lower()} endpoint at {url} does not enforce "
+                        f"rate limiting. An attacker can send unlimited requests "
+                        f"to enumerate accounts, brute-force passwords, or abuse "
+                        f"the endpoint at high volume."
+                    ),
+                    impact=(
+                        f"Without rate limiting, attackers can automate attacks "
+                        f"against the {name.lower()} endpoint: account enumeration, "
+                        f"brute-force, credential stuffing, or resource abuse."
+                    ),
+                    recommendation=(
+                        f"1. Apply rate limiting to {url}: e.g., 5 requests/IP/min.\n"
+                        "2. Return HTTP 429 with a Retry-After header when exceeded.\n"
+                        "3. Add progressive backoff or CAPTCHA after repeated failures.\n"
+                        "4. Consider IP-based throttling at the reverse-proxy layer."
+                    ),
+                    confidence="high",
+                )
+            )
 
     async def scan(self) -> list[Vulnerability]:
-        logger.info(
-            f"[{self.name}] Starting rate limiting scan (mode={self.mode})..."
-        )
+        logger.info(f"[{self.name}] Starting rate limiting scan (mode={self.mode})...")
 
         n_requests = self._mode.get("ratelimit_requests", 0)
         if n_requests == 0:
@@ -276,7 +331,8 @@ class RateLimitScanner(BaseScanner):
                 re.I,
             )
             discovered_auth_urls: set[str] = {
-                ep.url for ep in self.crawl_result.endpoints
+                ep.url
+                for ep in self.crawl_result.endpoints
                 if _AUTH_PATH_RE.search(ep.url)
             }
 
@@ -309,7 +365,9 @@ class RateLimitScanner(BaseScanner):
                 if url in tested_urls:
                     continue
                 tested_urls.add(url)
-                await self._test_api_rate_limit(client, url, name, method, body, n_requests=n_requests)
+                await self._test_api_rate_limit(
+                    client, url, name, method, body, n_requests=n_requests
+                )
                 if any(name in f.name for f in self.findings):
                     reported_names.add(name)
 

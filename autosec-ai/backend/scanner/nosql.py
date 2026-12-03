@@ -72,14 +72,24 @@ class NoSQLiScanner(BaseScanner):
         baseline (wrong-creds) — indicating a potential auth bypass.
         """
         # Status code flip: baseline failed (401/403/200-with-error), injection succeeded
-        if injection.status_code in (200, 302) and baseline.status_code not in (200, 302):
+        if injection.status_code in (200, 302) and baseline.status_code not in (
+            200,
+            302,
+        ):
             return True
 
         # Body length changed by more than 20 %
         base_len = len(baseline.text)
         inj_len = len(injection.text)
         if base_len > 0 and abs(inj_len - base_len) / base_len > 0.20:
-            success_signs = {"dashboard", "welcome", "logout", "profile", "token", "access"}
+            success_signs = {
+                "dashboard",
+                "welcome",
+                "logout",
+                "profile",
+                "token",
+                "access",
+            }
             base_lower = baseline.text.lower()
             inj_lower = injection.text.lower()
             base_has = any(s in base_lower for s in success_signs)
@@ -90,9 +100,7 @@ class NoSQLiScanner(BaseScanner):
 
         return False
 
-    async def _test_login_form(
-        self, client: httpx.AsyncClient, form
-    ) -> None:
+    async def _test_login_form(self, client: httpx.AsyncClient, form) -> None:
         """Test a login form with NoSQL injection payloads."""
         # Find username + password fields
         user_field = None
@@ -135,48 +143,52 @@ class NoSQLiScanner(BaseScanner):
                 continue
 
             if resp.status_code in (200, 302):
-                self._add_finding(Vulnerability(
-                    name=f"NoSQL Injection — Authentication Bypass ({description})",
-                    category="NoSQL Injection",
-                    severity=Severity.CRITICAL,
-                    url=form.action,
-                    method="POST",
-                    parameter=f"{user_field}, {pass_field}",
-                    payload=f'{user_field}: {payload_str}',
-                    evidence=(
-                        f"Injecting MongoDB operator '{payload_str}' into login "
-                        f"fields produced a successful response. "
-                        f"Status: {resp.status_code}"
-                    ),
-                    description=(
-                        f"The login endpoint appears vulnerable to NoSQL injection. "
-                        f"The application passes user input directly to a MongoDB "
-                        f"query without type checking, allowing operator injection "
-                        f"via JSON objects like {payload_str}."
-                    ),
-                    impact=(
-                        "Authentication bypass without credentials. Attacker "
-                        "gains access to any user account. Depending on the "
-                        "operator used, this can also enable data extraction."
-                    ),
-                    recommendation=(
-                        "1. Always validate input types on the server side. "
-                        "Login fields should be strings, not objects.\n"
-                        "2. Use strict Mongoose/Django ORM schemas that enforce "
-                        "field types.\n"
-                        "3. Sanitize user input with libraries like "
-                        "express-mongo-sanitize (Node.js) or use parameterized "
-                        "queries.\n"
-                        "4. Reject login requests where username/password are "
-                        "not strings."
-                    ),
-                    confidence="high",
-                    raw_response_snippet=self._snippet(resp.text),
-                ))
+                self._add_finding(
+                    Vulnerability(
+                        name=f"NoSQL Injection — Authentication Bypass ({description})",
+                        category="NoSQL Injection",
+                        severity=Severity.CRITICAL,
+                        url=form.action,
+                        method="POST",
+                        parameter=f"{user_field}, {pass_field}",
+                        payload=f"{user_field}: {payload_str}",
+                        evidence=(
+                            f"Injecting MongoDB operator '{payload_str}' into login "
+                            f"fields produced a successful response. "
+                            f"Status: {resp.status_code}"
+                        ),
+                        description=(
+                            f"The login endpoint appears vulnerable to NoSQL injection. "
+                            f"The application passes user input directly to a MongoDB "
+                            f"query without type checking, allowing operator injection "
+                            f"via JSON objects like {payload_str}."
+                        ),
+                        impact=(
+                            "Authentication bypass without credentials. Attacker "
+                            "gains access to any user account. Depending on the "
+                            "operator used, this can also enable data extraction."
+                        ),
+                        recommendation=(
+                            "1. Always validate input types on the server side. "
+                            "Login fields should be strings, not objects.\n"
+                            "2. Use strict Mongoose/Django ORM schemas that enforce "
+                            "field types.\n"
+                            "3. Sanitize user input with libraries like "
+                            "express-mongo-sanitize (Node.js) or use parameterized "
+                            "queries.\n"
+                            "4. Reject login requests where username/password are "
+                            "not strings."
+                        ),
+                        confidence="high",
+                        raw_response_snippet=self._snippet(resp.text),
+                    )
+                )
                 return  # One confirmed bypass per form is enough
 
     async def scan(self) -> list[Vulnerability]:
-        logger.info(f"[{self.name}] Starting NoSQL injection scan (mode={self.mode})...")
+        logger.info(
+            f"[{self.name}] Starting NoSQL injection scan (mode={self.mode})..."
+        )
         if not self._mode_allows("inject_payloads"):
             logger.info(f"[{self.name}] Safe mode — skipping injection tests")
             return self.findings

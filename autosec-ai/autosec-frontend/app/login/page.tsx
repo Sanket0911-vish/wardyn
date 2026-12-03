@@ -1,479 +1,1003 @@
-'use client';
+"use client";
 
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { motion } from "framer-motion";
-import { signInWithEmailAndPassword } from "firebase/auth";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import {
+  browserLocalPersistence,
+  browserSessionPersistence,
+  confirmPasswordReset,
+  createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
+  setPersistence,
+  signInWithEmailAndPassword,
+  signOut,
+  updateProfile,
+} from "firebase/auth";
+import {
+  Activity,
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  FileText,
+  KeyRound,
+  Loader2,
+  Lock,
+  Mail,
+  ShieldCheck,
+  UserRound,
+} from "lucide-react";
 import { auth } from "@/lib/firebase";
 import { useAuth } from "@/contexts/auth-context";
-import {
-  ArrowRight, Loader2, Eye, EyeOff, Shield, Brain,
-  Activity, AlertTriangle, Zap, Lock, Globe,
-  TrendingUp, Bell, Search, Radar, Server, CheckCircle, Check,
-  ShieldCheck, Fingerprint, FileCheck, Sparkles
-} from "lucide-react";
 import { WardynLogo } from "@/app/components/brand/Logo";
+import { ThreatNetwork } from "@/app/components/landing/hero/ThreatNetwork";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const SECURITY_BADGES = [
-  { icon: Lock, label: "AES-256 Encryption" },
-  { icon: ShieldCheck, label: "SOC 2 Certified" },
-  { icon: FileCheck, label: "GDPR Compliant" },
-  { icon: Fingerprint, label: "Zero Knowledge" },
-];
+type View = "signin" | "register" | "forgot" | "reset";
+type ApiStatus = "checking" | "online" | "offline";
+type ResetKind = "firebase" | "backend" | null;
 
-function LiveMetrics() {
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    const interval = setInterval(() => setTick(t => t + 1), 3000);
-    return () => clearInterval(interval);
-  }, []);
+function safeNextPath(value?: string | null): string {
+  if (!value || !value.startsWith("/") || value.startsWith("//")) return "/dashboard";
+  if (value.includes("\\") || /[\r\n\t]/.test(value)) return "/dashboard";
+  const path = value.split("?")[0];
+  if (["/login", "/signin", "/auth"].includes(path)) return "/dashboard";
+  return value;
+}
 
-  const metrics = [
-    { label: "Security Score", value: "94", icon: Shield, color: "var(--success)" },
-    { label: "Threats Blocked", value: "1,247", icon: Zap, color: "var(--info)" },
-    { label: "AI Agents", value: "12", icon: Brain, color: "var(--purple)" },
-    { label: "Protected Assets", value: "48", icon: Globe, color: "var(--cyan)" },
-  ];
+function currentNextPath(): string {
+  if (typeof window === "undefined") return "/dashboard";
+  return safeNextPath(new URLSearchParams(window.location.search).get("next"));
+}
 
-  const events = [
-    { icon: Shield, label: "Threat Blocked", detail: "SQL Injection on /api/users", color: "var(--success)", time: "2s ago" },
-    { icon: Brain, label: "AI Analysis", detail: "Scan complete — 0 critical", color: "var(--purple)", time: "8s ago" },
-    { icon: AlertTriangle, label: "Vulnerability Found", detail: "XSS on /search endpoint", color: "var(--warning)", time: "15s ago" },
-    { icon: Radar, label: "Threat Detected", detail: "Brute force attempt blocked", color: "var(--danger)", time: "22s ago" },
-    { icon: Activity, label: "Scan Running", detail: "30 scanners active, 78%", color: "var(--info)", time: "30s ago" },
-  ];
+function isValidEmail(value: string): boolean {
+  return EMAIL_PATTERN.test(value.trim());
+}
 
-  const visibleEvents = events.slice(0, (tick % 5) + 1);
+async function responseMessage(response: Response, fallback: string): Promise<string> {
+  try {
+    const data = await response.json();
+    if (typeof data?.detail === "string") return data.detail;
+    if (typeof data?.message === "string") return data.message;
+  } catch {
+    try {
+      const text = await response.text();
+      if (text) return text.slice(0, 200);
+    } catch {
+      void 0;
+    }
+  }
+  return fallback;
+}
+
+function authMessage(error: unknown, fallback: string): string {
+  const code = (error as { code?: string } | null)?.code ?? "";
+  if (code === "auth/invalid-email") return "Enter a valid email address.";
+  if (
+    code === "auth/user-not-found" ||
+    code === "auth/wrong-password" ||
+    code === "auth/invalid-credential"
+  ) {
+    return "Invalid email or password.";
+  }
+  if (code === "auth/too-many-requests") return "Too many attempts. Please try again later.";
+  if (code === "auth/user-disabled") return "This account has been disabled.";
+  if (code === "auth/network-request-failed") return "Network error. Check your connection.";
+  if (code === "auth/email-already-in-use") return "An account with this email already exists.";
+  if (code === "auth/weak-password") return "Use a password with at least 6 characters.";
+  if (code === "auth/expired-action-code" || code === "auth/invalid-action-code") {
+    return "This reset link is invalid or has expired. Request a new one.";
+  }
+  return fallback;
+}
+
+function RevealWord({
+  text,
+  accent = false,
+  delay = 0,
+  reduced,
+}: {
+  text: string;
+  accent?: boolean;
+  delay?: number;
+  reduced: boolean;
+}) {
+  return (
+    <span className="hero-word-clip">
+      <motion.span
+        className={accent ? "hero-word hero-word-accent" : "hero-word"}
+        initial={reduced ? { opacity: 1 } : { y: "112%", opacity: 0, filter: "blur(10px)" }}
+        animate={{ y: "0%", opacity: 1, filter: "blur(0px)" }}
+        transition={{ duration: reduced ? 0 : 0.8, delay: reduced ? 0 : delay, ease: EASE }}
+      >
+        {text}
+      </motion.span>
+    </span>
+  );
+}
+
+function SecurityVisual({ apiStatus, reduced }: { apiStatus: ApiStatus; reduced: boolean }) {
+  const status =
+    apiStatus === "online"
+      ? { label: "Wardyn API available", color: "var(--success)", dot: "pulse-dot-success" }
+      : apiStatus === "offline"
+        ? { label: "Wardyn API unavailable", color: "var(--warning)", dot: "pulse-dot" }
+        : { label: "Checking API status", color: "var(--text-muted)", dot: "pulse-dot" };
 
   return (
-    <div className="relative w-full h-full flex flex-col items-center justify-center p-8 lg:p-12 overflow-hidden">
-      <div className="absolute inset-0 pointer-events-none grid-bg opacity-20" />
-      <div className="absolute inset-0 pointer-events-none" style={{ background: "radial-gradient(ellipse 70% 50% at 50% 40%, rgba(37,99,235,0.12), transparent)" }} />
+    <section className="auth-visual" aria-label="Wardyn sign in">
+      <div className="hero-grid-layer" aria-hidden="true" />
+      <div className="hero-glow-layer" aria-hidden="true" />
+      <ThreatNetwork />
 
-      <div className="relative z-10 w-full max-w-lg">
+      <motion.div
+        className="auth-visual-inner"
+        initial={reduced ? { opacity: 1 } : { opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: reduced ? 0 : 0.5, ease: EASE }}
+      >
+        <Link href="/" className="auth-brand" aria-label="Wardyn home">
+          <WardynLogo variant="horizontal" size={38} showText theme="dark" />
+        </Link>
+
+        <div className="auth-visual-copy">
+          <motion.div
+            className="hero-eyebrow"
+            initial={reduced ? { opacity: 1 } : { opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: reduced ? 0 : 0.5, ease: EASE }}
+          >
+            <span className="hero-eyebrow-line" />
+            <span className="hero-eyebrow-dot" />
+            <span>APPLICATION SECURITY / SECURE ACCESS</span>
+          </motion.div>
+
+          <h1 className="auth-headline" aria-label="Secure your applications.">
+            <span className="block" aria-hidden="true">
+              <RevealWord text="SECURE YOUR" delay={0.12} reduced={reduced} />
+            </span>
+            <span className="block" aria-hidden="true">
+              <RevealWord text="APPLICATIONS." accent delay={0.32} reduced={reduced} />
+            </span>
+          </h1>
+
+          <motion.p
+            className="auth-copy"
+            initial={reduced ? { opacity: 1 } : { opacity: 0, y: 18, filter: "blur(6px)" }}
+            animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+            transition={{ duration: reduced ? 0 : 0.7, delay: reduced ? 0 : 0.58, ease: EASE }}
+          >
+            Sign in to manage your security scans, review validated findings and keep your
+            applications protected.
+          </motion.p>
+
+          <motion.div
+            className="auth-status"
+            role="status"
+            initial={reduced ? { opacity: 1 } : { opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: reduced ? 0 : 0.55, delay: reduced ? 0 : 0.76, ease: EASE }}
+          >
+            <span className={status.dot} style={{ background: status.color }} />
+            <span style={{ color: status.color }}>{status.label}</span>
+            <span className="hero-status-separator" />
+            <ShieldCheck aria-hidden="true" />
+            <span>AUTHORIZED USE ONLY</span>
+          </motion.div>
+        </div>
+
         <motion.div
-          initial={{ opacity: 0, y: 20, scale: 0.96 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 0.7, delay: 0.2, ease: EASE }}
-          className="rounded-xl overflow-hidden"
-          style={{ background: "rgba(15,23,42,0.92)", border: "1px solid rgba(255,255,255,0.08)", boxShadow: "0 24px 64px rgba(0,0,0,0.4)" }}
+          className="auth-hud"
+          initial={reduced ? { opacity: 1 } : { opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: reduced ? 0 : 0.7, delay: reduced ? 0 : 0.86, ease: EASE }}
         >
-          <div className="flex items-center justify-between px-4 py-2" style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
-            <div className="flex gap-1.5">
-              <span className="w-2 h-2 rounded-full" style={{ background: "var(--danger)" }} />
-              <span className="w-2 h-2 rounded-full" style={{ background: "var(--warning)" }} />
-              <span className="w-2 h-2 rounded-full" style={{ background: "var(--success)" }} />
+          {!reduced && <div className="auth-scanline" aria-hidden="true" />}
+          <div className="hero-hud-bar">
+            <span>YOUR WORKSPACE / WARDYN DAST</span>
+            <span style={{ color: "#64748b" }}>SIGN IN TO CONTINUE</span>
+          </div>
+          <div className="auth-hud-body">
+            <div className="auth-hud-row">
+              <span>Scans</span>
+              <strong>Run and manage security scans</strong>
             </div>
-            <span className="text-[10px] font-mono" style={{ color: "var(--text-dim)" }}>wardyn-dashboard</span>
-            <div className="flex gap-2">
-              <Search className="w-3 h-3" style={{ color: "var(--text-dim)" }} />
-              <Bell className="w-3 h-3" style={{ color: "var(--text-dim)" }} />
+            <div className="auth-hud-row">
+              <span>Findings</span>
+              <strong>Review validated vulnerabilities</strong>
+            </div>
+            <div className="auth-hud-row">
+              <span>Reports</span>
+              <strong>Export and share reports</strong>
+            </div>
+            <div className="auth-hud-row">
+              <span>Targets</span>
+              <strong>Authorized applications only</strong>
             </div>
           </div>
-
-          <div className="p-5">
-            <div className="grid grid-cols-2 gap-2.5 mb-4">
-              {metrics.map((m, i) => (
-                <motion.div
-                  key={m.label}
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.4 + i * 0.06, duration: 0.3 }}
-                  className="rounded-lg p-3"
-                  style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.05)" }}
-                >
-                  <div className="flex items-center gap-1.5 mb-1.5">
-                    <m.icon className="w-3 h-3" style={{ color: m.color }} />
-                    <span className="text-[9px] font-medium" style={{ color: "var(--text-dim)" }}>{m.label}</span>
-                  </div>
-                  <div className="text-lg font-bold font-display" style={{ color: m.color, letterSpacing: "-0.03em" }}>
-                    {m.value}
-                  </div>
-                </motion.div>
-              ))}
-            </div>
-
-            <div className="rounded-lg overflow-hidden" style={{ border: "1px solid rgba(255,255,255,0.05)" }}>
-              <div className="px-3 py-2 flex items-center justify-between" style={{ background: "rgba(255,255,255,0.02)", borderBottom: "1px solid rgba(255,255,255,0.04)" }}>
-                <span className="text-[10px] font-semibold" style={{ color: "var(--text-muted)" }}>Live Security Feed</span>
-                <span className="text-[9px] font-mono" style={{ color: "var(--text-dim)" }}>{visibleEvents.length} events</span>
-              </div>
-              <div className="divide-y" style={{ borderColor: "rgba(255,255,255,0.04)" }}>
-                {visibleEvents.map((event, i) => (
-                  <motion.div
-                    key={`${event.label}-${i}`}
-                    initial={{ opacity: 0, x: -6, height: 0 }}
-                    animate={{ opacity: 1, x: 0, height: "auto" }}
-                    transition={{ duration: 0.25 }}
-                    className="px-3 py-2 flex items-center gap-2.5"
-                    style={{ borderBottom: "1px solid rgba(255,255,255,0.04)" }}
-                  >
-                    <div className="w-6 h-6 rounded flex items-center justify-center shrink-0" style={{ background: `color-mix(in srgb, ${event.color} 12%, transparent)` }}>
-                      <event.icon className="w-3 h-3" style={{ color: event.color }} />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <span className="text-[10px] font-semibold" style={{ color: "var(--text-primary)" }}>{event.label}</span>
-                      <p className="text-[9px] truncate" style={{ color: "var(--text-dim)" }}>{event.detail}</p>
-                    </div>
-                    <span className="text-[8px] shrink-0" style={{ color: "var(--text-dim)" }}>{event.time}</span>
-                  </motion.div>
-                ))}
-              </div>
-            </div>
-
-            <div className="mt-3 rounded-lg p-3" style={{ background: "rgba(16,185,129,0.04)", border: "1px solid rgba(16,185,129,0.1)" }}>
-              <div className="flex items-center justify-between mb-1.5">
-                <div className="flex items-center gap-1.5">
-                  <TrendingUp className="w-3 h-3" style={{ color: "var(--success)" }} />
-                  <span className="text-[10px] font-semibold" style={{ color: "var(--success)" }}>Security Score</span>
-                </div>
-                <span className="text-[11px] font-bold font-mono" style={{ color: "var(--success)" }}>94/100</span>
-              </div>
-              <div className="h-1.5 rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,0.06)" }}>
-                <motion.div className="h-full rounded-full" initial={{ width: "0%" }} animate={{ width: "94%" }} transition={{ duration: 1.2, delay: 0.6, ease: EASE }} style={{ background: "linear-gradient(90deg, var(--success), var(--success-hover))" }} />
-              </div>
-            </div>
-          </div>
+          <span className="hero-hud-corner hero-hud-corner-tl" aria-hidden="true" />
+          <span className="hero-hud-corner hero-hud-corner-tr" aria-hidden="true" />
+          <span className="hero-hud-corner hero-hud-corner-bl" aria-hidden="true" />
+          <span className="hero-hud-corner hero-hud-corner-br" aria-hidden="true" />
         </motion.div>
+
+        <div className="auth-meta" aria-label="Platform capabilities">
+          <span>
+            <Activity aria-hidden="true" /> 30+ SCANNERS
+          </span>
+          <span>
+            <FileText aria-hidden="true" /> CVSS 3.1
+          </span>
+          <span>
+            <ShieldCheck aria-hidden="true" /> OWASP MAPPING
+          </span>
+        </div>
+      </motion.div>
+    </section>
+  );
+}
+
+function Field({
+  id,
+  label,
+  type,
+  value,
+  onChange,
+  placeholder,
+  autoComplete,
+  icon: Icon,
+  toggle,
+}: {
+  id: string;
+  label: string;
+  type: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+  autoComplete: string;
+  icon: typeof Mail;
+  toggle?: React.ReactNode;
+}) {
+  return (
+    <div className="auth-field">
+      <label htmlFor={id}>{label}</label>
+      <div className="auth-input-wrap">
+        <Icon className="auth-field-icon" aria-hidden="true" />
+        <input
+          id={id}
+          name={id}
+          type={type}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          placeholder={placeholder}
+          autoComplete={autoComplete}
+          className="auth-input"
+          required
+        />
+        {toggle}
       </div>
     </div>
   );
 }
 
-function Particles() {
+function ProviderButton({
+  label,
+  icon,
+  disabled,
+  onClick,
+}: {
+  label: string;
+  icon: React.ReactNode;
+  disabled: boolean;
+  onClick: () => void;
+}) {
   return (
-    <div className="absolute inset-0 pointer-events-none overflow-hidden">
-      {Array.from({ length: 20 }).map((_, i) => (
-        <motion.div
-          key={i}
-          className="absolute rounded-full"
-          style={{
-            width: 2,
-            height: 2,
-            background: "rgba(96,165,250,0.3)",
-            left: `${Math.random() * 100}%`,
-            top: `${Math.random() * 100}%`,
-          }}
-          animate={{
-            y: [0, -30, 0],
-            opacity: [0, 0.6, 0],
-          }}
-          transition={{
-            duration: 4 + Math.random() * 4,
-            repeat: Infinity,
-            delay: Math.random() * 4,
-            ease: "easeInOut",
-          }}
-        />
-      ))}
-    </div>
+    <button type="button" className="auth-sso" onClick={onClick} disabled={disabled}>
+      {icon}
+      <span>{label}</span>
+    </button>
   );
 }
 
 export default function LoginPage() {
   const router = useRouter();
-  const { user, loading, signInWithGoogle, signInWithMicrosoft, googleLoading, microsoftLoading } = useAuth();
+  const reduced = Boolean(useReducedMotion());
+  const {
+    user,
+    loading: authLoading,
+    signInWithGoogle,
+    signInWithMicrosoft,
+    googleLoading,
+    microsoftLoading,
+    error: providerError,
+  } = useAuth();
+
+  const [view, setView] = useState<View>("signin");
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [emailLoading, setEmailLoading] = useState(false);
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(false);
+  const [remember, setRemember] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [success, setSuccess] = useState(false);
+  const [apiStatus, setApiStatus] = useState<ApiStatus>("checking");
+  const [resetCode, setResetCode] = useState<string | null>(null);
+  const [resetKind, setResetKind] = useState<ResetKind>(null);
+  const redirectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearResetQuery = useCallback(() => {
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
+
+  const clearFields = useCallback(() => {
+    setName("");
+    setEmail("");
+    setPassword("");
+    setConfirmPassword("");
+    setShowPassword(false);
+    setRemember(false);
+  }, []);
+
+  const finishAuth = useCallback(
+    (destination: string) => {
+      if (redirectTimer.current) clearTimeout(redirectTimer.current);
+      setSuccess(true);
+      redirectTimer.current = setTimeout(() => router.replace(destination), reduced ? 0 : 700);
+    },
+    [router, reduced],
+  );
+
+  useEffect(
+    () => () => {
+      if (redirectTimer.current) clearTimeout(redirectTimer.current);
+    },
+    [],
+  );
 
   useEffect(() => {
-    if (!loading && user) {
-      (async () => {
-        try {
-          const token = await user.getIdToken(true);
-          await fetch("/api/auth/firebase/session", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            credentials: "include",
-            body: JSON.stringify({ id_token: token }),
-          });
-        } catch {
-          // best-effort — session creation failure shouldn't block navigation
-        }
-        const params = new URLSearchParams(window.location.search);
-        router.push(params.get("next") || "/dashboard");
-      })();
-    }
-  }, [user, loading, router]);
-
-  const handleEmailSignIn = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setEmailLoading(true);
-    try {
-      if (!auth) { setError("Authentication service is not configured."); setEmailLoading(false); return; }
-      const result = await signInWithEmailAndPassword(auth, email, password);
-      const token = await result.user.getIdToken();
-      await fetch(`/api/auth/firebase/session`, {
-        method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include",
-        body: JSON.stringify({ id_token: token }),
+    let active = true;
+    fetch("/api/health", { cache: "no-store" })
+      .then((response) => {
+        if (active) setApiStatus(response.ok ? "online" : "offline");
+      })
+      .catch(() => {
+        if (active) setApiStatus("offline");
       });
-      router.push("/dashboard");
-    } catch (e: unknown) {
-      const code = (e as { code?: string })?.code ?? "";
-      if (code === "auth/user-not-found" || code === "auth/wrong-password" || code === "auth/invalid-credential") setError("Invalid email or password.");
-      else if (code === "auth/too-many-requests") setError("Too many attempts. Please wait and try again.");
-      else if (code === "auth/invalid-email") setError("Invalid email format.");
-      else setError("Login failed. Please try again.");
-    } finally { setEmailLoading(false); }
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const oobCode = params.get("oobCode");
+    const backendToken = params.get("reset");
+    if (params.get("mode") === "resetPassword" && oobCode) {
+      setResetCode(oobCode);
+      setResetKind("firebase");
+      setView("reset");
+    } else if (backendToken) {
+      setResetCode(backendToken);
+      setResetKind("backend");
+      setView("reset");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (authLoading || !user) return;
+    let active = true;
+
+    (async () => {
+      try {
+        const token = await user.getIdToken();
+        const response = await fetch("/api/auth/firebase/session", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ id_token: token }),
+        });
+        if (!response.ok) throw new Error("Session exchange failed");
+        if (active) finishAuth(currentNextPath());
+      } catch {
+        if (!active) return;
+        setError("A secure session could not be created. Please sign in again.");
+        try {
+          if (auth) await signOut(auth);
+        } catch {
+          /* best effort */
+        }
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [authLoading, user, finishAuth]);
+
+  const switchView = (next: View) => {
+    if (view === "reset" && next !== "reset") clearResetQuery();
+    if (redirectTimer.current) clearTimeout(redirectTimer.current);
+    clearFields();
+    setView(next);
+    setError(null);
+    setNotice(null);
+    setSuccess(false);
+    setBusy(false);
+    setResetCode(null);
+    setResetKind(null);
   };
 
-  if (loading) {
-    return <div className="min-h-screen flex items-center justify-center" style={{ background: "var(--bg-body)" }}><div className="skeleton" style={{ width: 40, height: 40, borderRadius: "50%" }} /></div>;
+  const applyPersistence = async () => {
+    if (!auth) return;
+    await setPersistence(auth, remember ? browserLocalPersistence : browserSessionPersistence);
+  };
+
+  const handleSignIn = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setError(null);
+    setNotice(null);
+    if (!isValidEmail(email)) {
+      setError("Enter a valid email address.");
+      return;
+    }
+    if (!auth) {
+      setError("Authentication service is not configured.");
+      return;
+    }
+    setBusy(true);
+    try {
+      await applyPersistence();
+      await signInWithEmailAndPassword(auth, email.trim(), password);
+      setPassword("");
+    } catch (cause) {
+      setError(authMessage(cause, "Sign-in failed. Please try again."));
+      setBusy(false);
+    }
+  };
+
+  const handleRegister = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setError(null);
+    setNotice(null);
+    if (!isValidEmail(email)) {
+      setError("Enter a valid email address.");
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
+    if (!auth) {
+      setError("Authentication service is not configured.");
+      return;
+    }
+    setBusy(true);
+    try {
+      await applyPersistence();
+      const result = await createUserWithEmailAndPassword(auth, email.trim(), password);
+      if (name.trim()) {
+        try {
+          await updateProfile(result.user, { displayName: name.trim() });
+        } catch {
+          /* display name is optional */
+        }
+      }
+      setPassword("");
+      setConfirmPassword("");
+    } catch (cause) {
+      setError(authMessage(cause, "Could not create your account. Please try again."));
+      setBusy(false);
+    }
+  };
+
+  const handleForgot = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setError(null);
+    setNotice(null);
+    if (!isValidEmail(email)) {
+      setError("Enter a valid email address.");
+      return;
+    }
+    if (!auth) {
+      setError("Authentication service is not configured.");
+      return;
+    }
+    setBusy(true);
+    try {
+      await sendPasswordResetEmail(auth, email.trim(), {
+        url: `${window.location.origin}/login`,
+      });
+      setNotice("If an account exists for that email, a reset link is on its way.");
+    } catch (cause) {
+      const code = (cause as { code?: string } | null)?.code ?? "";
+      if (code === "auth/invalid-email") setError("Enter a valid email address.");
+      else if (code === "auth/network-request-failed")
+        setError("Network error. Check your connection and try again.");
+      else setNotice("If an account exists for that email, a reset link is on its way.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleReset = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setError(null);
+    setNotice(null);
+    if (!resetCode) {
+      setError("This reset link is invalid. Request a new one.");
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
+    const firebaseAuth = auth;
+    if (resetKind !== "backend" && !firebaseAuth) {
+      setError("Authentication service is not configured.");
+      return;
+    }
+    setBusy(true);
+    try {
+      if (resetKind === "backend") {
+        const response = await fetch("/api/auth/reset-password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ token: resetCode, new_password: password }),
+        });
+        if (!response.ok) {
+          throw new Error(
+            await responseMessage(response, "Could not update your password. Request a new link."),
+          );
+        }
+      } else {
+        await confirmPasswordReset(firebaseAuth as never, resetCode, password);
+      }
+      clearResetQuery();
+      switchView("signin");
+      setNotice("Password updated. Sign in with your new password.");
+    } catch (cause) {
+      if (resetKind === "backend" && cause instanceof Error) setError(cause.message);
+      else setError(authMessage(cause, "Could not update your password. Request a new link."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleProvider = async (provider: "google" | "microsoft") => {
+    setError(null);
+    setNotice(null);
+    try {
+      await applyPersistence();
+    } catch {
+      /* provider flow still works with the default persistence */
+    }
+    if (provider === "google") await signInWithGoogle(currentNextPath());
+    else await signInWithMicrosoft(currentNextPath());
+  };
+
+  if (authLoading) {
+    return (
+      <div className="landing-dark auth-boot" role="status" aria-label="Loading secure access">
+        <WardynLogo variant="horizontal" size={42} showText theme="dark" />
+        <div className="skeleton" style={{ width: 160, height: 3, borderRadius: 99 }} />
+      </div>
+    );
   }
 
+  const displayError = error ?? providerError;
+  const locked = busy || success;
+
   return (
-    <div className="flex min-h-screen" style={{ background: "var(--bg-body)" }}>
-      <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        <div className="absolute inset-0" style={{ background: "radial-gradient(ellipse 60% 40% at 30% 50%, rgba(37,99,235,0.03), transparent)" }} />
-      </div>
+    <div className="landing-dark auth-shell">
+      <SecurityVisual apiStatus={apiStatus} reduced={reduced} />
 
-      {/* Left: Login Panel — max 460px */}
-      <div className="flex-1 flex items-center justify-center px-6 py-12 relative">
+      <section className="auth-panel" aria-label="Account access">
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, ease: EASE }}
-          className="relative z-10 w-full"
-          style={{ maxWidth: 460 }}
+          className="auth-card-frame"
+          initial={reduced ? { opacity: 1 } : { opacity: 0, y: 20, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: reduced ? 0 : 0.65, delay: reduced ? 0 : 0.15, ease: EASE }}
         >
-          {/* Logo */}
-          <Link href="/" className="inline-flex items-center gap-2 mb-12" style={{ textDecoration: "none" }}>
-            <WardynLogo variant="horizontal" size={40} showText theme="auto" />
-          </Link>
-
-          {/* Heading */}
-          <div className="mb-8">
-            <h1 className="font-bold font-display mb-2" style={{ fontSize: "1.75rem", color: "var(--text-primary)", letterSpacing: "-0.03em" }}>
-              Welcome back
-            </h1>
-            <p className="text-[14px]" style={{ color: "var(--text-muted)" }}>
-              Sign in to your Wardyn workspace.
-            </p>
-          </div>
-
-          {/* Login Card — glass-style */}
-          <motion.div
-            initial={{ opacity: 0, scale: 0.98 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.5, delay: 0.1, ease: EASE }}
-            className="rounded-[18px] p-10"
-            style={{
-              background: "var(--bg-card)",
-              border: "1px solid var(--border)",
-              boxShadow: "var(--shadow-lg)",
-            }}
-          >
-            {error && (
-              <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }}
-                className="mb-5 px-4 py-2.5 rounded-lg text-[12px] font-medium"
-                style={{ background: "var(--danger-subtle)", border: "1px solid var(--danger-strong)", color: "var(--danger)" }}
-              >
-                {error}
-              </motion.div>
-            )}
-
-            <form onSubmit={handleEmailSignIn} className="space-y-4">
-              {/* Email */}
-              <div>
-                <label htmlFor="email" className="block text-[12px] font-semibold mb-1.5" style={{ color: "var(--text-secondary)" }}>Email address</label>
-                <input
-                  id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@company.com" required autoComplete="email"
-                  className="w-full text-[14px] outline-none transition-all duration-200"
-                  style={{
-                    height: 52,
-                    padding: "0 16px",
-                    borderRadius: "var(--radius-md)",
-                    background: "var(--bg-inset)",
-                    border: "1px solid var(--border)",
-                    color: "var(--text-primary)",
-                  }}
-                  onFocus={e => { e.currentTarget.style.borderColor = "var(--primary)"; e.currentTarget.style.boxShadow = "var(--shadow-ring)"; }}
-                  onBlur={e => { e.currentTarget.style.borderColor = "var(--border)"; e.currentTarget.style.boxShadow = "none"; }}
-                />
-              </div>
-
-              {/* Password */}
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label htmlFor="password" className="text-[12px] font-semibold" style={{ color: "var(--text-secondary)" }}>Password</label>
-                  <button type="button" onClick={() => alert("Password reset not yet implemented.")}
-                    className="text-[11px] font-medium transition-colors duration-200"
-                    style={{ color: "var(--text-muted)", background: "none", border: "none", cursor: "pointer" }}
-                    onMouseEnter={e => { e.currentTarget.style.color = "var(--primary)"; }}
-                    onMouseLeave={e => { e.currentTarget.style.color = "var(--text-muted)"; }}
-                  >
-                    Forgot password?
-                  </button>
-                </div>
-                <div className="relative">
-                  <input
-                    id="password" type={showPassword ? "text" : "password"} value={password}
-                    onChange={(e) => setPassword(e.target.value)} placeholder="Enter your password"
-                    required autoComplete="current-password"
-                    className="w-full text-[14px] outline-none transition-all duration-200"
-                    style={{
-                      height: 52,
-                      padding: "0 44px 0 16px",
-                      borderRadius: "var(--radius-md)",
-                      background: "var(--bg-inset)",
-                      border: "1px solid var(--border)",
-                      color: "var(--text-primary)",
-                    }}
-                    onFocus={e => { e.currentTarget.style.borderColor = "var(--primary)"; e.currentTarget.style.boxShadow = "var(--shadow-ring)"; }}
-                    onBlur={e => { e.currentTarget.style.borderColor = "var(--border)"; e.currentTarget.style.boxShadow = "none"; }}
-                  />
-                  <button type="button" onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-lg transition-colors duration-200"
-                    style={{ color: "var(--text-dim)", background: "none", border: "none", cursor: "pointer" }}
-                    onMouseEnter={e => { e.currentTarget.style.color = "var(--text-secondary)"; }}
-                    onMouseLeave={e => { e.currentTarget.style.color = "var(--text-dim)"; }}
-                    aria-label={showPassword ? "Hide password" : "Show password"}
-                  >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-              </div>
-
-              {/* Remember me */}
-              <label className="flex items-center gap-2.5 cursor-pointer group" style={{ padding: "2px 0" }}>
-                <div className="relative flex items-center justify-center"
-                  style={{
-                    width: 18, height: 18,
-                    borderRadius: 4,
-                    border: `1.5px solid ${rememberMe ? "var(--primary)" : "var(--border-medium)"}`,
-                    background: rememberMe ? "var(--primary)" : "transparent",
-                    transition: "all 150ms ease",
-                  }}
-                >
-                  {rememberMe && <Check className="w-3 h-3 text-white" />}
-                  <input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} className="sr-only" />
-                </div>
-                <span className="text-[12px] select-none" style={{ color: "var(--text-muted)" }}>Remember me</span>
-              </label>
-
-              {/* Submit Button */}
-              <button type="submit" disabled={emailLoading}
-                className="w-full flex items-center justify-center gap-2 text-[14px] font-semibold text-white transition-all duration-200"
-                style={{
-                  height: 52,
-                  borderRadius: "var(--radius-md)",
-                  background: "var(--gradient-primary)",
-                  boxShadow: "var(--shadow-glow)",
-                  border: "none",
-                  cursor: emailLoading ? "not-allowed" : "pointer",
-                }}
-                onMouseEnter={e => { if (!emailLoading) { e.currentTarget.style.transform = "translateY(-1px)"; e.currentTarget.style.boxShadow = "var(--shadow-lg)"; } }}
-                onMouseLeave={e => { if (!emailLoading) { e.currentTarget.style.transform = "translateY(0)"; e.currentTarget.style.boxShadow = "var(--shadow-glow)"; } }}
-              >
-                {emailLoading ? <><Loader2 className="w-4 h-4 animate-spin" /> Signing in...</> : <>Sign in <ArrowRight className="w-4 h-4" /></>}
-              </button>
-
-              {/* Microcopy */}
-              <p className="text-[11px] text-center" style={{ color: "var(--text-dim)" }}>
-                Protected with enterprise-grade encryption.
-              </p>
-            </form>
-
-            {/* Divider */}
-            <div className="flex items-center gap-3 my-5">
-              <div className="flex-1 h-px" style={{ background: "var(--border)" }} />
-              <span className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: "var(--text-dim)" }}>or</span>
-              <div className="flex-1 h-px" style={{ background: "var(--border)" }} />
-            </div>
-
-            {/* Social Login */}
-            <div className="grid grid-cols-2 gap-3">
-              {[
-                {
-                  label: "Google", loading: googleLoading, onClick: () => signInWithGoogle(),
-                  icon: <svg width="18" height="18" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>,
-                },
-                {
-                  label: "Microsoft", loading: microsoftLoading, onClick: () => signInWithMicrosoft(),
-                  icon: <svg width="18" height="18" viewBox="0 0 23 23"><rect x="1" y="1" width="10" height="10" fill="#f25022"/><rect x="12" y="1" width="10" height="10" fill="#7fba00"/><rect x="1" y="12" width="10" height="10" fill="#00a4ef"/><rect x="12" y="12" width="10" height="10" fill="#ffb900"/></svg>,
-                },
-              ].map((sso) => (
-                <button key={sso.label} onClick={sso.onClick} disabled={sso.loading}
-                  className="flex items-center justify-center gap-2.5 text-[13px] font-medium transition-all duration-200"
-                  style={{
-                    height: 48,
-                    borderRadius: "var(--radius-md)",
-                    background: "var(--bg-inset)",
-                    border: "1px solid var(--border)",
-                    color: "var(--text-secondary)",
-                    cursor: sso.loading ? "not-allowed" : "pointer",
-                  }}
-                  onMouseEnter={e => { if (!sso.loading) { e.currentTarget.style.background = "var(--bg-card-hover)"; e.currentTarget.style.borderColor = "var(--border-medium)"; e.currentTarget.style.color = "var(--text-primary)"; } }}
-                  onMouseLeave={e => { e.currentTarget.style.background = "var(--bg-inset)"; e.currentTarget.style.borderColor = "var(--border)"; e.currentTarget.style.color = "var(--text-secondary)"; }}
-                >
-                  {sso.loading ? <Loader2 className="w-4 h-4 animate-spin" /> : sso.icon}
-                  {sso.label}
-                </button>
-              ))}
-            </div>
-          </motion.div>
-
-          {/* Request Access */}
-          <motion.p
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.35, duration: 0.4 }}
-            className="text-center mt-8 text-[12px]" style={{ color: "var(--text-muted)" }}
-          >
-            Need an account?{" "}
-            <button type="button" onClick={() => alert("Access request not yet implemented.")}
-              className="font-semibold inline-flex items-center gap-1 transition-colors duration-200"
-              style={{ color: "var(--primary)", background: "none", border: "none", cursor: "pointer" }}
-              onMouseEnter={e => { e.currentTarget.style.color = "var(--primary-hover)"; }}
-              onMouseLeave={e => { e.currentTarget.style.color = "var(--primary)"; }}
-            >
-              Request access
-              <ArrowRight className="w-3 h-3" />
-            </button>
-          </motion.p>
-        </motion.div>
-      </div>
-
-      {/* Right: Dashboard Preview */}
-      <div className="hidden lg:flex lg:w-[55%] xl:w-[60%] relative flex-col overflow-hidden"
-        style={{ background: "linear-gradient(135deg, #020617, #0f172a 40%, #1e293b)", borderLeft: "1px solid rgba(255,255,255,0.06)" }}
-      >
-        <Particles />
-        <div className="flex-1 flex items-center justify-center">
-          <LiveMetrics />
-        </div>
-
-        {/* Security Badges Row */}
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.8, duration: 0.5 }}
-          className="absolute bottom-0 left-0 right-0 flex items-center justify-center gap-6 py-4 px-6"
-          style={{ background: "linear-gradient(transparent, rgba(2,6,23,0.8))" }}
-        >
-          {SECURITY_BADGES.map((badge, i) => (
+          <div className="auth-card">
             <motion.div
-              key={badge.label}
-              initial={{ opacity: 0, y: 8 }}
+              initial={reduced ? { opacity: 1 } : { opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.9 + i * 0.08, duration: 0.3 }}
-              className="flex items-center gap-1.5"
+              transition={{ duration: reduced ? 0 : 0.5, delay: reduced ? 0 : 0.24, ease: EASE }}
             >
-              <badge.icon className="w-3 h-3" style={{ color: "var(--success)" }} />
-              <span className="text-[10px] font-medium whitespace-nowrap" style={{ color: "var(--text-secondary)" }}>{badge.label}</span>
+              <div className="auth-card-label">
+                <KeyRound aria-hidden="true" />
+                SECURE SIGN IN
+              </div>
+              <h2 className="auth-title">
+                {view === "signin"
+                  ? "Welcome back"
+                  : view === "register"
+                    ? "Create your account"
+                    : view === "forgot"
+                      ? "Reset your password"
+                      : "Set a new password"}
+              </h2>
+              <p className="auth-subtitle">
+                {view === "signin"
+                  ? "Sign in to continue to your scans and findings."
+                  : view === "register"
+                    ? "Create an account to start scanning your applications."
+                    : view === "forgot"
+                      ? "Enter your email and we'll send a secure reset link."
+                      : "Choose a strong password for your account."}
+              </p>
             </motion.div>
-          ))}
+
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={view}
+                initial={reduced ? { opacity: 1 } : { opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={reduced ? { opacity: 1 } : { opacity: 0, y: -8 }}
+                transition={{ duration: reduced ? 0 : 0.25, ease: EASE }}
+              >
+                {displayError && (
+                  <div className="auth-alert auth-alert-error" role="alert">
+                    <span className="auth-alert-dot" aria-hidden="true" />
+                    {displayError}
+                  </div>
+                )}
+                {notice && !displayError && (
+                  <div className="auth-alert auth-alert-notice" role="status">
+                    <CheckCircle2 aria-hidden="true" />
+                    {notice}
+                  </div>
+                )}
+                {success && (
+                  <div className="auth-alert auth-alert-success" role="status">
+                    <CheckCircle2 aria-hidden="true" />
+                    Signed in. Opening your dashboard…
+                  </div>
+                )}
+
+                {view === "signin" && (
+                  <form onSubmit={handleSignIn} className="auth-form" noValidate>
+                    <Field
+                      id="email"
+                      label="Email address"
+                      type="email"
+                      value={email}
+                      onChange={setEmail}
+                      placeholder="you@company.com"
+                      autoComplete="email"
+                      icon={Mail}
+                    />
+                    <Field
+                      id="password"
+                      label="Password"
+                      type={showPassword ? "text" : "password"}
+                      value={password}
+                      onChange={setPassword}
+                      placeholder="Enter your password"
+                      autoComplete="current-password"
+                      icon={Lock}
+                      toggle={
+                        <button
+                          type="button"
+                          className="auth-toggle"
+                          aria-label={showPassword ? "Hide password" : "Show password"}
+                          aria-pressed={showPassword}
+                          onClick={() => setShowPassword((visible) => !visible)}
+                        >
+                          <AnimatePresence mode="wait" initial={false}>
+                            <motion.span
+                              key={showPassword ? "hidden" : "shown"}
+                              initial={reduced ? { opacity: 1 } : { opacity: 0, scale: 0.7 }}
+                              animate={{ opacity: 1, scale: 1 }}
+                              exit={reduced ? { opacity: 1 } : { opacity: 0, scale: 0.7 }}
+                              transition={{ duration: reduced ? 0 : 0.16 }}
+                            >
+                              {showPassword ? (
+                                <EyeOff aria-hidden="true" />
+                              ) : (
+                                <Eye aria-hidden="true" />
+                              )}
+                            </motion.span>
+                          </AnimatePresence>
+                        </button>
+                      }
+                    />
+
+                    <div className="auth-row">
+                      <label className="auth-checkbox">
+                        <input
+                          type="checkbox"
+                          className="auth-checkbox-input"
+                          checked={remember}
+                          onChange={(event) => setRemember(event.target.checked)}
+                        />
+                        <span className="auth-checkbox-box" aria-hidden="true">
+                          {remember && <Check aria-hidden="true" />}
+                        </span>
+                        <span>Keep me signed in</span>
+                      </label>
+                      <button
+                        type="button"
+                        className="auth-link"
+                        onClick={() => switchView("forgot")}
+                      >
+                        Forgot password?
+                      </button>
+                    </div>
+
+                    <button type="submit" className="auth-submit" disabled={locked}>
+                      {locked ? (
+                        <>
+                          <Loader2 className="animate-spin" aria-hidden="true" />
+                          {success ? "Signed in" : "Authenticating…"}
+                        </>
+                      ) : (
+                        <>
+                          <span>Sign in to Wardyn</span>
+                          <ArrowRight aria-hidden="true" />
+                        </>
+                      )}
+                    </button>
+                  </form>
+                )}
+
+                {view === "register" && (
+                  <form onSubmit={handleRegister} className="auth-form" noValidate>
+                    <Field
+                      id="name"
+                      label="Full name"
+                      type="text"
+                      value={name}
+                      onChange={setName}
+                      placeholder="Alex Morgan"
+                      autoComplete="name"
+                      icon={UserRound}
+                    />
+                    <Field
+                      id="register-email"
+                      label="Work email"
+                      type="email"
+                      value={email}
+                      onChange={setEmail}
+                      placeholder="you@company.com"
+                      autoComplete="email"
+                      icon={Mail}
+                    />
+                    <Field
+                      id="register-password"
+                      label="Password"
+                      type={showPassword ? "text" : "password"}
+                      value={password}
+                      onChange={setPassword}
+                      placeholder="At least 6 characters"
+                      autoComplete="new-password"
+                      icon={Lock}
+                      toggle={
+                        <button
+                          type="button"
+                          className="auth-toggle"
+                          aria-label={showPassword ? "Hide password" : "Show password"}
+                          aria-pressed={showPassword}
+                          onClick={() => setShowPassword((visible) => !visible)}
+                        >
+                          {showPassword ? (
+                            <EyeOff aria-hidden="true" />
+                          ) : (
+                            <Eye aria-hidden="true" />
+                          )}
+                        </button>
+                      }
+                    />
+                    <Field
+                      id="confirm-password"
+                      label="Confirm password"
+                      type={showPassword ? "text" : "password"}
+                      value={confirmPassword}
+                      onChange={setConfirmPassword}
+                      placeholder="Repeat your password"
+                      autoComplete="new-password"
+                      icon={Lock}
+                    />
+                    <button type="submit" className="auth-submit" disabled={locked}>
+                      {busy || success ? (
+                        <>
+                          <Loader2 className="animate-spin" aria-hidden="true" />
+                          {success ? "Signed in" : "Creating account…"}
+                        </>
+                      ) : (
+                        <>
+                          <span>Create account</span>
+                          <ArrowRight aria-hidden="true" />
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      className="auth-back"
+                      onClick={() => switchView("signin")}
+                    >
+                      <ArrowLeft aria-hidden="true" /> Back to sign in
+                    </button>
+                  </form>
+                )}
+
+                {view === "forgot" && (
+                  <form onSubmit={handleForgot} className="auth-form" noValidate>
+                    <Field
+                      id="forgot-email"
+                      label="Email address"
+                      type="email"
+                      value={email}
+                      onChange={setEmail}
+                      placeholder="you@company.com"
+                      autoComplete="email"
+                      icon={Mail}
+                    />
+                    <button type="submit" className="auth-submit" disabled={busy}>
+                      {busy ? (
+                        <>
+                          <Loader2 className="animate-spin" aria-hidden="true" />
+                          Sending link…
+                        </>
+                      ) : (
+                        <>
+                          <span>Send reset link</span>
+                          <ArrowRight aria-hidden="true" />
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      className="auth-back"
+                      onClick={() => switchView("signin")}
+                    >
+                      <ArrowLeft aria-hidden="true" /> Back to sign in
+                    </button>
+                  </form>
+                )}
+
+                {view === "reset" && (
+                  <form onSubmit={handleReset} className="auth-form">
+                    <Field
+                      id="reset-password"
+                      label="New password"
+                      type={showPassword ? "text" : "password"}
+                      value={password}
+                      onChange={setPassword}
+                      placeholder="At least 6 characters"
+                      autoComplete="new-password"
+                      icon={Lock}
+                      toggle={
+                        <button
+                          type="button"
+                          className="auth-toggle"
+                          aria-label={showPassword ? "Hide password" : "Show password"}
+                          aria-pressed={showPassword}
+                          onClick={() => setShowPassword((visible) => !visible)}
+                        >
+                          {showPassword ? (
+                            <EyeOff aria-hidden="true" />
+                          ) : (
+                            <Eye aria-hidden="true" />
+                          )}
+                        </button>
+                      }
+                    />
+                    <Field
+                      id="reset-confirm"
+                      label="Confirm new password"
+                      type={showPassword ? "text" : "password"}
+                      value={confirmPassword}
+                      onChange={setConfirmPassword}
+                      placeholder="Repeat your new password"
+                      autoComplete="new-password"
+                      icon={Lock}
+                    />
+                    <button type="submit" className="auth-submit" disabled={busy}>
+                      {busy ? (
+                        <>
+                          <Loader2 className="animate-spin" aria-hidden="true" />
+                          Updating password…
+                        </>
+                      ) : (
+                        <>
+                          <span>Update password</span>
+                          <ArrowRight aria-hidden="true" />
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      className="auth-back"
+                      onClick={() => switchView("signin")}
+                    >
+                      <ArrowLeft aria-hidden="true" /> Back to sign in
+                    </button>
+                  </form>
+                )}
+
+                {view === "signin" && (
+                  <>
+                    <div className="auth-divider">
+                      <span>OR CONTINUE WITH</span>
+                    </div>
+                    <div className="auth-sso-grid">
+                      <ProviderButton
+                        label="Google"
+                        disabled={googleLoading || microsoftLoading || locked}
+                        onClick={() => handleProvider("google")}
+                        icon={
+                          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+                            <path
+                              fill="#4285F4"
+                              d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"
+                            />
+                            <path
+                              fill="#34A853"
+                              d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                            />
+                            <path
+                              fill="#FBBC05"
+                              d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
+                            />
+                            <path
+                              fill="#EA4335"
+                              d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+                            />
+                          </svg>
+                        }
+                      />
+                      <ProviderButton
+                        label="Microsoft"
+                        disabled={googleLoading || microsoftLoading || locked}
+                        onClick={() => handleProvider("microsoft")}
+                        icon={
+                          <svg width="18" height="18" viewBox="0 0 23 23" aria-hidden="true">
+                            <rect x="1" y="1" width="10" height="10" fill="#f25022" />
+                            <rect x="12" y="1" width="10" height="10" fill="#7fba00" />
+                            <rect x="1" y="12" width="10" height="10" fill="#00a4ef" />
+                            <rect x="12" y="12" width="10" height="10" fill="#ffb900" />
+                          </svg>
+                        }
+                      />
+                    </div>
+                  </>
+                )}
+              </motion.div>
+            </AnimatePresence>
+
+            <div className="auth-card-footer">
+              {view === "signin" ? (
+                <p>
+                  New to Wardyn?{" "}
+                  <button
+                    type="button"
+                    className="auth-link"
+                    onClick={() => switchView("register")}
+                  >
+                    Create an account <ArrowRight aria-hidden="true" />
+                  </button>
+                </p>
+              ) : (
+                <p>
+                  <Link href="/" className="auth-link">
+                    <ArrowLeft aria-hidden="true" /> Back to website
+                  </Link>
+                </p>
+              )}
+            </div>
+          </div>
         </motion.div>
-      </div>
+      </section>
     </div>
   );
 }

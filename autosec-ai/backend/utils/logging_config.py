@@ -34,7 +34,7 @@ _RE_JSON = re.compile(
     re.IGNORECASE,
 )
 _RE_KV = re.compile(
-    rf'\b((?:{_SECRET_KEY_NAMES}))\s*=\s*[^\s,;&]+',
+    rf"\b((?:{_SECRET_KEY_NAMES}))\s*=\s*[^\s,;&]+",
     re.IGNORECASE,
 )
 _RE_BEARER = re.compile(r"(Bearer\s+)[A-Za-z0-9._\-]+", re.IGNORECASE)

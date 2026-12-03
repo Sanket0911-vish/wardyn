@@ -54,9 +54,7 @@ def test_normalize_url(config):
     assert crawler._normalize_url("#top", "http://example.com/") is None
 
     # Out of scope
-    result = crawler._normalize_url(
-        "http://other.com/page", "http://example.com/"
-    )
+    result = crawler._normalize_url("http://other.com/page", "http://example.com/")
     assert result is None
     assert "http://other.com/page" in crawler.external_urls
 

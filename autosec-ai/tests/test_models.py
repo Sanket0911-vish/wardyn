@@ -5,10 +5,7 @@ from backend.models import (
     CrawlResult,
     FormData,
     FormField,
-    EndpointInfo,
     ScanReport,
-    ScanRequest,
-    ScanResponse,
     ScanStatus,
     Vulnerability,
 )
@@ -20,7 +17,7 @@ def test_scan_config_defaults():
     assert config.max_pages == 50
     assert config.crawl_timeout == 10.0
     assert config.stay_in_scope is True
-    assert config.verify_ssl is False  # Default False for scanner compatibility
+    assert config.verify_ssl is True  # Secure default; opt out via AUTOSECAI_VERIFY_SSL=false
 
 
 def test_scan_config_custom():

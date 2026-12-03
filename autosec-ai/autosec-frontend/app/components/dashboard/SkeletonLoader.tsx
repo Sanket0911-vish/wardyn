@@ -1,16 +1,17 @@
-'use client';
+"use client";
 
 import { motion } from "framer-motion";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
-function SkeletonPulse({ className = "", style = {} }: { className?: string; style?: React.CSSProperties }) {
-  return (
-    <div
-      className={`skeleton ${className}`}
-      style={style}
-    />
-  );
+function SkeletonPulse({
+  className = "",
+  style = {},
+}: {
+  className?: string;
+  style?: React.CSSProperties;
+}) {
+  return <div className={`skeleton ${className}`} style={style} />;
 }
 
 export function DashboardSkeleton() {
@@ -35,16 +36,14 @@ export function DashboardSkeleton() {
       {/* Stat cards skeleton */}
       <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-3">
         {Array.from({ length: 8 }).map((_, i) => (
-          <div
-            key={i}
-            className="card"
-            style={{ padding: "16px 20px" }}
-          >
+          <div key={i} className="card" style={{ padding: "16px 20px" }}>
             <div className="flex items-start justify-between mb-3">
               <SkeletonPulse style={{ width: 36, height: 36, borderRadius: "var(--radius)" }} />
               <SkeletonPulse style={{ width: 40, height: 20, borderRadius: "var(--radius-sm)" }} />
             </div>
-            <SkeletonPulse style={{ width: 70, height: 12, borderRadius: "var(--radius-sm)", marginBottom: 8 }} />
+            <SkeletonPulse
+              style={{ width: 70, height: 12, borderRadius: "var(--radius-sm)", marginBottom: 8 }}
+            />
             <SkeletonPulse style={{ width: 50, height: 28, borderRadius: "var(--radius-sm)" }} />
           </div>
         ))}
@@ -68,10 +67,16 @@ export function DashboardSkeleton() {
             {Array.from({ length: 4 }).map((_, i) => (
               <div key={i} className="space-y-1.5">
                 <div className="flex justify-between">
-                  <SkeletonPulse style={{ width: 60, height: 14, borderRadius: "var(--radius-sm)" }} />
-                  <SkeletonPulse style={{ width: 30, height: 14, borderRadius: "var(--radius-sm)" }} />
+                  <SkeletonPulse
+                    style={{ width: 60, height: 14, borderRadius: "var(--radius-sm)" }}
+                  />
+                  <SkeletonPulse
+                    style={{ width: 30, height: 14, borderRadius: "var(--radius-sm)" }}
+                  />
                 </div>
-                <SkeletonPulse style={{ width: "100%", height: 8, borderRadius: "var(--radius-full)" }} />
+                <SkeletonPulse
+                  style={{ width: "100%", height: 8, borderRadius: "var(--radius-full)" }}
+                />
               </div>
             ))}
           </div>
@@ -89,8 +94,12 @@ export function DashboardSkeleton() {
               {Array.from({ length: 5 }).map((_, j) => (
                 <div key={j} className="flex items-center gap-3">
                   <SkeletonPulse style={{ width: 6, height: 6, borderRadius: "50%" }} />
-                  <SkeletonPulse style={{ width: "60%", height: 14, borderRadius: "var(--radius-sm)" }} />
-                  <SkeletonPulse style={{ width: 50, height: 20, borderRadius: "var(--radius-sm)" }} />
+                  <SkeletonPulse
+                    style={{ width: "60%", height: 14, borderRadius: "var(--radius-sm)" }}
+                  />
+                  <SkeletonPulse
+                    style={{ width: 50, height: 20, borderRadius: "var(--radius-sm)" }}
+                  />
                 </div>
               ))}
             </div>
@@ -108,7 +117,9 @@ export function StatCardSkeleton() {
         <SkeletonPulse style={{ width: 36, height: 36, borderRadius: "var(--radius)" }} />
         <SkeletonPulse style={{ width: 40, height: 20, borderRadius: "var(--radius-sm)" }} />
       </div>
-      <SkeletonPulse style={{ width: 70, height: 12, borderRadius: "var(--radius-sm)", marginBottom: 8 }} />
+      <SkeletonPulse
+        style={{ width: 70, height: 12, borderRadius: "var(--radius-sm)", marginBottom: 8 }}
+      />
       <SkeletonPulse style={{ width: 50, height: 28, borderRadius: "var(--radius-sm)" }} />
     </div>
   );
@@ -126,7 +137,9 @@ export function TableSkeleton({ rows = 5, columns = 4 }: { rows?: number; column
             <tr>
               {Array.from({ length: columns }).map((_, i) => (
                 <th key={i}>
-                  <SkeletonPulse style={{ width: 80, height: 14, borderRadius: "var(--radius-sm)" }} />
+                  <SkeletonPulse
+                    style={{ width: 80, height: 14, borderRadius: "var(--radius-sm)" }}
+                  />
                 </th>
               ))}
             </tr>
@@ -136,7 +149,13 @@ export function TableSkeleton({ rows = 5, columns = 4 }: { rows?: number; column
               <tr key={i}>
                 {Array.from({ length: columns }).map((_, j) => (
                   <td key={j}>
-                    <SkeletonPulse style={{ width: `${60 + Math.random() * 30}%`, height: 14, borderRadius: "var(--radius-sm)" }} />
+                    <SkeletonPulse
+                      style={{
+                        width: `${60 + Math.random() * 30}%`,
+                        height: 14,
+                        borderRadius: "var(--radius-sm)",
+                      }}
+                    />
                   </td>
                 ))}
               </tr>

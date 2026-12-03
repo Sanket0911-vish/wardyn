@@ -1,4 +1,4 @@
-'use client';
+"use client";
 
 import Link from "next/link";
 import { ArrowRight, Check } from "lucide-react";
@@ -9,7 +9,12 @@ const PLANS = [
     name: "Free",
     price: "$0",
     desc: "Perfect for trying out automated security testing.",
-    features: ["5 scans per month", "Quick scan policy", "Basic vulnerability report", "Email support"],
+    features: [
+      "5 scans per month",
+      "Quick scan policy",
+      "Basic vulnerability report",
+      "Email support",
+    ],
     cta: "Get Started",
     popular: false,
     border: "rgba(255,255,255,0.06)",
@@ -73,32 +78,57 @@ export function Pricing() {
                     ? "linear-gradient(135deg, rgba(37,99,235,0.12), rgba(124,58,237,0.06))"
                     : "rgba(255,255,255,0.02)",
                   border: `1px solid ${plan.border}`,
-                  boxShadow: plan.popular ? "0 16px 60px rgba(37,99,235,0.15)" : "0 2px 8px rgba(0,0,0,0.15)",
+                  boxShadow: plan.popular
+                    ? "0 16px 60px rgba(37,99,235,0.15)"
+                    : "0 2px 8px rgba(0,0,0,0.15)",
                 }}
               >
                 {plan.popular && (
-                  <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-5 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-wider"
-                    style={{ background: "linear-gradient(135deg,#2563eb,#7c3aed)", color: "#fff", boxShadow: "0 4px 20px rgba(37,99,235,0.4)" }}
+                  <div
+                    className="absolute -top-3 left-1/2 -translate-x-1/2 px-5 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-wider"
+                    style={{
+                      background: "linear-gradient(135deg,#2563eb,#7c3aed)",
+                      color: "#fff",
+                      boxShadow: "0 4px 20px rgba(37,99,235,0.4)",
+                    }}
                   >
                     Most Popular
                   </div>
                 )}
 
                 <div className="mb-6">
-                  <h3 className="font-semibold text-[17px] font-display mb-1" style={{ color: "#e2e8f0" }}>{plan.name}</h3>
-                  <p className="text-[13px]" style={{ color: "var(--text-secondary)" }}>{plan.desc}</p>
+                  <h3
+                    className="font-semibold text-[17px] font-display mb-1"
+                    style={{ color: "#e2e8f0" }}
+                  >
+                    {plan.name}
+                  </h3>
+                  <p className="text-[13px]" style={{ color: "var(--text-secondary)" }}>
+                    {plan.desc}
+                  </p>
                 </div>
 
                 <div className="mb-8">
-                  <span className="font-bold font-display" style={{ fontSize: "2.8rem", color: "#f1f5f9", letterSpacing: "-0.04em" }}>
+                  <span
+                    className="font-bold font-display"
+                    style={{ fontSize: "2.8rem", color: "#f1f5f9", letterSpacing: "-0.04em" }}
+                  >
                     {plan.price}
                   </span>
-                  {plan.period && <span className="text-sm ml-1" style={{ color: "var(--text-dim)" }}>{plan.period}</span>}
+                  {plan.period && (
+                    <span className="text-sm ml-1" style={{ color: "var(--text-dim)" }}>
+                      {plan.period}
+                    </span>
+                  )}
                 </div>
 
                 <ul className="space-y-3 mb-8 flex-1">
                   {plan.features.map((f, j) => (
-                    <li key={j} className="flex items-start gap-2.5 text-[13.5px]" style={{ color: "var(--text-secondary)" }}>
+                    <li
+                      key={j}
+                      className="flex items-start gap-2.5 text-[13.5px]"
+                      style={{ color: "var(--text-secondary)" }}
+                    >
                       <Check className="w-4 h-4 mt-0.5 shrink-0" style={{ color: "#22c55e" }} />
                       {f}
                     </li>

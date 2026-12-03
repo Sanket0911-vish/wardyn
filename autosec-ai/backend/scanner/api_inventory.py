@@ -28,15 +28,34 @@ from backend.scanner.base import BaseScanner
 
 # OpenAPI/Swagger spec paths
 SPEC_PATHS = [
-    "/swagger.json", "/swagger.yaml", "/swagger/v1/swagger.json",
-    "/openapi.json", "/openapi.yaml", "/openapi/v1/openapi.json",
-    "/api-docs", "/api-docs.json", "/api-docs.yaml",
-    "/api/swagger", "/api/openapi", "/api/docs",
-    "/v1/swagger.json", "/v1/openapi.json", "/v1/api-docs",
-    "/v2/swagger.json", "/v2/openapi.json", "/v2/api-docs",
-    "/v3/swagger.json", "/v3/openapi.json", "/v3/api-docs",
-    "/docs", "/redoc", "/swagger-ui", "/swagger-ui.html",
-    "/graphiql", "/playground", "/altair",
+    "/swagger.json",
+    "/swagger.yaml",
+    "/swagger/v1/swagger.json",
+    "/openapi.json",
+    "/openapi.yaml",
+    "/openapi/v1/openapi.json",
+    "/api-docs",
+    "/api-docs.json",
+    "/api-docs.yaml",
+    "/api/swagger",
+    "/api/openapi",
+    "/api/docs",
+    "/v1/swagger.json",
+    "/v1/openapi.json",
+    "/v1/api-docs",
+    "/v2/swagger.json",
+    "/v2/openapi.json",
+    "/v2/api-docs",
+    "/v3/swagger.json",
+    "/v3/openapi.json",
+    "/v3/api-docs",
+    "/docs",
+    "/redoc",
+    "/swagger-ui",
+    "/swagger-ui.html",
+    "/graphiql",
+    "/playground",
+    "/altair",
     "/.well-known/openapi.json",
 ]
 
@@ -48,13 +67,25 @@ VERSION_PATTERNS = [
 
 # Sensitive paths that should never be public
 SENSITIVE_PATHS = [
-    "/api/debug", "/api/internal", "/api/admin",
-    "/api/health", "/api/metrics", "/api/status",
-    "/api/config", "/api/env", "/api/backup",
-    "/api/export", "/api/import", "/api/logs",
-    "/.env", "/config.json", "/package.json",
-    "/wp-config.php", "/.git/config",
-    "/server-status", "/server-info",
+    "/api/debug",
+    "/api/internal",
+    "/api/admin",
+    "/api/health",
+    "/api/metrics",
+    "/api/status",
+    "/api/config",
+    "/api/env",
+    "/api/backup",
+    "/api/export",
+    "/api/import",
+    "/api/logs",
+    "/.env",
+    "/config.json",
+    "/package.json",
+    "/wp-config.php",
+    "/.git/config",
+    "/server-status",
+    "/server-info",
 ]
 
 
@@ -141,32 +172,34 @@ class APIInventoryScanner(BaseScanner):
                     for method, details in methods.items():
                         if isinstance(details, dict) and details.get("deprecated"):
                             full_url = f"{base}{path_name}"
-                            self._add_finding(Vulnerability(
-                                name=f"Deprecated API Endpoint: {method.upper()} {path_name}",
-                                category="Improper Inventory Management",
-                                severity=Severity.MEDIUM,
-                                url=full_url,
-                                method=method.upper(),
-                                evidence=(
-                                    f"Endpoint found in API spec at {path} "
-                                    f"marked as deprecated."
-                                ),
-                                description=(
-                                    f"The API spec declares {method.upper()} "
-                                    f"{path_name} as deprecated but it is still "
-                                    f"accessible. Deprecated endpoints may lack "
-                                    f"security patches."
-                                ),
-                                impact=(
-                                    "Deprecated endpoints may have known "
-                                    "vulnerabilities and lack security updates."
-                                ),
-                                recommendation=(
-                                    "Remove deprecated endpoints from production. "
-                                    "If needed, maintain them behind versioned URLs."
-                                ),
-                                confidence="high",
-                            ))
+                            self._add_finding(
+                                Vulnerability(
+                                    name=f"Deprecated API Endpoint: {method.upper()} {path_name}",
+                                    category="Improper Inventory Management",
+                                    severity=Severity.MEDIUM,
+                                    url=full_url,
+                                    method=method.upper(),
+                                    evidence=(
+                                        f"Endpoint found in API spec at {path} "
+                                        f"marked as deprecated."
+                                    ),
+                                    description=(
+                                        f"The API spec declares {method.upper()} "
+                                        f"{path_name} as deprecated but it is still "
+                                        f"accessible. Deprecated endpoints may lack "
+                                        f"security patches."
+                                    ),
+                                    impact=(
+                                        "Deprecated endpoints may have known "
+                                        "vulnerabilities and lack security updates."
+                                    ),
+                                    recommendation=(
+                                        "Remove deprecated endpoints from production. "
+                                        "If needed, maintain them behind versioned URLs."
+                                    ),
+                                    confidence="high",
+                                )
+                            )
 
             break  # One spec is enough
 
@@ -198,31 +231,33 @@ class APIInventoryScanner(BaseScanner):
             older_url = base + f"/v{version}/"
             resp = await self._request(client, "GET", older_url)
             if resp and resp.status_code in (200, 201):
-                self._add_finding(Vulnerability(
-                    name=f"Deprecated API v{version} Still Accessible",
-                    category="Improper Inventory Management",
-                    severity=Severity.HIGH,
-                    url=older_url,
-                    method="GET",
-                    evidence=(
-                        f"API version v{version} returned HTTP "
-                        f"{resp.status_code} while current version is v{max_version}"
-                    ),
-                    description=(
-                        f"An older API version (v{version}) is still accessible "
-                        f"while the current version is v{max_version}. "
-                        f"Older versions may lack security patches."
-                    ),
-                    impact=(
-                        "Older API versions may contain known vulnerabilities "
-                        "and lack security patches applied to newer versions."
-                    ),
-                    recommendation=(
-                        "Remove older API versions from production. "
-                        "Implement version deprecation policies."
-                    ),
-                    confidence="high",
-                ))
+                self._add_finding(
+                    Vulnerability(
+                        name=f"Deprecated API v{version} Still Accessible",
+                        category="Improper Inventory Management",
+                        severity=Severity.HIGH,
+                        url=older_url,
+                        method="GET",
+                        evidence=(
+                            f"API version v{version} returned HTTP "
+                            f"{resp.status_code} while current version is v{max_version}"
+                        ),
+                        description=(
+                            f"An older API version (v{version}) is still accessible "
+                            f"while the current version is v{max_version}. "
+                            f"Older versions may lack security patches."
+                        ),
+                        impact=(
+                            "Older API versions may contain known vulnerabilities "
+                            "and lack security patches applied to newer versions."
+                        ),
+                        recommendation=(
+                            "Remove older API versions from production. "
+                            "Implement version deprecation policies."
+                        ),
+                        confidence="high",
+                    )
+                )
 
     async def _discover_sensitive_exposure(self, client: httpx.AsyncClient) -> None:
         """Check for sensitive path exposure."""
@@ -239,44 +274,52 @@ class APIInventoryScanner(BaseScanner):
 
                 # Check for actual sensitive content
                 sensitive_indicators = [
-                    "password", "secret", "token", "key",
-                    "database", "api_key", "private",
-                    "credentials", "env", "config",
-                    "version", "debug", "stack",
+                    "password",
+                    "secret",
+                    "token",
+                    "key",
+                    "database",
+                    "api_key",
+                    "private",
+                    "credentials",
+                    "env",
+                    "config",
+                    "version",
+                    "debug",
+                    "stack",
                 ]
-                has_content = sum(
-                    1 for ind in sensitive_indicators
-                    if ind in body
-                ) >= 2
+                has_content = sum(1 for ind in sensitive_indicators if ind in body) >= 2
 
                 if has_content:
-                    self._add_finding(Vulnerability(
-                        name=f"Sensitive Path Exposed: {path}",
-                        category="Improper Inventory Management",
-                        severity=Severity.CRITICAL,
-                        url=url,
-                        method="GET",
-                        evidence=(
-                            f"HTTP {resp.status_code} with "
-                            f"{len(resp.text)} bytes. "
-                            f"Response contains sensitive data patterns."
-                        ),
-                        description=(
-                            f"Sensitive path {path} is publicly accessible "
-                            f"and contains sensitive information."
-                        ),
-                        impact=(
-                            "Exposure of configuration, credentials, or "
-                            "internal data can lead to full application "
-                            "compromise."
-                        ),
-                        recommendation=(
-                            "1. Remove sensitive paths from production.\n"
-                            "2. Restrict access to internal networks.\n"
-                            "3. Return 404 for sensitive paths."
-                        ),
-                        confidence="high",
-                    ))
+                    self._add_finding(
+                        Vulnerability(
+                            name=f"Sensitive Path Exposed: {path}",
+                            category="Improper Inventory Management",
+                            severity=Severity.CRITICAL,
+                            url=url,
+                            method="GET",
+                            evidence=(
+                                f"HTTP {resp.status_code} with "
+                                f"{len(resp.text)} bytes. "
+                                f"Response contains sensitive data patterns."
+                            ),
+                            description=(
+                                f"Sensitive path {path} is publicly accessible "
+                                f"and contains sensitive information."
+                            ),
+                            impact=(
+                                "Exposure of configuration, credentials, or "
+                                "internal data can lead to full application "
+                                "compromise."
+                            ),
+                            recommendation=(
+                                "1. Remove sensitive paths from production.\n"
+                                "2. Restrict access to internal networks.\n"
+                                "3. Return 404 for sensitive paths."
+                            ),
+                            confidence="high",
+                        )
+                    )
 
     async def scan(self) -> list[Vulnerability]:
         logger.info(f"[{self.name}] Starting API inventory scan...")
@@ -296,8 +339,6 @@ class APIInventoryScanner(BaseScanner):
             # Check for sensitive path exposure
             await self._discover_sensitive_exposure(client)
 
-        logger.info(
-            f"[{self.name}] Complete — {len(self.findings)} findings"
-        )
+        logger.info(f"[{self.name}] Complete — {len(self.findings)} findings")
         self._log_scan_summary()
         return self.findings

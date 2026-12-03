@@ -16,6 +16,7 @@ Token sources (checked in order):
 from __future__ import annotations
 
 from fastapi import Request, HTTPException
+from loguru import logger
 
 from backend.auth_system.jwt_service import JWTService
 from backend.auth_system.models import UserRole
@@ -42,35 +43,46 @@ async def get_current_user(request: Request) -> dict | None:
     - Backend JWT (Authorization header or access_token cookie)
     - Firebase ID token (Authorization header only)
     """
-    token = _extract_token(request)
-    if not token:
-        return None
+    auth = request.headers.get("authorization", "")
+    header_token = auth[7:] if auth.startswith("Bearer ") else ""
+    cookie_token = request.cookies.get("access_token", "")
+    tokens = [t for t in (header_token, cookie_token) if t]
 
-    # 1. Try backend JWT first
-    payload = JWTService.verify_token(token, expected_type="access")
-    if payload:
-        return payload
+    for token in tokens:
+        payload = JWTService.verify_token(token, expected_type="access")
+        if payload:
+            return payload
 
-    # 2. Fallback: try Firebase ID token
-    try:
-        from backend.auth_system.firebase_auth import FirebaseAuth
-        user_info = FirebaseAuth.verify_token(token)
-        if user_info:
+        if token != header_token:
+            continue
+
+        try:
+            from backend.auth_system.firebase_auth import FirebaseAuth
+
+            user_info = FirebaseAuth.verify_token(token)
+            if not user_info:
+                continue
             provider = FirebaseAuth.provider_display_name(user_info["provider"])
-            # Resolve Firebase UID to local DB user ID — the DB schema uses
-            # 16-char UUIDs but Firebase UIDs are up to 28 chars. Every
-            # downstream operation (scan creation, audit log, vault) needs
-            # the local user ID to fit in VARCHAR(16) FK columns.
+            if not user_info.get("email_verified") and user_info["provider"] != "password":
+                logger.warning("[auth] Firebase Bearer token with unverified email rejected")
+                continue
             from backend.database.connection import async_session
             from backend.database.crud import UserCRUD
+
             try:
                 async with async_session() as db:
-                    db_user = await UserCRUD.get_by_provider(db, provider, user_info["uid"])
+                    db_user = await UserCRUD.get_by_provider(
+                        db, provider, user_info["uid"]
+                    )
                     if db_user:
                         return {
                             "sub": db_user.id,
                             "email": user_info["email"],
-                            "role": db_user.role if isinstance(db_user.role, str) else db_user.role.value,
+                            "role": (
+                                db_user.role
+                                if isinstance(db_user.role, str)
+                                else db_user.role.value
+                            ),
                             "provider": user_info["provider"],
                         }
             except Exception:
@@ -81,8 +93,8 @@ async def get_current_user(request: Request) -> dict | None:
                 "role": UserRole.USER.value,
                 "provider": user_info["provider"],
             }
-    except Exception:
-        pass
+        except Exception:
+            continue
 
     return None
 

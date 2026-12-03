@@ -66,8 +66,14 @@ def response_differs_materially(
     """
     if success_words is None:
         success_words = {
-            "dashboard", "welcome", "logout", "profile",
-            "token", "access", "authenticated", "session",
+            "dashboard",
+            "welcome",
+            "logout",
+            "profile",
+            "token",
+            "access",
+            "authenticated",
+            "session",
         }
 
     # Rule 1: Auth/access status flip
@@ -128,13 +134,34 @@ def timing_indicates_injection(
 
 # Strings the industry conventionally uses as placeholders. A field named
 # `token` that holds one of these is NOT a leaked credential.
-_BENIGN_TOKEN_VALUES = frozenset({
-    "null", "none", "undefined", "n/a", "n\\a", "nil",
-    "true", "false", "0", "1",
-    "success", "ok", "done", "error", "pending",
-    "xxx", "xxxxx", "***", "redacted", "changeme",
-    "placeholder", "example", "test", "todo",
-})
+_BENIGN_TOKEN_VALUES = frozenset(
+    {
+        "null",
+        "none",
+        "undefined",
+        "n/a",
+        "n\\a",
+        "nil",
+        "true",
+        "false",
+        "0",
+        "1",
+        "success",
+        "ok",
+        "done",
+        "error",
+        "pending",
+        "xxx",
+        "xxxxx",
+        "***",
+        "redacted",
+        "changeme",
+        "placeholder",
+        "example",
+        "test",
+        "todo",
+    }
+)
 
 
 def looks_like_token(value, *, min_len: int = 16) -> bool:
@@ -164,6 +191,7 @@ def looks_like_token(value, *, min_len: int = 16) -> bool:
 
 
 # ── Internal helpers ──────────────────────────────────────────────────
+
 
 def _ct_category(ct: str) -> str:
     if "json" in ct:

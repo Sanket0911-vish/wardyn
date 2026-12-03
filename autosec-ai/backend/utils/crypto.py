@@ -9,7 +9,7 @@ Security:
 - Unique IV per encryption (authenticated)
 - Key derivation via PBKDF2-HMAC-SHA256 (100,000 rounds)
 - Keys never logged
-- Graceful fallback: if key not set, fields stored plaintext with warning
+- Fail-closed: missing, short, or unusable keys raise an error
 """
 
 from __future__ import annotations
@@ -21,21 +21,23 @@ from functools import lru_cache
 from loguru import logger
 
 
+class EncryptionConfigurationError(RuntimeError):
+    """Raised when field encryption cannot be safely configured."""
+
+
 @lru_cache(maxsize=1)
-def _get_key() -> bytes | None:
+def _get_key() -> bytes:
     """Derive the encryption key from env var. Cached after first call."""
     secret = os.getenv("AUTOSECAI_ENCRYPTION_KEY", "").strip()
     if not secret:
-        logger.warning(
-            "[crypto] AUTOSECAI_ENCRYPTION_KEY not set — "
-            "sensitive fields will be stored in plaintext. "
-            "Set this in production!"
+        raise EncryptionConfigurationError(
+            "AUTOSECAI_ENCRYPTION_KEY is not set; sensitive fields cannot be encrypted"
         )
-        return None
 
     if len(secret) < 16:
-        logger.error("[crypto] AUTOSECAI_ENCRYPTION_KEY too short (min 16 chars)")
-        return None
+        raise EncryptionConfigurationError(
+            "AUTOSECAI_ENCRYPTION_KEY is too short; at least 16 characters are required"
+        )
 
     try:
         from cryptography.hazmat.primitives import hashes
@@ -53,37 +55,37 @@ def _get_key() -> bytes | None:
         # Fernet needs url-safe base64
         return base64.urlsafe_b64encode(raw_key)
     except Exception as exc:
-        logger.error(f"[crypto] Key derivation failed: {type(exc).__name__}")
-        return None
+        raise EncryptionConfigurationError(
+            f"Field encryption key derivation failed: {type(exc).__name__}"
+        ) from exc
 
 
 def encrypt_field(plaintext: str) -> str:
     """
     Encrypt a sensitive string field for DB storage.
-    Returns the encrypted ciphertext with 'enc:' prefix, or plaintext if
-    encryption is not configured (logged as warning).
+    Returns the encrypted ciphertext with an 'enc:' prefix.
+    Raises EncryptionConfigurationError if encryption is not configured.
     """
     if not plaintext:
         return ""
 
     key = _get_key()
-    if key is None:
-        return plaintext  # No encryption configured, pass through
 
     try:
         from cryptography.fernet import Fernet
+
         cipher = Fernet(key)
         token = cipher.encrypt(plaintext.encode("utf-8")).decode("utf-8")
         return f"enc:{token}"
     except Exception as exc:
         logger.error(f"[crypto] Encryption failed: {type(exc).__name__}")
-        return plaintext
+        raise RuntimeError(f"Field encryption failed: {type(exc).__name__}") from exc
 
 
 def decrypt_field(ciphertext: str) -> str:
     """
-    Decrypt a field from DB. Handles both encrypted ('enc:...') and
-    legacy plaintext values gracefully.
+    Decrypt a field from DB. Legacy plaintext values pass through; encrypted
+    values raise if the key is missing or decryption fails.
     """
     if not ciphertext:
         return ""
@@ -93,19 +95,16 @@ def decrypt_field(ciphertext: str) -> str:
         return ciphertext
 
     key = _get_key()
-    if key is None:
-        # Encrypted data but no key — return masked
-        logger.warning("[crypto] Cannot decrypt: encryption key not configured")
-        return "***ENCRYPTED***"
 
     try:
         from cryptography.fernet import Fernet
+
         cipher = Fernet(key)
         token = ciphertext[4:]  # strip 'enc:' prefix
         return cipher.decrypt(token.encode("utf-8")).decode("utf-8")
     except Exception as exc:
         logger.error(f"[crypto] Decryption failed: {type(exc).__name__}")
-        return "***DECRYPTION_ERROR***"
+        raise RuntimeError(f"Field decryption failed: {type(exc).__name__}") from exc
 
 
 def is_encrypted(value: str) -> bool:
@@ -114,5 +113,9 @@ def is_encrypted(value: str) -> bool:
 
 
 def is_configured() -> bool:
-    """Check if encryption is enabled (key is set)."""
-    return _get_key() is not None
+    """Check if a usable encryption key is configured."""
+    try:
+        _get_key()
+    except EncryptionConfigurationError:
+        return False
+    return True

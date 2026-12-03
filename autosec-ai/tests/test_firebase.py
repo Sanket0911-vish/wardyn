@@ -5,7 +5,6 @@ These tests verify the FirebaseAuth logic WITHOUT requiring real Firebase
 credentials — they mock the firebase-admin SDK.
 """
 
-import pytest
 from unittest.mock import patch, MagicMock
 
 from backend.auth_system.firebase_auth import FirebaseAuth
@@ -16,10 +15,12 @@ class TestFirebaseConfig:
         """With no env vars set, Firebase should not be available."""
         # Reset the module cache
         import backend.auth_system.firebase_auth as fb
+
         fb._firebase_app = None
         fb._firebase_available = False
         with patch.dict("os.environ", {}, clear=False):
             import os
+
             os.environ.pop("FIREBASE_CREDENTIALS_PATH", None)
             os.environ.pop("FIREBASE_CREDENTIALS_JSON", None)
             assert FirebaseAuth.is_configured() is False
@@ -27,6 +28,7 @@ class TestFirebaseConfig:
     def test_invalid_json_rejected(self):
         """Invalid JSON in env var should fail gracefully."""
         import backend.auth_system.firebase_auth as fb
+
         fb._firebase_app = None
         fb._firebase_available = False
         with patch.dict(
@@ -35,12 +37,14 @@ class TestFirebaseConfig:
             clear=False,
         ):
             import os
+
             os.environ.pop("FIREBASE_CREDENTIALS_PATH", None)
             assert FirebaseAuth.is_configured() is False
 
     def test_missing_file_rejected(self):
         """Nonexistent credentials file should fail gracefully."""
         import backend.auth_system.firebase_auth as fb
+
         fb._firebase_app = None
         fb._firebase_available = False
         with patch.dict(
@@ -55,6 +59,7 @@ class TestTokenVerification:
     def test_empty_token_rejected(self):
         """Empty or None tokens should return None."""
         import backend.auth_system.firebase_auth as fb
+
         fb._firebase_available = False  # Force not configured
         assert FirebaseAuth.verify_token("") is None
         assert FirebaseAuth.verify_token(None) is None
@@ -62,6 +67,7 @@ class TestTokenVerification:
     def test_not_configured_returns_none(self):
         """When Firebase isn't configured, verification should return None."""
         import backend.auth_system.firebase_auth as fb
+
         fb._firebase_available = False
         fb._firebase_app = None
         assert FirebaseAuth.verify_token("any.token.value") is None
@@ -69,6 +75,7 @@ class TestTokenVerification:
     def test_valid_token_returns_user_info(self):
         """Mocked valid token should return the expected user dict."""
         import backend.auth_system.firebase_auth as fb
+
         fb._firebase_available = True
         fb._firebase_app = MagicMock()
 
@@ -93,6 +100,7 @@ class TestTokenVerification:
     def test_token_without_email_rejected(self):
         """A token without an email claim should be rejected."""
         import backend.auth_system.firebase_auth as fb
+
         fb._firebase_available = True
         fb._firebase_app = MagicMock()
 
@@ -103,6 +111,7 @@ class TestTokenVerification:
     def test_expired_token_rejected(self):
         """Token verification exception should return None, not crash."""
         import backend.auth_system.firebase_auth as fb
+
         fb._firebase_available = True
         fb._firebase_app = MagicMock()
 
@@ -115,6 +124,7 @@ class TestTokenVerification:
     def test_microsoft_provider_mapped(self):
         """Microsoft OAuth provider should be recognized."""
         import backend.auth_system.firebase_auth as fb
+
         fb._firebase_available = True
         fb._firebase_app = MagicMock()
 
@@ -140,4 +150,6 @@ class TestProviderDisplayName:
         assert FirebaseAuth.provider_display_name("password") == "email"
 
     def test_unknown_passthrough(self):
-        assert FirebaseAuth.provider_display_name("custom-provider") == "custom-provider"
+        assert (
+            FirebaseAuth.provider_display_name("custom-provider") == "custom-provider"
+        )

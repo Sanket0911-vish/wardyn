@@ -1,7 +1,6 @@
 """Alembic migration environment — async support."""
 
 import asyncio
-import os
 import sys
 from logging.config import fileConfig
 from pathlib import Path
@@ -25,7 +24,9 @@ target_metadata = Base.metadata
 
 
 def run_migrations_offline():
-    context.configure(url=DATABASE_URL, target_metadata=target_metadata, literal_binds=True)
+    context.configure(
+        url=DATABASE_URL, target_metadata=target_metadata, literal_binds=True
+    )
     with context.begin_transaction():
         context.run_migrations()
 
@@ -39,7 +40,8 @@ def do_run_migrations(connection):
 async def run_async_migrations():
     is_sqlite = DATABASE_URL.startswith("sqlite")
     connectable = create_async_engine(
-        DATABASE_URL, poolclass=pool.NullPool,
+        DATABASE_URL,
+        poolclass=pool.NullPool,
         connect_args={"check_same_thread": False} if is_sqlite else {},
     )
     async with connectable.connect() as connection:

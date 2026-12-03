@@ -23,7 +23,6 @@ Three detection classes:
 
 from __future__ import annotations
 
-import json
 import re
 from urllib.parse import urlparse
 
@@ -39,34 +38,79 @@ from backend.scanner.base import BaseScanner
 
 # Fields that expose personal activity / presence data
 _PRESENCE_FIELDS = {
-    "last_seen", "last_active", "last_active_ago", "last_seen_ago",
-    "presence", "presence_status", "presencestatus",
-    "is_online", "online", "online_status", "currently_active",
-    "active", "active_at", "activity", "activity_status",
-    "idle_since", "idle",
+    "last_seen",
+    "last_active",
+    "last_active_ago",
+    "last_seen_ago",
+    "presence",
+    "presence_status",
+    "presencestatus",
+    "is_online",
+    "online",
+    "online_status",
+    "currently_active",
+    "active",
+    "active_at",
+    "activity",
+    "activity_status",
+    "idle_since",
+    "idle",
 }
 
 # Read receipt / delivery status fields
 _READ_RECEIPT_FIELDS = {
-    "read_at", "read_by", "read_receipt", "read_receipts",
-    "seen_at", "seen_by", "delivery_status", "delivered_at",
-    "message_read", "viewed_at",
+    "read_at",
+    "read_by",
+    "read_receipt",
+    "read_receipts",
+    "seen_at",
+    "seen_by",
+    "delivery_status",
+    "delivered_at",
+    "message_read",
+    "viewed_at",
 }
 
 # Personal / identity fields that should never be in unauthenticated responses
 _PII_FIELDS = {
-    "ip_address", "ip", "user_ip", "client_ip", "remote_ip",
-    "user_agent", "device_info", "device_fingerprint", "fingerprint",
-    "location", "geo_location", "latitude", "longitude", "geo",
-    "date_of_birth", "dob", "birth_date", "ssn", "national_id",
-    "phone", "phone_number", "mobile", "cell",
+    "ip_address",
+    "ip",
+    "user_ip",
+    "client_ip",
+    "remote_ip",
+    "user_agent",
+    "device_info",
+    "device_fingerprint",
+    "fingerprint",
+    "location",
+    "geo_location",
+    "latitude",
+    "longitude",
+    "geo",
+    "date_of_birth",
+    "dob",
+    "birth_date",
+    "ssn",
+    "national_id",
+    "phone",
+    "phone_number",
+    "mobile",
+    "cell",
 }
 
 # Credential / secret fields that should never appear in API responses
 _CREDENTIAL_FIELDS = {
-    "password", "password_hash", "hashed_password", "passwd",
-    "private_key", "secret_key", "api_key", "access_token",
-    "refresh_token", "session_token", "auth_token",
+    "password",
+    "password_hash",
+    "hashed_password",
+    "passwd",
+    "private_key",
+    "secret_key",
+    "api_key",
+    "access_token",
+    "refresh_token",
+    "session_token",
+    "auth_token",
 }
 
 # All sensitive fields combined
@@ -76,17 +120,33 @@ _ALL_SENSITIVE: set[str] = (
 
 # Category labels for reporting
 _FIELD_CATEGORY: dict[str, str] = {}
-for _f in _PRESENCE_FIELDS:    _FIELD_CATEGORY[_f] = "presence/activity"
-for _f in _READ_RECEIPT_FIELDS: _FIELD_CATEGORY[_f] = "read-receipt/delivery"
-for _f in _PII_FIELDS:          _FIELD_CATEGORY[_f] = "PII"
-for _f in _CREDENTIAL_FIELDS:   _FIELD_CATEGORY[_f] = "credentials"
+for _f in _PRESENCE_FIELDS:
+    _FIELD_CATEGORY[_f] = "presence/activity"
+for _f in _READ_RECEIPT_FIELDS:
+    _FIELD_CATEGORY[_f] = "read-receipt/delivery"
+for _f in _PII_FIELDS:
+    _FIELD_CATEGORY[_f] = "PII"
+for _f in _CREDENTIAL_FIELDS:
+    _FIELD_CATEGORY[_f] = "credentials"
 
 # URL path keywords that suggest JSON API responses worth scanning
 _API_PATH_KEYWORDS = (
-    "/api/", "/v1/", "/v2/", "/v3/", "/rest/",
-    "/users", "/user/", "/profile", "/account",
-    "/members", "/me", "/room", "/rooms",
-    "/messages", "/events", "/timeline",
+    "/api/",
+    "/v1/",
+    "/v2/",
+    "/v3/",
+    "/rest/",
+    "/users",
+    "/user/",
+    "/profile",
+    "/account",
+    "/members",
+    "/me",
+    "/room",
+    "/rooms",
+    "/messages",
+    "/events",
+    "/timeline",
 )
 
 
@@ -115,60 +175,208 @@ _JSON_VERSION_RE = re.compile(
 
 _CVE_DB: dict[tuple[str, str], tuple[str, str, Severity]] = {
     # ── Apache HTTP Server ────────────────────────────────────────
-    ("apache", "2.4.49"): ("CVE-2021-41773", "Path traversal + RCE (Apachegeddon)", Severity.CRITICAL),
-    ("apache", "2.4.50"): ("CVE-2021-42013", "Path traversal + RCE (incomplete fix for 41773)", Severity.CRITICAL),
+    ("apache", "2.4.49"): (
+        "CVE-2021-41773",
+        "Path traversal + RCE (Apachegeddon)",
+        Severity.CRITICAL,
+    ),
+    ("apache", "2.4.50"): (
+        "CVE-2021-42013",
+        "Path traversal + RCE (incomplete fix for 41773)",
+        Severity.CRITICAL,
+    ),
     # ── Nginx ─────────────────────────────────────────────────────
-    ("nginx", "1.18"):    ("CVE-2021-23017", "DNS resolver heap buffer overflow (off-by-one)", Severity.HIGH),
-    ("nginx", "1.20.0"):  ("CVE-2021-23017", "DNS resolver heap buffer overflow", Severity.HIGH),
+    ("nginx", "1.18"): (
+        "CVE-2021-23017",
+        "DNS resolver heap buffer overflow (off-by-one)",
+        Severity.HIGH,
+    ),
+    ("nginx", "1.20.0"): (
+        "CVE-2021-23017",
+        "DNS resolver heap buffer overflow",
+        Severity.HIGH,
+    ),
     # ── OpenSSL ───────────────────────────────────────────────────
-    ("openssl", "1.0.1"): ("CVE-2014-0160", "Heartbleed — remote heap memory disclosure", Severity.CRITICAL),
-    ("openssl", "1.0.2"): ("CVE-2016-0800", "DROWN — SSLv2 cross-protocol decryption", Severity.HIGH),
-    ("openssl", "3.0.0"): ("CVE-2022-3602", "X.509 cert verification buffer overflow", Severity.HIGH),
-    ("openssl", "3.0.1"): ("CVE-2022-3602", "X.509 cert verification buffer overflow", Severity.HIGH),
+    ("openssl", "1.0.1"): (
+        "CVE-2014-0160",
+        "Heartbleed — remote heap memory disclosure",
+        Severity.CRITICAL,
+    ),
+    ("openssl", "1.0.2"): (
+        "CVE-2016-0800",
+        "DROWN — SSLv2 cross-protocol decryption",
+        Severity.HIGH,
+    ),
+    ("openssl", "3.0.0"): (
+        "CVE-2022-3602",
+        "X.509 cert verification buffer overflow",
+        Severity.HIGH,
+    ),
+    ("openssl", "3.0.1"): (
+        "CVE-2022-3602",
+        "X.509 cert verification buffer overflow",
+        Severity.HIGH,
+    ),
     # ── PHP ───────────────────────────────────────────────────────
-    ("php", "7.4."):      ("CVE-2020-7068", "Use-after-free in GD extension", Severity.HIGH),
-    ("php", "8.0."):      ("CVE-2021-21708", "Use-after-free in array operations", Severity.HIGH),
-    ("php", "8.1.0"):     ("CVE-2022-31628", "Heap corruption in date/time library", Severity.HIGH),
+    ("php", "7.4."): ("CVE-2020-7068", "Use-after-free in GD extension", Severity.HIGH),
+    ("php", "8.0."): (
+        "CVE-2021-21708",
+        "Use-after-free in array operations",
+        Severity.HIGH,
+    ),
+    ("php", "8.1.0"): (
+        "CVE-2022-31628",
+        "Heap corruption in date/time library",
+        Severity.HIGH,
+    ),
     # ── Spring Framework ──────────────────────────────────────────
-    ("spring", "5.3."):   ("CVE-2022-22965", "Spring4Shell — RCE via DataBinder", Severity.CRITICAL),
-    ("spring", "5.2."):   ("CVE-2022-22965", "Spring4Shell — RCE via DataBinder", Severity.CRITICAL),
+    ("spring", "5.3."): (
+        "CVE-2022-22965",
+        "Spring4Shell — RCE via DataBinder",
+        Severity.CRITICAL,
+    ),
+    ("spring", "5.2."): (
+        "CVE-2022-22965",
+        "Spring4Shell — RCE via DataBinder",
+        Severity.CRITICAL,
+    ),
     # ── Log4j ─────────────────────────────────────────────────────
-    ("log4j", "2.14"):    ("CVE-2021-44228", "Log4Shell — JNDI injection remote code execution", Severity.CRITICAL),
-    ("log4j", "2.15"):    ("CVE-2021-45046", "Log4Shell incomplete fix — context lookup RCE", Severity.CRITICAL),
-    ("log4j", "2.16"):    ("CVE-2021-45105", "Log4j infinite recursion DoS", Severity.HIGH),
+    ("log4j", "2.14"): (
+        "CVE-2021-44228",
+        "Log4Shell — JNDI injection remote code execution",
+        Severity.CRITICAL,
+    ),
+    ("log4j", "2.15"): (
+        "CVE-2021-45046",
+        "Log4Shell incomplete fix — context lookup RCE",
+        Severity.CRITICAL,
+    ),
+    ("log4j", "2.16"): (
+        "CVE-2021-45105",
+        "Log4j infinite recursion DoS",
+        Severity.HIGH,
+    ),
     # ── WordPress ─────────────────────────────────────────────────
-    ("wordpress", "5.0"):  ("CVE-2019-8942", "Authenticated file upload leading to RCE", Severity.HIGH),
-    ("wordpress", "5.8"):  ("CVE-2022-21661", "SQL injection via WP_Query", Severity.CRITICAL),
-    ("wordpress", "6.0"):  ("CVE-2022-3590",  "Unauthenticated blind SSRF", Severity.HIGH),
+    ("wordpress", "5.0"): (
+        "CVE-2019-8942",
+        "Authenticated file upload leading to RCE",
+        Severity.HIGH,
+    ),
+    ("wordpress", "5.8"): (
+        "CVE-2022-21661",
+        "SQL injection via WP_Query",
+        Severity.CRITICAL,
+    ),
+    ("wordpress", "6.0"): (
+        "CVE-2022-3590",
+        "Unauthenticated blind SSRF",
+        Severity.HIGH,
+    ),
     # ── Drupal ────────────────────────────────────────────────────
-    ("drupal", "7.5"):    ("CVE-2014-3704", "Drupalgeddon — SQL injection leading to full takeover", Severity.CRITICAL),
-    ("drupal", "8.5"):    ("CVE-2018-7600",  "Drupalgeddon2 — unauthenticated RCE", Severity.CRITICAL),
-    ("drupal", "8.6"):    ("CVE-2018-7602",  "Drupalgeddon3 — authenticated RCE", Severity.CRITICAL),
+    ("drupal", "7.5"): (
+        "CVE-2014-3704",
+        "Drupalgeddon — SQL injection leading to full takeover",
+        Severity.CRITICAL,
+    ),
+    ("drupal", "8.5"): (
+        "CVE-2018-7600",
+        "Drupalgeddon2 — unauthenticated RCE",
+        Severity.CRITICAL,
+    ),
+    ("drupal", "8.6"): (
+        "CVE-2018-7602",
+        "Drupalgeddon3 — authenticated RCE",
+        Severity.CRITICAL,
+    ),
     # ── Joomla ────────────────────────────────────────────────────
-    ("joomla", "3.4"):    ("CVE-2015-8562", "PHP object injection leading to RCE", Severity.CRITICAL),
-    ("joomla", "3.9"):    ("CVE-2019-18674", "SQL injection in com_fields", Severity.HIGH),
+    ("joomla", "3.4"): (
+        "CVE-2015-8562",
+        "PHP object injection leading to RCE",
+        Severity.CRITICAL,
+    ),
+    ("joomla", "3.9"): ("CVE-2019-18674", "SQL injection in com_fields", Severity.HIGH),
     # ── Apache Tomcat ─────────────────────────────────────────────
-    ("tomcat", "9.0."):   ("CVE-2020-1938", "Ghostcat — AJP file read/inclusion (RCE with upload)", Severity.HIGH),
-    ("tomcat", "10.0"):   ("CVE-2021-41079", "DoS via specially crafted TLS handshake packet", Severity.HIGH),
+    ("tomcat", "9.0."): (
+        "CVE-2020-1938",
+        "Ghostcat — AJP file read/inclusion (RCE with upload)",
+        Severity.HIGH,
+    ),
+    ("tomcat", "10.0"): (
+        "CVE-2021-41079",
+        "DoS via specially crafted TLS handshake packet",
+        Severity.HIGH,
+    ),
     # ── Redis ─────────────────────────────────────────────────────
-    ("redis", "6.0"):     ("CVE-2022-0543", "Lua sandbox escape via package object — RCE", Severity.CRITICAL),
-    ("redis", "6.2."):    ("CVE-2022-0543", "Lua sandbox escape — RCE", Severity.CRITICAL),
+    ("redis", "6.0"): (
+        "CVE-2022-0543",
+        "Lua sandbox escape via package object — RCE",
+        Severity.CRITICAL,
+    ),
+    ("redis", "6.2."): ("CVE-2022-0543", "Lua sandbox escape — RCE", Severity.CRITICAL),
     # ── jQuery ────────────────────────────────────────────────────
-    ("jquery", "1."):     ("CVE-2019-11358", "Prototype pollution in jQuery.extend()", Severity.HIGH),
-    ("jquery", "2."):     ("CVE-2019-11358", "Prototype pollution in jQuery.extend()", Severity.HIGH),
-    ("jquery", "3.0."):   ("CVE-2019-11358", "Prototype pollution in jQuery.extend()", Severity.HIGH),
-    ("jquery", "3.1."):   ("CVE-2019-11358", "Prototype pollution in jQuery.extend()", Severity.HIGH),
-    ("jquery", "3.2."):   ("CVE-2019-11358", "Prototype pollution in jQuery.extend()", Severity.HIGH),
-    ("jquery", "3.3."):   ("CVE-2019-11358", "Prototype pollution in jQuery.extend()", Severity.HIGH),
-    ("jquery", "3.4.0"):  ("CVE-2019-11358", "Prototype pollution in jQuery.extend()", Severity.HIGH),
+    ("jquery", "1."): (
+        "CVE-2019-11358",
+        "Prototype pollution in jQuery.extend()",
+        Severity.HIGH,
+    ),
+    ("jquery", "2."): (
+        "CVE-2019-11358",
+        "Prototype pollution in jQuery.extend()",
+        Severity.HIGH,
+    ),
+    ("jquery", "3.0."): (
+        "CVE-2019-11358",
+        "Prototype pollution in jQuery.extend()",
+        Severity.HIGH,
+    ),
+    ("jquery", "3.1."): (
+        "CVE-2019-11358",
+        "Prototype pollution in jQuery.extend()",
+        Severity.HIGH,
+    ),
+    ("jquery", "3.2."): (
+        "CVE-2019-11358",
+        "Prototype pollution in jQuery.extend()",
+        Severity.HIGH,
+    ),
+    ("jquery", "3.3."): (
+        "CVE-2019-11358",
+        "Prototype pollution in jQuery.extend()",
+        Severity.HIGH,
+    ),
+    ("jquery", "3.4.0"): (
+        "CVE-2019-11358",
+        "Prototype pollution in jQuery.extend()",
+        Severity.HIGH,
+    ),
     # ── Node.js ───────────────────────────────────────────────────
-    ("node", "14."):      ("CVE-2021-22960", "HTTP request smuggling via chunked transfer encoding", Severity.HIGH),
-    ("node", "16."):      ("CVE-2022-32215", "HTTP request smuggling — LLHTTP parser", Severity.HIGH),
+    ("node", "14."): (
+        "CVE-2021-22960",
+        "HTTP request smuggling via chunked transfer encoding",
+        Severity.HIGH,
+    ),
+    ("node", "16."): (
+        "CVE-2022-32215",
+        "HTTP request smuggling — LLHTTP parser",
+        Severity.HIGH,
+    ),
     # ── Express ───────────────────────────────────────────────────
-    ("express", "4.17"):  ("CVE-2022-24999", "Prototype pollution in qs query string parsing", Severity.MEDIUM),
+    ("express", "4.17"): (
+        "CVE-2022-24999",
+        "Prototype pollution in qs query string parsing",
+        Severity.MEDIUM,
+    ),
     # ── Struts ────────────────────────────────────────────────────
-    ("struts", "2.3"):    ("CVE-2017-5638",  "Jakarta Multipart RCE (Equifax breach vector)", Severity.CRITICAL),
-    ("struts", "2.5."):   ("CVE-2018-11776", "RCE via namespace value without value parameter", Severity.CRITICAL),
+    ("struts", "2.3"): (
+        "CVE-2017-5638",
+        "Jakarta Multipart RCE (Equifax breach vector)",
+        Severity.CRITICAL,
+    ),
+    ("struts", "2.5."): (
+        "CVE-2018-11776",
+        "RCE via namespace value without value parameter",
+        Severity.CRITICAL,
+    ),
 }
 
 
@@ -263,7 +471,9 @@ class InfoLeakScanner(BaseScanner):
             scanned += 1
             self._check_json_for_sensitive_fields(data, url, reported_fields)
 
-        logger.debug(f"[{self.name}] Scanned {scanned} API endpoints for sensitive fields")
+        logger.debug(
+            f"[{self.name}] Scanned {scanned} API endpoints for sensitive fields"
+        )
 
     @staticmethod
     def _is_sensitive_value(key_lower: str, value: object) -> bool:
@@ -278,7 +488,16 @@ class InfoLeakScanner(BaseScanner):
         str_val = str(value).strip()
 
         # Skip obvious non-values
-        if str_val.lower() in ("null", "none", "undefined", "n/a", "false", "true", "0", "1"):
+        if str_val.lower() in (
+            "null",
+            "none",
+            "undefined",
+            "n/a",
+            "false",
+            "true",
+            "0",
+            "1",
+        ):
             return False
 
         if key_lower in _CREDENTIAL_FIELDS:
@@ -314,7 +533,9 @@ class InfoLeakScanner(BaseScanner):
                     # Severity: only escalate to CRITICAL/HIGH for credentials/PII
                     # with validated values; presence/receipt fields are LOW
                     if key_lower in _CREDENTIAL_FIELDS:
-                        sev = Severity.HIGH   # not CRITICAL — we can't confirm it's unauth
+                        sev = (
+                            Severity.HIGH
+                        )  # not CRITICAL — we can't confirm it's unauth
                         conf = "medium"
                     elif key_lower in _PII_FIELDS:
                         sev = Severity.MEDIUM
@@ -324,58 +545,63 @@ class InfoLeakScanner(BaseScanner):
                         sev = Severity.LOW
                         conf = "low"
 
-                    self._add_finding(Vulnerability(
-                        name=f"Sensitive Field Exposed in API Response: '{key}'",
-                        category="Sensitive Data Exposure",
-                        severity=sev,
-                        url=url,
-                        method="GET",
-                        evidence=(
-                            f"Field '{key}' ({category}) present in JSON response. "
-                            f"Value type: {type(value).__name__}"
-                        ),
-                        description=(
-                            f"The API endpoint at {url} returns the field '{key}' "
-                            f"({category}) in its response. "
-                            + {
-                                "presence/activity": (
-                                    "Presence and activity fields reveal when a user "
-                                    "was last online, undermining privacy and enabling "
-                                    "stalking or social engineering attacks."
-                                ),
-                                "read-receipt/delivery": (
-                                    "Read-receipt fields expose whether a user has "
-                                    "seen a message, violating communication privacy."
-                                ),
-                                "PII": (
-                                    "Personally identifiable information (IP address, "
-                                    "device info, location) should never appear in API "
-                                    "responses accessible to other users."
-                                ),
-                                "credentials": (
-                                    "Credential fields (password hashes, tokens, keys) "
-                                    "must never be included in API responses. "
-                                    "This is a critical data exposure."
-                                ),
-                            }.get(category, "This data is sensitive and should be access-controlled.")
-                        ),
-                        impact=(
-                            "Users' private activity, location, or credentials are "
-                            "exposed to anyone who can call this API endpoint, "
-                            "enabling surveillance, account takeover, or privacy violations."
-                        ),
-                        recommendation=(
-                            "1. Implement field-level access control — only return "
-                            "fields the requesting user is authorized to see.\n"
-                            "2. Use explicit response serializers/DTOs that whitelist "
-                            "fields rather than serializing entire model objects.\n"
-                            "3. For presence/activity: make these opt-in features with "
-                            "privacy controls per user.\n"
-                            "4. For credentials: never serialize secret fields — "
-                            "add `@JsonIgnore` / `exclude_fields` / `write_only=True`."
-                        ),
-                        confidence=conf,
-                    ))
+                    self._add_finding(
+                        Vulnerability(
+                            name=f"Sensitive Field Exposed in API Response: '{key}'",
+                            category="Sensitive Data Exposure",
+                            severity=sev,
+                            url=url,
+                            method="GET",
+                            evidence=(
+                                f"Field '{key}' ({category}) present in JSON response. "
+                                f"Value type: {type(value).__name__}"
+                            ),
+                            description=(
+                                f"The API endpoint at {url} returns the field '{key}' "
+                                f"({category}) in its response. "
+                                + {
+                                    "presence/activity": (
+                                        "Presence and activity fields reveal when a user "
+                                        "was last online, undermining privacy and enabling "
+                                        "stalking or social engineering attacks."
+                                    ),
+                                    "read-receipt/delivery": (
+                                        "Read-receipt fields expose whether a user has "
+                                        "seen a message, violating communication privacy."
+                                    ),
+                                    "PII": (
+                                        "Personally identifiable information (IP address, "
+                                        "device info, location) should never appear in API "
+                                        "responses accessible to other users."
+                                    ),
+                                    "credentials": (
+                                        "Credential fields (password hashes, tokens, keys) "
+                                        "must never be included in API responses. "
+                                        "This is a critical data exposure."
+                                    ),
+                                }.get(
+                                    category,
+                                    "This data is sensitive and should be access-controlled.",
+                                )
+                            ),
+                            impact=(
+                                "Users' private activity, location, or credentials are "
+                                "exposed to anyone who can call this API endpoint, "
+                                "enabling surveillance, account takeover, or privacy violations."
+                            ),
+                            recommendation=(
+                                "1. Implement field-level access control — only return "
+                                "fields the requesting user is authorized to see.\n"
+                                "2. Use explicit response serializers/DTOs that whitelist "
+                                "fields rather than serializing entire model objects.\n"
+                                "3. For presence/activity: make these opt-in features with "
+                                "privacy controls per user.\n"
+                                "4. For credentials: never serialize secret fields — "
+                                "add `@JsonIgnore` / `exclude_fields` / `write_only=True`."
+                            ),
+                            confidence=conf,
+                        )
+                    )
 
                 # Recurse into nested objects
                 elif isinstance(value, (dict, list)):
@@ -411,37 +637,39 @@ class InfoLeakScanner(BaseScanner):
                     if dedup in cve_reported:
                         continue
                     cve_reported.add(dedup)
-                    self._add_finding(Vulnerability(
-                        name=f"Known Vulnerable Version — {cve_id}",
-                        category="Vulnerable and Outdated Components",
-                        severity=cve_sev,
-                        url=url,
-                        evidence=(
-                            f"Detected version: {version_str!r} (from {source}). "
-                            f"Matched CVE: {cve_id}"
-                        ),
-                        description=(
-                            f"The application appears to be running a version of "
-                            f"software with a known critical vulnerability.\n\n"
-                            f"CVE: {cve_id}\n"
-                            f"Summary: {cve_desc}\n"
-                            f"Detected version string: {version_str}"
-                        ),
-                        impact=(
-                            f"This CVE may allow an attacker to {cve_desc.lower()}. "
-                            f"Exploit code for {cve_id} is publicly available."
-                        ),
-                        recommendation=(
-                            f"1. Immediately update to the latest patched version.\n"
-                            f"2. Check the official advisory for {cve_id} at "
-                            f"https://nvd.nist.gov/vuln/detail/{cve_id}\n"
-                            f"3. Review your patch management process to prevent "
-                            f"running outdated software in production.\n"
-                            f"4. Hide version strings to reduce attack surface "
-                            f"(though this is not a fix — patching is)."
-                        ),
-                        confidence="medium",  # version string match, not exploitation
-                    ))
+                    self._add_finding(
+                        Vulnerability(
+                            name=f"Known Vulnerable Version — {cve_id}",
+                            category="Vulnerable and Outdated Components",
+                            severity=cve_sev,
+                            url=url,
+                            evidence=(
+                                f"Detected version: {version_str!r} (from {source}). "
+                                f"Matched CVE: {cve_id}"
+                            ),
+                            description=(
+                                f"The application appears to be running a version of "
+                                f"software with a known critical vulnerability.\n\n"
+                                f"CVE: {cve_id}\n"
+                                f"Summary: {cve_desc}\n"
+                                f"Detected version string: {version_str}"
+                            ),
+                            impact=(
+                                f"This CVE may allow an attacker to {cve_desc.lower()}. "
+                                f"Exploit code for {cve_id} is publicly available."
+                            ),
+                            recommendation=(
+                                f"1. Immediately update to the latest patched version.\n"
+                                f"2. Check the official advisory for {cve_id} at "
+                                f"https://nvd.nist.gov/vuln/detail/{cve_id}\n"
+                                f"3. Review your patch management process to prevent "
+                                f"running outdated software in production.\n"
+                                f"4. Hide version strings to reduce attack surface "
+                                f"(though this is not a fix — patching is)."
+                            ),
+                            confidence="medium",  # version string match, not exploitation
+                        )
+                    )
 
                 # ── Version disclosure (body source only) ─────
                 if source.startswith(("meta:", "json:", "html:")):
@@ -449,31 +677,33 @@ class InfoLeakScanner(BaseScanner):
                     if dedup_v in version_reported:
                         continue
                     version_reported.add(dedup_v)
-                    self._add_finding(Vulnerability(
-                        name="Software Version Disclosed in Response Body",
-                        category="Security Misconfiguration",
-                        severity=Severity.LOW,
-                        url=url,
-                        evidence=f"{source}: {version_str!r}",
-                        description=(
-                            f"The response body at {url} discloses a software "
-                            f"version string ({version_str!r}) via {source}. "
-                            f"Knowing exact versions helps attackers find "
-                            f"matching CVEs and tailor exploits."
-                        ),
-                        impact=(
-                            "Version information accelerates vulnerability research "
-                            "and exploit selection by attackers."
-                        ),
-                        recommendation=(
-                            "1. Remove version strings from HTML meta tags, "
-                            "comments, and JSON responses.\n"
-                            "2. For CMS platforms: disable generator meta tags.\n"
-                            "   WordPress: remove_action('wp_head', 'wp_generator');\n"
-                            "3. Remove version fields from public API responses."
-                        ),
-                        confidence="high",
-                    ))
+                    self._add_finding(
+                        Vulnerability(
+                            name="Software Version Disclosed in Response Body",
+                            category="Security Misconfiguration",
+                            severity=Severity.LOW,
+                            url=url,
+                            evidence=f"{source}: {version_str!r}",
+                            description=(
+                                f"The response body at {url} discloses a software "
+                                f"version string ({version_str!r}) via {source}. "
+                                f"Knowing exact versions helps attackers find "
+                                f"matching CVEs and tailor exploits."
+                            ),
+                            impact=(
+                                "Version information accelerates vulnerability research "
+                                "and exploit selection by attackers."
+                            ),
+                            recommendation=(
+                                "1. Remove version strings from HTML meta tags, "
+                                "comments, and JSON responses.\n"
+                                "2. For CMS platforms: disable generator meta tags.\n"
+                                "   WordPress: remove_action('wp_head', 'wp_generator');\n"
+                                "3. Remove version fields from public API responses."
+                            ),
+                            confidence="high",
+                        )
+                    )
 
     # ── Main scan ─────────────────────────────────────────────────
 
@@ -484,8 +714,6 @@ class InfoLeakScanner(BaseScanner):
             await self._scan_api_responses(client)
             await self._scan_version_disclosure(client)
 
-        logger.info(
-            f"[{self.name}] Complete — {len(self.findings)} findings"
-        )
+        logger.info(f"[{self.name}] Complete — {len(self.findings)} findings")
         self._log_scan_summary()
         return self.findings

@@ -35,7 +35,14 @@ export const metadata: Metadata = {
   title: "Wardyn — Intelligence Behind Every Decision",
   description:
     "AI-powered security testing platform with 30+ scanners, secondary verification, and zero false-positive guarantee. Built for teams that ship secure software.",
-  keywords: ["security testing", "DAST", "vulnerability scanning", "AI security", "OWASP", "penetration testing"],
+  keywords: [
+    "security testing",
+    "DAST",
+    "vulnerability scanning",
+    "AI security",
+    "OWASP",
+    "penetration testing",
+  ],
   icons: {
     icon: "/favicon.svg",
     apple: "/favicon.svg",
@@ -43,7 +50,8 @@ export const metadata: Metadata = {
   },
   openGraph: {
     title: "Wardyn — AI-Powered Security Testing",
-    description: "Find real vulnerabilities before attackers do. 30+ scanners, AI validation, zero false positives.",
+    description:
+      "Find real vulnerabilities before attackers do. 30+ scanners, AI validation, zero false positives.",
     type: "website",
     siteName: "Wardyn",
   },

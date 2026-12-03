@@ -1,6 +1,6 @@
-'use client';
+"use client";
 
-import { Globe, Brain, FileText, Users, Shield, Bug, Code, BarChart3, CheckCircle, Zap, Lock, Eye } from "lucide-react";
+import { Globe, Brain, FileText, Users, Zap, Lock } from "lucide-react";
 import { LandingSection, SectionHeader, Reveal, TiltCard } from "./Primitives";
 
 const FEATURES = [
@@ -14,7 +14,7 @@ const FEATURES = [
   {
     icon: Brain,
     title: "AI-Powered Analysis",
-    desc: "Claude verifies every finding for exploitability, maps attack chains, and ensures high-confidence results.",
+    desc: "AI verifies every finding for exploitability, maps attack chains, and ensures high-confidence results.",
     color: "#8b5cf6",
     highlight: true,
   },
@@ -66,41 +66,57 @@ export function Features() {
                     border: "1px solid rgba(255,255,255,0.06)",
                     transition: "all 0.4s cubic-bezier(0.22,1,0.36,1)",
                   }}
-                  onMouseEnter={e => {
+                  onMouseEnter={(e) => {
                     const el = e.currentTarget;
                     el.style.borderColor = `${f.color}30`;
                     el.style.boxShadow = `0 16px 48px rgba(0,0,0,0.3), 0 0 40px ${f.color}08`;
                     el.style.background = `linear-gradient(135deg, ${f.color}06 0%, rgba(255,255,255,0.02) 100%)`;
                   }}
-                  onMouseLeave={e => {
+                  onMouseLeave={(e) => {
                     const el = e.currentTarget;
                     el.style.borderColor = "rgba(255,255,255,0.06)";
                     el.style.boxShadow = "none";
                     el.style.background = "rgba(255,255,255,0.02)";
                   }}
                 >
-                  <div className="absolute top-0 left-0 right-0 h-[2px] opacity-0 group-hover:opacity-100 transition-opacity duration-500"
-                    style={{ background: `linear-gradient(90deg, transparent, ${f.color}, transparent)` }}
+                  <div
+                    className="absolute top-0 left-0 right-0 h-[2px] opacity-0 group-hover:opacity-100 transition-opacity duration-500"
+                    style={{
+                      background: `linear-gradient(90deg, transparent, ${f.color}, transparent)`,
+                    }}
                   />
 
-                  <div className="w-12 h-12 rounded-xl flex items-center justify-center mb-5"
+                  <div
+                    className="w-12 h-12 rounded-xl flex items-center justify-center mb-5"
                     style={{ background: `${f.color}12`, border: `1px solid ${f.color}20` }}
                   >
                     <Icon className="w-5 h-5" style={{ color: f.color }} />
                   </div>
 
-                  <h3 className="font-semibold text-[17px] mb-2.5 font-display" style={{ color: "#e2e8f0", letterSpacing: "-0.015em" }}>
+                  <h3
+                    className="font-semibold text-[17px] mb-2.5 font-display"
+                    style={{ color: "#e2e8f0", letterSpacing: "-0.015em" }}
+                  >
                     {f.title}
                   </h3>
-                  <p className="text-[14px] leading-[1.7] flex-1" style={{ color: "var(--text-secondary)" }}>
+                  <p
+                    className="text-[14px] leading-[1.7] flex-1"
+                    style={{ color: "var(--text-secondary)" }}
+                  >
                     {f.desc}
                   </p>
 
                   {f.tags && (
                     <div className="flex flex-wrap gap-2 mt-5">
-                      {f.tags.map(tag => (
-                        <span key={tag} className="text-[10px] font-bold font-mono px-2 py-1 rounded-lg"
-                          style={{ background: `${f.color}10`, border: `1px solid ${f.color}18`, color: f.color }}
+                      {f.tags.map((tag) => (
+                        <span
+                          key={tag}
+                          className="text-[10px] font-bold font-mono px-2 py-1 rounded-lg"
+                          style={{
+                            background: `${f.color}10`,
+                            border: `1px solid ${f.color}18`,
+                            color: f.color,
+                          }}
                         >
                           {tag}
                         </span>
@@ -109,14 +125,23 @@ export function Features() {
                   )}
 
                   {f.highlight && (
-                    <div className="mt-5 rounded-xl p-3"
-                      style={{ background: "rgba(139,92,246,0.06)", border: "1px solid rgba(139,92,246,0.12)" }}
+                    <div
+                      className="mt-5 rounded-xl p-3"
+                      style={{
+                        background: "rgba(139,92,246,0.06)",
+                        border: "1px solid rgba(139,92,246,0.12)",
+                      }}
                     >
                       <div className="flex items-center gap-2 mb-1">
                         <span className="pulse-dot pulse-dot-success !w-[6px] !h-[6px]" />
-                        <span className="text-[11px] font-semibold" style={{ color: "#c4b5fd" }}>Claude Analysis Active</span>
+                        <span className="text-[11px] font-semibold" style={{ color: "#c4b5fd" }}>
+                          AI Analysis Active
+                        </span>
                       </div>
-                      <p className="text-[11px] leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+                      <p
+                        className="text-[11px] leading-relaxed"
+                        style={{ color: "var(--text-secondary)" }}
+                      >
                         Mapping attack chains across all findings with 94% confidence
                       </p>
                     </div>

@@ -1,8 +1,13 @@
 """Tests for the FastAPI backend."""
 
+import asyncio
+
 import pytest
 from httpx import AsyncClient, ASGITransport
+
+import backend.main as backend_main
 from backend.main import app, rate_limiter, scan_limiter
+from backend.models import ScanRequest
 
 
 @pytest.fixture
@@ -72,6 +77,26 @@ async def test_start_scan(transport):
         assert "scan_id" in data
         assert data["status"] == "queued"
         assert data["target_url"] == "http://example.com"
+
+
+@pytest.mark.asyncio
+async def test_scan_slot_released_when_pipeline_cancelled(transport, monkeypatch):
+    async def _never_finishing_pipeline(*args, **kwargs):
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(backend_main, "_run_scan_pipeline", _never_finishing_pipeline)
+    request = ScanRequest(target_url="http://example.com", authorization_confirmed=True)
+
+    assert await scan_limiter.acquire()
+    task = asyncio.create_task(backend_main._run_scan("abc123", "abc123", request))
+    await asyncio.sleep(0)
+    task.cancel()
+
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+    assert scan_limiter.active_scans == 0
+    assert scan_limiter._semaphore._value == scan_limiter.max_concurrent
 
 
 @pytest.mark.asyncio

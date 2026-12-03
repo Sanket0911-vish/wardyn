@@ -11,11 +11,17 @@ for each finding.
 
 from __future__ import annotations
 
-from urllib.parse import urlparse
+from typing import Any
 
 from loguru import logger
 
-from backend.models import CrawlResult, EndpointInfo, FormData, Vulnerability
+from backend.models import CrawlResult, Vulnerability
+from backend.security.sanitizer import DataSanitizer
+
+
+def sanitize_attack_surface(surface: Any) -> Any:
+    """Remove raw URLs, headers, and identifiers before prompt construction."""
+    return DataSanitizer().sanitize_structure(surface)
 
 
 # Attacker-mindset knowledge base: maps vulnerability categories to
@@ -234,6 +240,10 @@ class AttackSurfaceAnalyzer:
 
         return surface
 
+    def analyze_for_ai(self) -> Any:
+        """Return the attack surface map with raw URLs and headers removed."""
+        return sanitize_attack_surface(self.analyze())
+
     def enrich_vulnerability(self, vuln: Vulnerability) -> Vulnerability:
         """
         Add pentester-mindset context to a vulnerability:
@@ -283,33 +293,40 @@ class AttackSurfaceAnalyzer:
         # URL parameters
         for ep in self.crawl_result.endpoints:
             if ep.params:
-                points.append({
-                    "type": "url_parameter",
-                    "url": ep.url,
-                    "params": ep.params,
-                    "risk": "GET parameters are visible in logs and history",
-                })
+                points.append(
+                    {
+                        "type": "url_parameter",
+                        "url": ep.url,
+                        "params": ep.params,
+                        "risk": "GET parameters are visible in logs and history",
+                    }
+                )
 
         # Form fields
         for form in self.crawl_result.forms:
-            field_names = [f.name for f in form.fields
-                          if f.field_type not in ("submit", "button")]
+            field_names = [
+                f.name for f in form.fields if f.field_type not in ("submit", "button")
+            ]
             if field_names:
-                points.append({
-                    "type": "form",
-                    "url": form.action,
-                    "method": form.method,
-                    "fields": field_names,
-                    "is_login": form.is_login_form,
-                    "has_csrf": form.has_csrf_token,
-                    "risk": (
-                        "Login form — credential brute-force target"
-                        if form.is_login_form
-                        else "State-changing form without CSRF"
-                        if not form.has_csrf_token and form.method == "POST"
-                        else "Form input — injection testing target"
-                    ),
-                })
+                points.append(
+                    {
+                        "type": "form",
+                        "url": form.action,
+                        "method": form.method,
+                        "fields": field_names,
+                        "is_login": form.is_login_form,
+                        "has_csrf": form.has_csrf_token,
+                        "risk": (
+                            "Login form — credential brute-force target"
+                            if form.is_login_form
+                            else (
+                                "State-changing form without CSRF"
+                                if not form.has_csrf_token and form.method == "POST"
+                                else "Form input — injection testing target"
+                            )
+                        ),
+                    }
+                )
 
         return points
 
@@ -335,11 +352,13 @@ class AttackSurfaceAnalyzer:
             url_lower = url.lower()
             for pattern, reason in high_value_patterns:
                 if pattern in url_lower:
-                    targets.append({
-                        "url": url,
-                        "pattern": pattern,
-                        "reason": reason,
-                    })
+                    targets.append(
+                        {
+                            "url": url,
+                            "pattern": pattern,
+                            "reason": reason,
+                        }
+                    )
                     break
 
         return targets
@@ -362,7 +381,9 @@ class AttackSurfaceAnalyzer:
                 tech["detected_technologies"].append(headers["x-powered-by"])
             if "x-aspnet-version" in headers:
                 tech["language"] = "ASP.NET"
-                tech["detected_technologies"].append(f"ASP.NET {headers['x-aspnet-version']}")
+                tech["detected_technologies"].append(
+                    f"ASP.NET {headers['x-aspnet-version']}"
+                )
 
         return tech
 
@@ -372,17 +393,17 @@ class AttackSurfaceAnalyzer:
         return {
             "login_forms_found": len(login_forms),
             "login_urls": [f.action for f in login_forms],
-            "forms_without_csrf": sum(
-                1 for f in login_forms if not f.has_csrf_token
-            ),
+            "forms_without_csrf": sum(1 for f in login_forms if not f.has_csrf_token),
             "risk_assessment": (
                 "Login forms without CSRF protection are vulnerable to "
                 "login CSRF attacks. An attacker can force a victim to "
                 "log into the attacker's account."
                 if any(not f.has_csrf_token for f in login_forms)
-                else "Login forms have CSRF protection."
-                if login_forms
-                else "No login forms discovered by crawler."
+                else (
+                    "Login forms have CSRF protection."
+                    if login_forms
+                    else "No login forms discovered by crawler."
+                )
             ),
         }
 
@@ -392,11 +413,13 @@ class AttackSurfaceAnalyzer:
         for ep in self.crawl_result.endpoints:
             ct = ep.content_type.lower()
             if "json" in ct or "xml" in ct or "/api/" in ep.url.lower():
-                apis.append({
-                    "url": ep.url,
-                    "content_type": ep.content_type,
-                    "params": ep.params,
-                })
+                apis.append(
+                    {
+                        "url": ep.url,
+                        "content_type": ep.content_type,
+                        "params": ep.params,
+                    }
+                )
         return apis
 
     def _identify_upload_points(self) -> list[dict]:
@@ -404,10 +427,12 @@ class AttackSurfaceAnalyzer:
         uploads = []
         for form in self.crawl_result.forms:
             if form.is_file_upload:
-                uploads.append({
-                    "url": form.action,
-                    "file_fields": [
-                        f.name for f in form.fields if f.field_type == "file"
-                    ],
-                })
+                uploads.append(
+                    {
+                        "url": form.action,
+                        "file_fields": [
+                            f.name for f in form.fields if f.field_type == "file"
+                        ],
+                    }
+                )
         return uploads

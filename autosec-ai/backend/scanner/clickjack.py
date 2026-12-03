@@ -11,7 +11,6 @@ Detection approach:
 
 from __future__ import annotations
 
-import httpx
 from loguru import logger
 
 from backend.config import Severity
@@ -49,36 +48,38 @@ class ClickjackScanner(BaseScanner):
                 has_csp_frame = "frame-ancestors" in csp
 
                 if not has_xfo and not has_csp_frame:
-                    self._add_finding(Vulnerability(
-                        name="Clickjacking - Missing Frame Protection",
-                        category="Clickjacking",
-                        severity=Severity.MEDIUM,
-                        url=endpoint.url,
-                        evidence=(
-                            f"X-Frame-Options: '{xfo or 'not set'}', "
-                            f"CSP frame-ancestors: "
-                            f"{'present' if has_csp_frame else 'not set'}"
-                        ),
-                        description=(
-                            f"The page {endpoint.url} does not set "
-                            f"X-Frame-Options or CSP frame-ancestors. "
-                            f"It can be embedded in an iframe on an "
-                            f"attacker's website."
-                        ),
-                        impact=(
-                            "An attacker can overlay this page in a "
-                            "transparent iframe and trick users into "
-                            "clicking hidden buttons or links (e.g., "
-                            "transferring funds, changing settings)."
-                        ),
-                        recommendation=(
-                            "1. Set X-Frame-Options: DENY (or SAMEORIGIN).\n"
-                            "2. Set CSP header with: frame-ancestors 'self'.\n"
-                            "3. CSP frame-ancestors is preferred as it's "
-                            "more flexible and supersedes X-Frame-Options."
-                        ),
-                        confidence="high",
-                    ))
+                    self._add_finding(
+                        Vulnerability(
+                            name="Clickjacking - Missing Frame Protection",
+                            category="Clickjacking",
+                            severity=Severity.MEDIUM,
+                            url=endpoint.url,
+                            evidence=(
+                                f"X-Frame-Options: '{xfo or 'not set'}', "
+                                f"CSP frame-ancestors: "
+                                f"{'present' if has_csp_frame else 'not set'}"
+                            ),
+                            description=(
+                                f"The page {endpoint.url} does not set "
+                                f"X-Frame-Options or CSP frame-ancestors. "
+                                f"It can be embedded in an iframe on an "
+                                f"attacker's website."
+                            ),
+                            impact=(
+                                "An attacker can overlay this page in a "
+                                "transparent iframe and trick users into "
+                                "clicking hidden buttons or links (e.g., "
+                                "transferring funds, changing settings)."
+                            ),
+                            recommendation=(
+                                "1. Set X-Frame-Options: DENY (or SAMEORIGIN).\n"
+                                "2. Set CSP header with: frame-ancestors 'self'.\n"
+                                "3. CSP frame-ancestors is preferred as it's "
+                                "more flexible and supersedes X-Frame-Options."
+                            ),
+                            confidence="high",
+                        )
+                    )
                     break  # Report once per site
 
         logger.info(f"[{self.name}] Complete — {len(self.findings)} findings")

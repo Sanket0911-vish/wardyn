@@ -14,6 +14,7 @@ Security:
 from __future__ import annotations
 
 import hashlib
+import os
 import re
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -44,21 +45,31 @@ class UserStore:
         # Password reset store: sha256(token) -> (user_id, expires_at)
         self._reset_tokens: dict[str, tuple[str, datetime]] = {}
 
-        # Create default admin (change password on first login!)
-        self._create_default_admin()
+        self._create_configured_admin()
 
-    def _create_default_admin(self) -> None:
-        """Create a default admin account."""
+    def _create_configured_admin(self) -> None:
+        """Create an admin only when credentials are explicitly configured."""
+        email = os.getenv("AUTOSECAI_ADMIN_EMAIL", "").strip().lower()
+        password = os.getenv("AUTOSECAI_ADMIN_PASSWORD", "")
+        if not email or not password:
+            logger.info("[auth] No bootstrap admin configured")
+            return
+        if self.validate_password_strength(password):
+            logger.warning("[auth] Bootstrap admin password does not meet policy; skipped")
+            return
+        existing = self.get_by_email(email)
+        if existing:
+            return
         admin = User(
-            email="admin@wardyn.local",
-            name="Admin",
+            email=email,
+            name="Administrator",
             role=UserRole.ADMIN,
-            password_hash=self._hash_password("Admin@123"),
+            password_hash=self._hash_password(password),
             provider="local",
         )
         self._users[admin.user_id] = admin
         self._email_index[admin.email] = admin.user_id
-        logger.info(f"[auth] Default admin created: {admin.email}")
+        logger.info(f"[auth] Configured bootstrap admin created: {email}")
 
     @staticmethod
     def _hash_password(password: str) -> str:
@@ -151,9 +162,11 @@ class UserStore:
         # Check if user exists by provider ID
         existing = self.get_by_provider(provider, provider_id)
         if existing:
-            existing.last_login = __import__("datetime").datetime.now(
-                __import__("datetime").timezone.utc
-            ).isoformat()
+            existing.last_login = (
+                __import__("datetime")
+                .datetime.now(__import__("datetime").timezone.utc)
+                .isoformat()
+            )
             return existing
 
         # Check if email already exists (link accounts)
@@ -192,7 +205,11 @@ class UserStore:
             user_id=db_user.id,
             email=db_user.email,
             name=db_user.name or "",
-            role=UserRole(db_user.role) if db_user.role in ("admin", "user") else UserRole.USER,
+            role=(
+                UserRole(db_user.role)
+                if db_user.role in ("admin", "user")
+                else UserRole.USER
+            ),
             password_hash=db_user.password_hash or "",
             provider=db_user.provider or "local",
             provider_id=db_user.provider_id or "",
@@ -224,6 +241,7 @@ class UserStore:
 
         if self._verify_password(password, user.password_hash):
             from datetime import datetime, timezone
+
             user.last_login = datetime.now(timezone.utc).isoformat()
             return user
 
@@ -262,7 +280,9 @@ class UserStore:
             return None
 
         token = secrets.token_urlsafe(32)
-        expires_at = datetime.now(timezone.utc) + timedelta(minutes=RESET_TOKEN_TTL_MINUTES)
+        expires_at = datetime.now(timezone.utc) + timedelta(
+            minutes=RESET_TOKEN_TTL_MINUTES
+        )
         self._reset_tokens[self._hash_reset_token(token)] = (user.user_id, expires_at)
 
         logger.info(
@@ -304,6 +324,27 @@ class UserStore:
         self._reset_tokens.pop(self._hash_reset_token(token), None)
         logger.info(f"[auth] Password reset completed for {user.email}")
         return None
+
+    def set_password_hash(self, user_id: str, password_hash: str) -> None:
+        """Update a cached user's password hash without touching reset tokens."""
+        user = self._users.get(user_id)
+        if user:
+            user.password_hash = password_hash
+
+    def remove_user(self, user_id: str) -> None:
+        """Remove a user from every in-memory index."""
+        user = self._users.get(user_id)
+        if user:
+            self._email_index.pop(user.email.lower(), None)
+            if user.provider_id:
+                self._provider_index.pop(f"{user.provider}:{user.provider_id}", None)
+        self._users.pop(user_id, None)
+        stale_emails = [k for k, uid in self._email_index.items() if uid == user_id]
+        for email in stale_emails:
+            self._email_index.pop(email, None)
+        stale_providers = [k for k, uid in self._provider_index.items() if uid == user_id]
+        for provider in stale_providers:
+            self._provider_index.pop(provider, None)
 
     def list_users(self) -> list[dict]:
         """List all users (admin view, no password hashes)."""

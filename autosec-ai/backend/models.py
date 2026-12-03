@@ -13,14 +13,19 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 # ── Scan request / response ────────────────────────────────────────
 
+
 class ScanRequest(BaseModel):
     """Incoming scan request from the API."""
 
     target_url: str
     max_crawl_depth: int = Field(default=3, ge=1, le=10)
     max_pages: int = Field(default=50, ge=1, le=500)
-    scan_policy: str = "standard"   # quick / standard / deep
-    scan_mode: str = "moderate"     # safe / moderate / attack
+    crawl_timeout: float = Field(default=10.0, ge=1.0, le=60.0)
+    scan_timeout: float = Field(default=15.0, ge=1.0, le=120.0)
+    verify_ssl: bool = True
+    follow_redirects: bool = False
+    scan_policy: str = "standard"  # quick / standard / deep
+    scan_mode: str = "moderate"  # safe / moderate / attack
     auth_url: str | None = None
     auth_username: str | None = None
     auth_password: str | None = None
@@ -30,6 +35,12 @@ class ScanRequest(BaseModel):
     exclude_paths: list[str] = Field(default_factory=list)
     zap_enabled: bool = False
     ai_enabled: bool = True
+    # Active AI testing ("master opencode") — opt-in agentic probing of the
+    # in-scope target. Only runs in moderate/attack mode.
+    ai_active_testing: bool = False
+    # Override the AI provider chain for this scan:
+    # "opencode" | "anthropic" | "auto" (None = server default)
+    ai_provider: str | None = None
     # Legal authorization — REQUIRED for scan to proceed
     authorization_confirmed: bool = False
     # Attack mode requires its own explicit consent (separate from general auth)
@@ -59,7 +70,9 @@ class ScanRequest(BaseModel):
     def _validate_policy(cls, v: str) -> str:
         allowed = {"quick", "standard", "deep"}
         if v not in allowed:
-            raise ValueError(f"scan_policy must be one of: {', '.join(sorted(allowed))}")
+            raise ValueError(
+                f"scan_policy must be one of: {', '.join(sorted(allowed))}"
+            )
         return v
 
     @field_validator("scan_mode")
@@ -68,6 +81,16 @@ class ScanRequest(BaseModel):
         allowed = {"safe", "moderate", "attack"}
         if v not in allowed:
             raise ValueError(f"scan_mode must be one of: {', '.join(sorted(allowed))}")
+        return v
+
+    @field_validator("ai_provider")
+    @classmethod
+    def _validate_ai_provider(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        allowed = {"opencode", "anthropic", "auto"}
+        if v not in allowed:
+            raise ValueError(f"ai_provider must be one of: {', '.join(sorted(allowed))}")
         return v
 
     @field_validator("auth_url")
@@ -86,9 +109,13 @@ class ScanRequest(BaseModel):
             raise ValueError("custom_headers: maximum 20 headers allowed")
         for key, val in v.items():
             if len(key) > 100:
-                raise ValueError(f"custom_headers: key '{key[:30]}...' exceeds 100 chars")
+                raise ValueError(
+                    f"custom_headers: key '{key[:30]}...' exceeds 100 chars"
+                )
             if len(str(val)) > 1000:
-                raise ValueError(f"custom_headers: value for '{key}' exceeds 1000 chars")
+                raise ValueError(
+                    f"custom_headers: value for '{key}' exceeds 1000 chars"
+                )
         return v
 
     @field_validator("auth_cookies")
@@ -105,7 +132,7 @@ class ScanRequest(BaseModel):
             raise ValueError("exclude_paths: maximum 50 paths allowed")
         for p in v:
             if len(p) > 500:
-                raise ValueError(f"exclude_paths: entry exceeds 500 chars")
+                raise ValueError("exclude_paths: entry exceeds 500 chars")
         return v
 
 
@@ -129,6 +156,7 @@ class ScanResponse(BaseModel):
 
 
 # ── Crawl results ──────────────────────────────────────────────────
+
 
 class FormField(BaseModel):
     name: str
@@ -185,6 +213,7 @@ class CrawlResult(BaseModel):
 
 # ── Vulnerability finding ─────────────────────────────────────────
 
+
 class Vulnerability(BaseModel):
     """A single vulnerability finding from any scanner."""
 
@@ -208,13 +237,40 @@ class Vulnerability(BaseModel):
     cvss_score: float = 0.0
     cvss_vector: str = ""
     cwe_id: str = ""
+    # Additive reporting context. Empty values mean "not recorded" — the
+    # report must state this instead of inferring a value.
+    validation_status: str = ""  # validated / unvalidated / needs-validation
+    first_detected: str = ""
+    remediation_status: str = (
+        "open"  # open / in-progress / fixed / pending-retest / closed / risk-accepted
+    )
+    assigned_owner: str = ""
+    target_date: str = ""
+    ticket_reference: str = ""
+    evidence_refs: list[str] = []
+    evidence_hashes: list[str] = []
+
+
+class RetestRecord(BaseModel):
+    """Optional documented retest result for a finding."""
+
+    vuln_id: str
+    original_evidence_ref: str = ""
+    remediation_date: str = ""
+    retest_date: str = ""
+    result: str = "not-retested"  # pass / fail / partial / not-retested / risk-accepted
+    evidence_ref: str = ""
+    remaining_risk: str = ""
+    closure_status: str = "open"
 
 
 # ── Chat assistant ────────────────────────────────────────────────
 
+
 class ChatMessage(BaseModel):
-    role: str   # "user" | "assistant"
+    role: str  # "user" | "assistant"
     content: str
+
 
 class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=4000)
@@ -224,10 +280,11 @@ class ChatRequest(BaseModel):
 
 class ChatResponse(BaseModel):
     reply: str
-    used_ai: bool = False   # True when Claude answered, False when fallback
+    used_ai: bool = False  # True when Claude answered, False when fallback
 
 
 # ── Final report ──────────────────────────────────────────────────
+
 
 class SeveritySummary(BaseModel):
     critical: int = 0
@@ -255,7 +312,7 @@ class ScanReport(BaseModel):
     """The final consolidated scan report."""
 
     scan_id: str = Field(default_factory=lambda: uuid.uuid4().hex[:12])
-    user_id: str = ""          # owner — set at creation time
+    user_id: str = ""  # owner — set at creation time
     target_url: str
     scan_start: str = Field(
         default_factory=lambda: datetime.now(timezone.utc).isoformat()
@@ -267,3 +324,16 @@ class ScanReport(BaseModel):
     vulnerabilities: list[Vulnerability] = []
     ai_analysis: AIAnalysis | None = None
     errors: list[str] = []
+    # Additive assessment context used by the reporting engine. These are
+    # never populated with invented values by the scanners.
+    client_name: str = ""
+    application_name: str = ""
+    assessment_type: str = "Automated Web Application VAPT"
+    assessment_period: str = ""
+    prepared_by: str = "Wardyn"
+    reviewed_by: str = ""
+    approved_by: str = ""
+    roles_tested: list[str] = []
+    excluded_components: list[str] = []
+    testing_environment: str = ""
+    retests: list[RetestRecord] = []

@@ -1,12 +1,11 @@
-'use client';
+"use client";
 
 import dynamic from "next/dynamic";
 import type { ReactNode } from "react";
 
-const AuthProvider = dynamic(
-  () => import("@/contexts/auth-context").then((m) => m.AuthProvider),
-  { ssr: false },
-);
+const AuthProvider = dynamic(() => import("@/contexts/auth-context").then((m) => m.AuthProvider), {
+  ssr: false,
+});
 
 const ThemeProvider = dynamic(
   () => import("@/contexts/theme-context").then((m) => m.ThemeProvider),

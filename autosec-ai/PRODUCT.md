@@ -79,10 +79,12 @@ Anthropic Claude is layered on top of raw findings to produce:
 ### 📄 Accurate Reporting
 Every scan produces two report formats:
 
-- **PDF** — executive summary, findings matrix, evidence appendix; investor/auditor-ready
-- **Interactive HTML** — filterable, expandable findings with reproduction steps and screenshots
+- **PDF** — a 14-section enterprise VAPT report with cover, document control, table of contents, executive summary, scope, methodology, risk model, charts, findings, remediation roadmap, retesting, conclusion, and appendix
+- **Interactive HTML** — filterable, expandable findings with recorded reproduction steps and evidence
 
-All findings include CVSS 3.1 score, OWASP Top 10 category, CWE mapping, and severity-weighted risk score.
+Reports are generated from recorded assessment data only. Missing owners, dates, evidence, approvals, or validation results are labelled as not recorded. CVSS v3.1 values are shown only when a score and vector were recorded; Wardyn does not invent scores or vectors. AI-assisted analysis is clearly marked as unverified and carries a human review status.
+
+Users can generate immutable, versioned PDF snapshots with a chosen report type, branding, sign-off names, section toggles, finding filter, and optional inline logo. Snapshots are registered with a SHA-256 digest and downloaded through a protected endpoint. See `docs/REPORTING.md` for the full reporting contract.
 
 ### 🎯 Low False Positive Engine
 The engine was designed for precision from day one. Specific techniques:

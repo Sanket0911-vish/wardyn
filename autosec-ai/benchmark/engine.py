@@ -148,6 +148,7 @@ def _matches_finding(gt_entry: dict, finding: dict) -> bool:
 
 # ── Scanner Execution ──────────────────────────────────────────────
 
+
 async def run_scan(target: dict) -> dict:
     """Run Wardyn against one benchmark target."""
     url = target["url"]
@@ -202,6 +203,7 @@ async def run_scan(target: dict) -> dict:
 
 # ── Comparison Engine ──────────────────────────────────────────────
 
+
 def compare_results(gt_target: dict, scan_result: dict) -> dict:
     """Compare scan results against ground truth for one target."""
     results = {
@@ -233,48 +235,55 @@ def compare_results(gt_target: dict, scan_result: dict) -> dict:
                 break
 
         if gt_exists and found:
-            results["true_positives"].append({
-                "gt_id": gt_id,
-                "type": gt["type"],
-                "subtype": gt["subtype"],
-                "endpoint": gt["endpoint"],
-                "verdict": "CORRECTLY DETECTED",
-            })
+            results["true_positives"].append(
+                {
+                    "gt_id": gt_id,
+                    "type": gt["type"],
+                    "subtype": gt["subtype"],
+                    "endpoint": gt["endpoint"],
+                    "verdict": "CORRECTLY DETECTED",
+                }
+            )
         elif gt_exists and not found:
-            results["false_negatives"].append({
-                "gt_id": gt_id,
-                "type": gt["type"],
-                "subtype": gt["subtype"],
-                "endpoint": gt["endpoint"],
-                "verdict": "MISSED",
-                "notes": gt.get("notes", ""),
-            })
+            results["false_negatives"].append(
+                {
+                    "gt_id": gt_id,
+                    "type": gt["type"],
+                    "subtype": gt["subtype"],
+                    "endpoint": gt["endpoint"],
+                    "verdict": "MISSED",
+                    "notes": gt.get("notes", ""),
+                }
+            )
         elif not gt_exists and found:
-            results["false_positives"].append({
-                "gt_id": gt_id,
-                "type": gt["type"],
-                "subtype": gt["subtype"],
-                "endpoint": gt["endpoint"],
-                "verdict": "FALSE ALARM",
-            })
+            results["false_positives"].append(
+                {
+                    "gt_id": gt_id,
+                    "type": gt["type"],
+                    "subtype": gt["subtype"],
+                    "endpoint": gt["endpoint"],
+                    "verdict": "FALSE ALARM",
+                }
+            )
         elif not gt_exists and not found:
-            results["true_negatives"].append({
-                "gt_id": gt_id,
-                "type": gt["type"],
-                "subtype": gt["subtype"],
-                "verdict": "CORRECTLY ABSENT",
-            })
+            results["true_negatives"].append(
+                {
+                    "gt_id": gt_id,
+                    "type": gt["type"],
+                    "subtype": gt["subtype"],
+                    "verdict": "CORRECTLY ABSENT",
+                }
+            )
 
     # Check for extra findings not in ground truth (unknown)
-    extra = [
-        findings[i] for i in range(len(findings)) if i not in matched_findings
-    ]
+    extra = [findings[i] for i in range(len(findings)) if i not in matched_findings]
     results["extra_findings"] = len(extra)
 
     return results
 
 
 # ── Metrics Calculator ─────────────────────────────────────────────
+
 
 def calculate_metrics(all_comparisons: list[dict]) -> dict:
     """Calculate accuracy metrics across all targets."""
@@ -300,22 +309,32 @@ def calculate_metrics(all_comparisons: list[dict]) -> dict:
         t_precision = tp / (tp + fp) * 100 if (tp + fp) > 0 else 100.0
         t_recall = tp / (tp + fn) * 100 if (tp + fn) > 0 else 100.0
 
-        per_target.append({
-            "app": comp["app"],
-            "true_positives": tp,
-            "false_positives": fp,
-            "false_negatives": fn,
-            "true_negatives": tn,
-            "extra_findings": comp.get("extra_findings", 0),
-            "precision": round(t_precision, 1),
-            "recall": round(t_recall, 1),
-        })
+        per_target.append(
+            {
+                "app": comp["app"],
+                "true_positives": tp,
+                "false_positives": fp,
+                "false_negatives": fn,
+                "true_negatives": tn,
+                "extra_findings": comp.get("extra_findings", 0),
+                "precision": round(t_precision, 1),
+                "recall": round(t_recall, 1),
+            }
+        )
 
     # Overall metrics
-    precision = total_tp / (total_tp + total_fp) * 100 if (total_tp + total_fp) > 0 else 0
+    precision = (
+        total_tp / (total_tp + total_fp) * 100 if (total_tp + total_fp) > 0 else 0
+    )
     recall = total_tp / (total_tp + total_fn) * 100 if (total_tp + total_fn) > 0 else 0
-    f1 = 2 * precision * recall / (precision + recall) if (precision + recall) > 0 else 0
-    accuracy = (total_tp + total_tn) / (total_tp + total_tn + total_fp + total_fn) * 100 if (total_tp + total_tn + total_fp + total_fn) > 0 else 0
+    f1 = (
+        2 * precision * recall / (precision + recall) if (precision + recall) > 0 else 0
+    )
+    accuracy = (
+        (total_tp + total_tn) / (total_tp + total_tn + total_fp + total_fn) * 100
+        if (total_tp + total_tn + total_fp + total_fn) > 0
+        else 0
+    )
     fp_rate = total_fp / (total_fp + total_tn) * 100 if (total_fp + total_tn) > 0 else 0
 
     # Confidence assessment
@@ -358,6 +377,7 @@ def calculate_metrics(all_comparisons: list[dict]) -> dict:
 
 # ── Main Entry Point ──────────────────────────────────────────────
 
+
 async def run_benchmark():
     """Run the complete benchmark suite."""
     print("=" * 60)
@@ -375,7 +395,9 @@ async def run_benchmark():
         gt_count = len(t["vulnerabilities"])
         exists = sum(1 for v in t["vulnerabilities"] if v["exists"])
         absent = gt_count - exists
-        print(f"    {t['app']}: {gt_count} checks ({exists} should-find, {absent} should-not-find)")
+        print(
+            f"    {t['app']}: {gt_count} checks ({exists} should-find, {absent} should-not-find)"
+        )
 
     # Run scans
     print("\n" + "-" * 60)
@@ -389,12 +411,14 @@ async def run_benchmark():
             all_scan_results.append(result)
         except Exception as exc:
             print(f"  ERROR scanning {target['app']}: {exc}")
-            all_scan_results.append({
-                "app": target["app"],
-                "url": target["url"],
-                "error": str(exc),
-                "findings": [],
-            })
+            all_scan_results.append(
+                {
+                    "app": target["app"],
+                    "url": target["url"],
+                    "error": str(exc),
+                    "findings": [],
+                }
+            )
 
     # Save raw scan results
     with open(SCAN_RESULTS_FILE, "w") as f:
@@ -425,7 +449,9 @@ async def run_benchmark():
                 print(f"    [TP] {item['type']}/{item['subtype']}: {item['verdict']}")
         if comp["false_negatives"]:
             for item in comp["false_negatives"]:
-                print(f"    [FN] {item['type']}/{item['subtype']}: {item['verdict']} — {item.get('notes','')}")
+                print(
+                    f"    [FN] {item['type']}/{item['subtype']}: {item['verdict']} — {item.get('notes','')}"
+                )
         if comp["false_positives"]:
             for item in comp["false_positives"]:
                 print(f"    [FP] {item['type']}/{item['subtype']}: {item['verdict']}")
@@ -468,14 +494,18 @@ async def run_benchmark():
     print(f"  F1 SCORE:           {o['f1_score']}%")
     print(f"  FALSE POSITIVE RATE:{o['false_positive_rate']}%")
     print()
-    print(f"  Per-target breakdown:")
+    print("  Per-target breakdown:")
     for pt in metrics["per_target"]:
-        print(f"    {pt['app']:30s} P={pt['precision']:5.1f}% R={pt['recall']:5.1f}% TP={pt['true_positives']} FP={pt['false_positives']} FN={pt['false_negatives']} TN={pt['true_negatives']}")
+        print(
+            f"    {pt['app']:30s} P={pt['precision']:5.1f}% R={pt['recall']:5.1f}% TP={pt['true_positives']} FP={pt['false_positives']} FN={pt['false_negatives']} TN={pt['true_negatives']}"
+        )
     print()
-    print(f"  CONFIDENCE ASSESSMENT:")
+    print("  CONFIDENCE ASSESSMENT:")
     print(f"    Accuracy >= 85%:     {'PASS' if c['accuracy_gte_85'] else 'FAIL'}")
     print(f"    Precision >= 90%:    {'PASS' if c['precision_gte_90'] else 'FAIL'}")
-    print(f"    False positives <= 3:{'PASS' if c['false_positives_lte_3'] else 'FAIL'}")
+    print(
+        f"    False positives <= 3:{'PASS' if c['false_positives_lte_3'] else 'FAIL'}"
+    )
     print()
     print(f"  VERDICT: {c['claim']}")
     print("=" * 60)

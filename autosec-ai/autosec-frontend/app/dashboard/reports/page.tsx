@@ -1,274 +1,743 @@
-'use client';
+"use client";
 
-import { useEffect, useState, useCallback } from "react";
-import { motion } from "framer-motion";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
 import {
-  Loader2, RefreshCw, FileText, Download, ExternalLink,
-  Shield, Zap, Settings, FileSpreadsheet, FileJson,
-  ChevronDown,
+  CheckCircle2,
+  Download,
+  FileJson,
+  FileSpreadsheet,
+  FileText,
+  Loader2,
+  Plus,
+  RefreshCw,
+  Settings2,
+  ShieldCheck,
+  X,
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
-import { DataTable, type Column } from "@/app/components/dashboard/DataTable";
-import { DashboardSkeleton } from "@/app/components/dashboard/SkeletonLoader";
+import {
+  EmptyPanel,
+  ErrorState,
+  InlineNotice,
+  LoadingState,
+  PageHeader,
+  SectionCard,
+  SeverityBar,
+  StatusPill,
+  Toast,
+} from "@/app/components/dashboard/ui";
+import {
+  apiRequest,
+  downloadFile,
+  fetchScans,
+  formatDateTime,
+  gradeOf,
+  hostOf,
+  scoreOf,
+  severitySummary,
+  shortId,
+  type ScanReport,
+} from "@/lib/vapt-data";
 
-const EASE = [0.22, 1, 0.36, 1] as const;
+type ReportType = "full" | "executive" | "remediation" | "complete";
+type ReviewStatus = "pending" | "approved" | "edited" | "rejected";
 
-function scoreOf(s: any) {
-  const penalty = (s.critical || 0) * 70 + (s.high || 0) * 30 + (s.medium || 0) * 8 + (s.low || 0) * 2;
-  return Math.max(0, Math.min(100, 100 - penalty));
-}
-function gradeOf(score: number) {
-  if (score >= 90) return { letter: "A", color: "var(--success)" };
-  if (score >= 75) return { letter: "B", color: "var(--primary)" };
-  if (score >= 60) return { letter: "C", color: "var(--warning)" };
-  if (score >= 40) return { letter: "D", color: "var(--warning)" };
-  return { letter: "F", color: "var(--danger)" };
-}
-function total(s: any) { return (s.critical || 0) + (s.high || 0) + (s.medium || 0) + (s.low || 0) + (s.info || 0); }
-function timeAgo(iso: string) {
-  const m = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
-  if (m < 1) return "Just now";
-  if (m < 60) return `${m}m ago`;
-  const h = Math.floor(m / 60);
-  if (h < 24) return `${h}h ago`;
-  return `${Math.floor(h / 24)}d ago`;
-}
-function formatDate(iso: string) {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+type ReportOptions = {
+  report_type: ReportType;
+  title: string;
+  client_name: string;
+  application_name: string;
+  assessment_period: string;
+  version: string;
+  prepared_by: string;
+  reviewed_by: string;
+  approved_by: string;
+  include_evidence: boolean;
+  include_retest: boolean;
+  include_ai_analysis: boolean;
+  ai_review_status: ReviewStatus;
+  finding_ids: string[];
+  template: "enterprise" | "classic";
+  logo_data_url: string;
+};
+
+type Snapshot = {
+  report_id: string;
+  scan_id: string;
+  version: string;
+  report_type: string;
+  generated_at: string;
+  finding_count: number;
+  download_url: string;
+};
+
+const defaultOptions = (scan?: ScanReport): ReportOptions => ({
+  report_type: "full",
+  title: scan ? `${hostOf(scan.target_url)} Security Assessment` : "",
+  client_name: scan?.client_name ?? "",
+  application_name: scan?.application_name ?? "",
+  assessment_period: scan?.assessment_period ?? "",
+  version: "1.0",
+  prepared_by: scan?.prepared_by || "Wardyn",
+  reviewed_by: scan?.reviewed_by ?? "",
+  approved_by: scan?.approved_by ?? "",
+  include_evidence: true,
+  include_retest: true,
+  include_ai_analysis: true,
+  ai_review_status: "pending",
+  finding_ids: [],
+  template: "enterprise",
+  logo_data_url: "",
+});
+
+const REPORT_TYPES: { value: ReportType; label: string; copy: string }[] = [
+  { value: "full", label: "Full assessment", copy: "Complete technical and executive report" },
+  { value: "executive", label: "Executive", copy: "Leadership-focused risk summary" },
+  { value: "remediation", label: "Remediation", copy: "Owner and prioritization view" },
+  { value: "complete", label: "Complete", copy: "All enabled assessment sections" },
+];
+
+function labelStyle(): React.CSSProperties {
+  return {
+    display: "block",
+    fontSize: 10,
+    fontWeight: 600,
+    letterSpacing: "0.06em",
+    textTransform: "uppercase",
+    color: "var(--text-dim)",
+    marginBottom: 6,
+  };
 }
 
-/* ── EMPTY STATE ───────────────────────────────────────────────── */
-function ReportsEmptyView() {
+function inputStyle(): React.CSSProperties {
+  return {
+    width: "100%",
+    background: "var(--bg-inset)",
+    border: "1px solid var(--border)",
+    borderRadius: 9,
+    color: "var(--text-primary)",
+    fontSize: 16,
+    padding: "9px 11px",
+    outline: "none",
+  };
+}
+
+function Field({
+  label,
+  children,
+  span = false,
+}: {
+  label: string;
+  children: React.ReactNode;
+  span?: boolean;
+}) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5, ease: EASE }}
-      className="flex flex-col items-center justify-center py-20 px-4 text-center"
-    >
-      <div className="w-24 h-24 rounded-2xl flex items-center justify-center mb-6"
-        style={{ background: "var(--bg-inset)", border: "1px solid var(--border-subtle)" }}
-      >
-        <div className="relative">
-          <FileText className="w-12 h-12" style={{ color: "var(--text-dim)" }} />
-          <Shield className="w-5 h-5 absolute -bottom-1 -right-1" style={{ color: "var(--primary)" }} />
-        </div>
-      </div>
-      <h2 className="text-[18px] font-bold mb-2" style={{ color: "var(--text-primary)" }}>No reports yet</h2>
-      <p className="text-[13px] max-w-md mb-6" style={{ color: "var(--text-muted)" }}>
-        Generate downloadable reports after completing your first security scan. Reports include executive summaries, technical findings, and compliance details.
-      </p>
-      <div className="flex items-center gap-3">
-        <Link href="/dashboard/scans/new"
-          className="inline-flex items-center gap-2 text-[14px] font-semibold text-white px-6 py-3 rounded-xl transition-all duration-200"
-          style={{ background: "var(--gradient-primary)", boxShadow: "var(--shadow-glow, 0 2px 16px rgba(96,165,250,0.25))" }}
-          onMouseEnter={e => { e.currentTarget.style.transform = "translateY(-1px)"; e.currentTarget.style.boxShadow = "var(--shadow-lg)"; }}
-          onMouseLeave={e => { e.currentTarget.style.transform = "translateY(0)"; e.currentTarget.style.boxShadow = "var(--shadow-glow)"; }}
-        >
-          <Zap className="w-4 h-4" /> Run First Scan
-        </Link>
-        <a href="#"
-          onClick={e => { e.preventDefault(); }}
-          className="inline-flex items-center gap-2 text-[13px] font-medium px-5 py-3 rounded-xl transition-all duration-200"
-          style={{ background: "var(--bg-inset)", border: "1px solid var(--border)", color: "var(--text-secondary)" }}
-          onMouseEnter={e => { e.currentTarget.style.background = "var(--bg-card-hover)"; e.currentTarget.style.borderColor = "var(--border-medium)"; }}
-          onMouseLeave={e => { e.currentTarget.style.background = "var(--bg-inset)"; e.currentTarget.style.borderColor = "var(--border)"; }}
-        >
-          <ExternalLink className="w-4 h-4" /> Learn About Reports
-        </a>
-      </div>
-    </motion.div>
+    <label className={span ? "sm:col-span-2" : ""}>
+      <span style={labelStyle()}>{label}</span>
+      {children}
+    </label>
   );
 }
 
-/* ── ACTIVE STATE ──────────────────────────────────────────────── */
-function ReportsActiveView({ scans, onRefresh, loading }: { scans: any[]; onRefresh: () => void; loading: boolean }) {
-  const { user } = useAuth();
-  const [downloading, setDownloading] = useState<string | null>(null);
-  const [formatOpen, setFormatOpen] = useState<string | null>(null);
-
-  const downloadReport = async (scanId: string, format: "html" | "pdf" | "csv" | "json") => {
-    if (!user) return;
-    const key = `${scanId}-${format}`;
-    setDownloading(key);
-    setFormatOpen(null);
-    try {
-      const token = await user.getIdToken(true);
-      const res = await fetch(`/api/scan/${scanId}/${format}`, { headers: { Authorization: `Bearer ${token}` }, credentials: "include" });
-      if (!res.ok) { console.error("Download failed:", res.status); return; }
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      if (format === "html") {
-        window.open(url, "_blank");
-        setTimeout(() => URL.revokeObjectURL(url), 10000);
-      } else {
-        const a = document.createElement("a"); a.href = url; a.download = `wardyn_report_${scanId}.${format}`; document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-      }
-    } catch {}
-    finally { setDownloading(null); }
-  };
-
-  const formatIcons: Record<string, React.ReactNode> = {
-    html: <FileText className="w-3.5 h-3.5" />,
-    pdf: <Download className="w-3.5 h-3.5" />,
-    csv: <FileSpreadsheet className="w-3.5 h-3.5" />,
-    json: <FileJson className="w-3.5 h-3.5" />,
-  };
-
-  const formatLabels: Record<string, string> = {
-    html: "HTML",
-    pdf: "PDF",
-    csv: "CSV",
-    json: "JSON",
-  };
-
-  const columns: Column<any>[] = [
-    {
-      key: "target_url", label: "Report", sortable: true, render: (s) => {
-        const score = scoreOf(s.severity_summary || {});
-        const grade = gradeOf(score);
-        return (
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 font-bold text-sm"
-              style={{ background: `color-mix(in srgb, ${grade.color} 10%, transparent)`, color: grade.color, border: `1px solid color-mix(in srgb, ${grade.color} 20%, transparent)` }}
-            >
-              {grade.letter}
-            </div>
-            <div className="min-w-0">
-              <p className="text-[13px] font-medium truncate" style={{ color: "var(--text-primary)" }}>{s.target_url || "Security Report"}</p>
-              <p className="text-[11px]" style={{ color: "var(--text-dim)" }}>{total(s.severity_summary || {})} findings · {timeAgo(s.scan_start)}</p>
-            </div>
-          </div>
-        );
-      }
-    },
-    { key: "project", label: "Project", sortable: true, render: (s) => (
-      <span className="text-[12px]" style={{ color: "var(--text-secondary)" }}>{s.project_name || s.target_url?.split("/")[2] || "—"}</span>
-    )},
-    { key: "generated_by", label: "Generated By", render: (s) => (
-      <span className="text-[12px]" style={{ color: "var(--text-secondary)" }}>{s.creator_name || s.creator_email || "—"}</span>
-    )},
-    { key: "created", label: "Created", sortable: true, render: (s) => (
-      <span className="text-[12px]" style={{ color: "var(--text-secondary)" }}>{formatDate(s.scan_start)}</span>
-    )},
-    { key: "status", label: "Status", render: (s) => {
-      const statusColors: Record<string, string> = {
-        completed: "var(--success)",
-        failed: "var(--danger)",
-        scanning: "var(--info)",
-        queued: "var(--text-dim)",
-      };
-      return (
-        <span className="text-[11px] font-semibold px-2 py-0.5 rounded" style={{
-          background: `color-mix(in srgb, ${statusColors[s.status] || "var(--text-dim)"} 10%, transparent)`,
-          color: statusColors[s.status] || "var(--text-dim)",
-        }}>
-          {s.status}
-        </span>
-      );
-    }},
-    { key: "format", label: "Format", render: (s) => (
-      <div className="relative">
-        <button
-          onClick={() => setFormatOpen(formatOpen === s.scan_id ? null : s.scan_id)}
-          className="btn btn-xs btn-secondary gap-1"
-        >
-          <FileText className="w-3 h-3" />
-          Export
-          <ChevronDown className="w-3 h-3" />
-        </button>
-        {formatOpen === s.scan_id && (
-          <>
-            <div className="fixed inset-0 z-10" onClick={() => setFormatOpen(null)} />
-            <div className="absolute right-0 top-full mt-1 z-20 min-w-[140px] rounded-lg overflow-hidden"
-              style={{ background: "var(--bg-card)", border: "1px solid var(--border)", boxShadow: "var(--shadow-lg)" }}
-            >
-              {(["html", "pdf", "csv", "json"] as const).map(fmt => (
-                <button
-                  key={fmt}
-                  onClick={() => downloadReport(s.scan_id, fmt)}
-                  disabled={downloading === `${s.scan_id}-${fmt}`}
-                  className="w-full flex items-center gap-2 px-3 py-2 text-[12px] transition-colors"
-                  style={{ color: "var(--text-secondary)" }}
-                  onMouseEnter={e => { e.currentTarget.style.background = "var(--bg-card-hover)"; }}
-                  onMouseLeave={e => { e.currentTarget.style.background = "transparent"; }}
-                >
-                  {downloading === `${s.scan_id}-${fmt}` ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : formatIcons[fmt]}
-                  <span className="font-medium">{formatLabels[fmt]}</span>
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-      </div>
-    )},
-  ];
-
-  return (
-    <div className="space-y-5">
-      <div className="flex items-center justify-between">
-        <motion.div
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, ease: EASE }}
-        >
-          <h1 className="text-[20px] font-bold" style={{ color: "var(--text-primary)" }}>Reports</h1>
-          <p className="text-[13px] mt-0.5" style={{ color: "var(--text-muted)" }}>
-            {scans.length} completed scan{scans.length !== 1 ? "s" : ""}
-          </p>
-        </motion.div>
-        <button onClick={onRefresh} className="btn btn-sm btn-secondary">
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-        </button>
-      </div>
-
-      <motion.div
-        initial={{ opacity: 0, y: 6 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.1 }}
-      >
-        <DataTable
-          columns={columns}
-          data={scans}
-          pageSize={10}
-          searchable
-          searchPlaceholder="Search reports..."
-          searchKey="target_url"
-          emptyMessage="No reports yet"
-          emptyIcon={<FileText className="w-8 h-8" style={{ color: "var(--text-dim)", opacity: 0.4 }} />}
-        />
-      </motion.div>
-    </div>
-  );
-}
-
-/* ── MAIN PAGE ─────────────────────────────────────────────────── */
 export default function ReportsPage() {
   const { user } = useAuth();
-  const [scans, setScans] = useState<any[]>([]);
+  const [scans, setScans] = useState<ScanReport[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [configScan, setConfigScan] = useState<ScanReport | null>(null);
+  const [options, setOptions] = useState<ReportOptions>(defaultOptions());
+  const [logoName, setLogoName] = useState("");
+  const [generating, setGenerating] = useState(false);
+  const [generationError, setGenerationError] = useState("");
+  const [snapshots, setSnapshots] = useState<Snapshot[]>([]);
+  const [downloading, setDownloading] = useState("");
+  const [toast, setToast] = useState<{ message: string; tone: "success" | "danger" } | null>(null);
 
-  const fetchScans = useCallback(async () => {
+  const load = useCallback(async () => {
     if (!user) return;
     setLoading(true);
+    setError("");
     try {
-      const token = await user.getIdToken();
-      const res = await fetch(`/api/scans`, { headers: { Authorization: `Bearer ${token}` }, credentials: "include" });
-      if (res.ok) { const d = await res.json(); const list = Array.isArray(d) ? d : d.scans ?? []; setScans(list.filter((s: any) => s.status === "completed")); }
-    } catch {}
-    finally { setLoading(false); }
+      setScans(await fetchScans(user));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to load reports");
+    } finally {
+      setLoading(false);
+    }
   }, [user]);
 
-  useEffect(() => { fetchScans(); }, [fetchScans]);
+  useEffect(() => {
+    void load();
+  }, [load]);
 
-  if (loading) return <DashboardSkeleton />;
+  const completed = useMemo(() => scans.filter((scan) => scan.status === "completed"), [scans]);
 
-  return scans.length === 0
-    ? <ReportsEmptyView />
-    : <ReportsActiveView scans={scans} onRefresh={fetchScans} loading={loading} />;
+  const openBuilder = (scan: ScanReport) => {
+    setConfigScan(scan);
+    setOptions(defaultOptions(scan));
+    setLogoName("");
+    setGenerationError("");
+  };
+
+  const setField = <K extends keyof ReportOptions>(key: K, value: ReportOptions[K]) => {
+    setOptions((current) => ({ ...current, [key]: value }));
+  };
+
+  const onLogoChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (!["image/png", "image/jpeg"].includes(file.type)) {
+      setGenerationError("Logo must be a PNG or JPEG image.");
+      return;
+    }
+    if (file.size > 2_000_000) {
+      setGenerationError("Logo must be smaller than 2 MB.");
+      return;
+    }
+    setGenerationError("");
+    setLogoName(file.name);
+    const reader = new FileReader();
+    reader.onload = () => setField("logo_data_url", String(reader.result ?? ""));
+    reader.readAsDataURL(file);
+  };
+
+  const generate = async () => {
+    if (!configScan || !user) return;
+    setGenerating(true);
+    setGenerationError("");
+    try {
+      const snapshot = await apiRequest<Snapshot>(user, `/scan/${configScan.scan_id}/report`, {
+        method: "POST",
+        body: JSON.stringify(options),
+      });
+      setSnapshots((current) => [
+        snapshot,
+        ...current.filter((item) => item.report_id !== snapshot.report_id),
+      ]);
+      setToast({ message: "Enterprise report generated", tone: "success" });
+      setConfigScan(null);
+    } catch (err) {
+      setGenerationError(err instanceof Error ? err.message : "Report generation failed");
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  const download = async (scanId: string, format: "pdf" | "html" | "csv" | "json") => {
+    setDownloading(`${scanId}-${format}`);
+    try {
+      await downloadFile(user, `/scan/${scanId}/${format}`, `wardyn_${scanId}.${format}`);
+      setToast({ message: `${format.toUpperCase()} download started`, tone: "success" });
+    } catch (err) {
+      setToast({ message: err instanceof Error ? err.message : "Download failed", tone: "danger" });
+    } finally {
+      setDownloading("");
+    }
+  };
+
+  const downloadSnapshot = async (snapshot: Snapshot) => {
+    setDownloading(snapshot.report_id);
+    try {
+      await downloadFile(user, snapshot.download_url, `wardyn_report_${snapshot.report_id}.pdf`);
+      setToast({ message: "Snapshot download started", tone: "success" });
+    } catch (err) {
+      setToast({ message: err instanceof Error ? err.message : "Download failed", tone: "danger" });
+    } finally {
+      setDownloading("");
+    }
+  };
+
+  return (
+    <div className="space-y-6 lg:space-y-7">
+      <PageHeader
+        eyebrow="Deliverables"
+        title="Reports"
+        description="Generate enterprise PDF snapshots and export recorded assessment artifacts."
+        actions={
+          <>
+            <button
+              onClick={() => void load()}
+              className="btn btn-secondary btn-sm"
+              aria-label="Refresh reports"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+            </button>
+            <Link href="/dashboard/scans/new" className="btn btn-primary btn-sm">
+              <Plus className="w-3.5 h-3.5" /> New scan
+            </Link>
+          </>
+        }
+      />
+
+      <InlineNotice tone="info" title="Snapshot visibility">
+        Reports generated in this session are listed below. The backend does not expose a
+        report-list endpoint, so older snapshots are not invented here.
+      </InlineNotice>
+
+      {loading ? (
+        <SectionCard
+          title="Loading reports"
+          subtitle="Fetching completed assessment records"
+          bodyClassName="p-0"
+        >
+          <LoadingState label="Loading report sources" />
+        </SectionCard>
+      ) : error ? (
+        <SectionCard
+          title="Unable to load reports"
+          subtitle="Report sources could not be retrieved"
+          bodyClassName="p-0"
+        >
+          <ErrorState message={error} onRetry={() => void load()} />
+        </SectionCard>
+      ) : completed.length === 0 ? (
+        <SectionCard
+          title="Report sources"
+          subtitle="No completed assessments available"
+          bodyClassName="p-0"
+        >
+          <EmptyPanel
+            icon={FileText}
+            title="No completed assessments to report"
+            description="Reports can only be generated from completed scans. Start an authorized assessment to create a real report source."
+            actionLabel="Start a scan"
+            actionHref="/dashboard/scans/new"
+          />
+        </SectionCard>
+      ) : (
+        <>
+          {snapshots.length > 0 && (
+            <SectionCard
+              title="Generated this session"
+              subtitle="Immutable PDF snapshots"
+              bodyClassName="p-4"
+            >
+              <div className="space-y-2">
+                {snapshots.map((snapshot) => (
+                  <div
+                    key={snapshot.report_id}
+                    className="app-panel flex flex-wrap items-center gap-3 p-3"
+                  >
+                    <span
+                      className="grid h-9 w-9 place-items-center rounded-lg"
+                      style={{ background: "var(--success-subtle)" }}
+                    >
+                      <CheckCircle2 className="w-4 h-4" style={{ color: "var(--success)" }} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p
+                        className="truncate text-[12px] font-medium"
+                        style={{ color: "var(--text-primary)" }}
+                      >
+                        {snapshot.report_id}
+                      </p>
+                      <p className="text-[10px]" style={{ color: "var(--text-dim)" }}>
+                        {snapshot.report_type} · v{snapshot.version} · {snapshot.finding_count}{" "}
+                        findings · {formatDateTime(snapshot.generated_at)}
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => void downloadSnapshot(snapshot)}
+                      disabled={downloading === snapshot.report_id}
+                      className="btn btn-secondary btn-xs"
+                    >
+                      {downloading === snapshot.report_id ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : (
+                        <Download className="w-3 h-3" />
+                      )}
+                      Download
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </SectionCard>
+          )}
+
+          <SectionCard title="Report sources" subtitle="Completed assessments" bodyClassName="p-0">
+            <div className="overflow-x-auto">
+              <table className="w-full app-table">
+                <thead>
+                  <tr>
+                    <th>Assessment</th>
+                    <th>Posture</th>
+                    <th>Findings</th>
+                    <th>Status</th>
+                    <th>Generated</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {completed.map((scan) => {
+                    const score = scoreOf(scan);
+                    return (
+                      <tr key={scan.scan_id}>
+                        <td>
+                          <div className="flex items-center gap-3">
+                            <span
+                              className="grid h-8 w-8 shrink-0 place-items-center rounded-lg"
+                              style={{ background: "var(--primary-subtle)" }}
+                            >
+                              <ShieldCheck
+                                className="w-4 h-4"
+                                style={{ color: "var(--primary)" }}
+                              />
+                            </span>
+                            <div className="min-w-0">
+                              <p
+                                className="truncate text-[12px] font-medium"
+                                style={{ color: "var(--text-primary)" }}
+                              >
+                                {hostOf(scan.target_url)}
+                              </p>
+                              <p
+                                className="app-mono text-[10px]"
+                                style={{ color: "var(--text-dim)" }}
+                              >
+                                {shortId(scan.scan_id)}
+                              </p>
+                            </div>
+                          </div>
+                        </td>
+                        <td>
+                          <span
+                            className="text-[13px] font-semibold"
+                            style={{ color: gradeOf(score).color }}
+                          >
+                            {score}
+                          </span>
+                        </td>
+                        <td>
+                          <div className="w-36">
+                            <SeverityBar summary={severitySummary(scan)} compact />
+                          </div>
+                        </td>
+                        <td>
+                          <StatusPill status={scan.status} />
+                        </td>
+                        <td>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                              onClick={() => openBuilder(scan)}
+                              className="btn btn-xs btn-primary"
+                            >
+                              <Settings2 className="w-3 h-3" /> Configure
+                            </button>
+                            {(["pdf", "html", "csv", "json"] as const).map((format) => (
+                              <button
+                                key={format}
+                                onClick={() => void download(scan.scan_id, format)}
+                                disabled={downloading === `${scan.scan_id}-${format}`}
+                                className="btn btn-xs btn-ghost uppercase"
+                                title={`Download ${format.toUpperCase()}`}
+                              >
+                                {downloading === `${scan.scan_id}-${format}` ? (
+                                  <Loader2 className="w-3 h-3 animate-spin" />
+                                ) : format === "csv" ? (
+                                  <FileSpreadsheet className="w-3 h-3" />
+                                ) : format === "json" ? (
+                                  <FileJson className="w-3 h-3" />
+                                ) : (
+                                  <FileText className="w-3 h-3" />
+                                )}
+                                {format}
+                              </button>
+                            ))}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </SectionCard>
+        </>
+      )}
+
+      <AnimatePresence>
+        {configScan && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto px-4 py-8"
+            style={{ background: "var(--bg-overlay)", backdropFilter: "blur(3px)" }}
+            onClick={() => !generating && setConfigScan(null)}
+          >
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Enterprise report builder"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 10 }}
+              className="w-full max-w-3xl overflow-hidden rounded-2xl"
+              style={{
+                background: "var(--bg-elevated)",
+                border: "1px solid var(--border-medium)",
+                boxShadow: "var(--shadow-xl)",
+              }}
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div
+                className="flex items-start justify-between gap-4 px-6 py-5"
+                style={{ borderBottom: "1px solid var(--border)" }}
+              >
+                <div>
+                  <p className="app-kicker">Enterprise report builder</p>
+                  <h2
+                    className="mt-1 text-[17px] font-semibold"
+                    style={{ color: "var(--text-primary)" }}
+                  >
+                    {hostOf(configScan.target_url)}
+                  </h2>
+                  <p className="mt-0.5 text-[11px]" style={{ color: "var(--text-dim)" }}>
+                    {shortId(configScan.scan_id)} · {configScan.vulnerabilities?.length ?? 0}{" "}
+                    recorded findings
+                  </p>
+                </div>
+                <button
+                  onClick={() => setConfigScan(null)}
+                  disabled={generating}
+                  className="rounded-lg p-1.5"
+                  style={{ color: "var(--text-dim)" }}
+                  aria-label="Close"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="app-scroll max-h-[65vh] space-y-5 overflow-y-auto px-6 py-5">
+                {generationError && (
+                  <InlineNotice tone="danger" title="Report generation failed">
+                    {generationError}
+                  </InlineNotice>
+                )}
+
+                <div>
+                  <p style={labelStyle()}>Report type</p>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {REPORT_TYPES.map((type) => (
+                      <button
+                        key={type.value}
+                        onClick={() => setField("report_type", type.value)}
+                        className="app-panel p-3 text-left"
+                        style={{
+                          borderColor:
+                            options.report_type === type.value ? "var(--primary)" : "var(--border)",
+                          background:
+                            options.report_type === type.value
+                              ? "var(--primary-subtle)"
+                              : "var(--bg-card)",
+                        }}
+                      >
+                        <p
+                          className="text-[12px] font-medium"
+                          style={{
+                            color:
+                              options.report_type === type.value
+                                ? "var(--primary)"
+                                : "var(--text-primary)",
+                          }}
+                        >
+                          {type.label}
+                        </p>
+                        <p className="mt-0.5 text-[10px]" style={{ color: "var(--text-dim)" }}>
+                          {type.copy}
+                        </p>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Report title" span>
+                    <input
+                      className="input"
+                      value={options.title}
+                      onChange={(e) => setField("title", e.target.value)}
+                      style={inputStyle()}
+                    />
+                  </Field>
+                  <Field label="Client name">
+                    <input
+                      className="input"
+                      value={options.client_name}
+                      onChange={(e) => setField("client_name", e.target.value)}
+                      style={inputStyle()}
+                    />
+                  </Field>
+                  <Field label="Application name">
+                    <input
+                      className="input"
+                      value={options.application_name}
+                      onChange={(e) => setField("application_name", e.target.value)}
+                      style={inputStyle()}
+                    />
+                  </Field>
+                  <Field label="Assessment period">
+                    <input
+                      className="input"
+                      value={options.assessment_period}
+                      onChange={(e) => setField("assessment_period", e.target.value)}
+                      placeholder="e.g. Nov 2026"
+                      style={inputStyle()}
+                    />
+                  </Field>
+                  <Field label="Version">
+                    <input
+                      className="input"
+                      value={options.version}
+                      onChange={(e) => setField("version", e.target.value)}
+                      style={inputStyle()}
+                    />
+                  </Field>
+                  <Field label="Prepared by">
+                    <input
+                      className="input"
+                      value={options.prepared_by}
+                      onChange={(e) => setField("prepared_by", e.target.value)}
+                      style={inputStyle()}
+                    />
+                  </Field>
+                  <Field label="Reviewed by">
+                    <input
+                      className="input"
+                      value={options.reviewed_by}
+                      onChange={(e) => setField("reviewed_by", e.target.value)}
+                      style={inputStyle()}
+                    />
+                  </Field>
+                  <Field label="Approved by">
+                    <input
+                      className="input"
+                      value={options.approved_by}
+                      onChange={(e) => setField("approved_by", e.target.value)}
+                      style={inputStyle()}
+                    />
+                  </Field>
+                  <Field label="AI review status">
+                    <select
+                      className="input"
+                      value={options.ai_review_status}
+                      onChange={(e) => setField("ai_review_status", e.target.value as ReviewStatus)}
+                      style={inputStyle()}
+                    >
+                      <option value="pending">Pending</option>
+                      <option value="approved">Approved</option>
+                      <option value="edited">Edited</option>
+                      <option value="rejected">Rejected</option>
+                    </select>
+                  </Field>
+                  <Field label="Template">
+                    <select
+                      className="input"
+                      value={options.template}
+                      onChange={(e) =>
+                        setField("template", e.target.value as "enterprise" | "classic")
+                      }
+                      style={inputStyle()}
+                    >
+                      <option value="enterprise">Enterprise</option>
+                      <option value="classic">Classic</option>
+                    </select>
+                  </Field>
+                  <Field label="Finding IDs (comma separated)" span>
+                    <input
+                      className="input"
+                      value={options.finding_ids.join(", ")}
+                      onChange={(e) =>
+                        setField(
+                          "finding_ids",
+                          e.target.value
+                            .split(",")
+                            .map((id) => id.trim())
+                            .filter(Boolean),
+                        )
+                      }
+                      placeholder="Leave blank to include all findings"
+                      style={inputStyle()}
+                    />
+                  </Field>
+                </div>
+
+                <div className="app-panel p-4">
+                  <p className="text-[12px] font-semibold" style={{ color: "var(--text-primary)" }}>
+                    Included sections
+                  </p>
+                  <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                    {(
+                      [
+                        ["include_evidence", "Evidence appendix"],
+                        ["include_retest", "Retest section"],
+                        ["include_ai_analysis", "AI analysis"],
+                      ] as const
+                    ).map(([key, label]) => (
+                      <label
+                        key={key}
+                        className="flex items-center gap-2 text-[11px]"
+                        style={{ color: "var(--text-secondary)" }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={options[key]}
+                          onChange={(e) => setField(key, e.target.checked)}
+                        />
+                        {label}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="app-panel p-4">
+                  <p style={labelStyle()}>Client logo (PNG or JPEG, max 2 MB)</p>
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg"
+                    onChange={onLogoChange}
+                    className="text-[11px]"
+                    style={{ color: "var(--text-muted)" }}
+                  />
+                  {logoName && (
+                    <p className="mt-1 text-[10px]" style={{ color: "var(--success)" }}>
+                      {logoName}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div
+                className="flex items-center justify-end gap-2 px-6 py-4"
+                style={{ borderTop: "1px solid var(--border)" }}
+              >
+                <button
+                  onClick={() => setConfigScan(null)}
+                  disabled={generating}
+                  className="btn btn-secondary btn-sm"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={() => void generate()}
+                  disabled={generating}
+                  className="btn btn-primary btn-sm"
+                >
+                  {generating ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <FileText className="w-3.5 h-3.5" />
+                  )}
+                  {generating ? "Generating…" : "Generate PDF"}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {toast && <Toast message={toast.message} tone={toast.tone} onClose={() => setToast(null)} />}
+    </div>
+  );
 }

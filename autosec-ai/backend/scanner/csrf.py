@@ -12,7 +12,6 @@ Detection approach:
 
 from __future__ import annotations
 
-import httpx
 from loguru import logger
 
 from backend.config import Severity
@@ -20,9 +19,18 @@ from backend.models import Vulnerability
 from backend.scanner.base import BaseScanner
 
 CSRF_TOKEN_NAMES = {
-    "csrf", "csrftoken", "csrf_token", "_csrf", "xsrf", "xsrf_token",
-    "_xsrf", "__requestverificationtoken", "authenticity_token",
-    "csrfmiddlewaretoken", "_token", "token",
+    "csrf",
+    "csrftoken",
+    "csrf_token",
+    "_csrf",
+    "xsrf",
+    "xsrf_token",
+    "_xsrf",
+    "__requestverificationtoken",
+    "authenticity_token",
+    "csrfmiddlewaretoken",
+    "_token",
+    "token",
 }
 
 
@@ -49,9 +57,7 @@ class CSRFScanner(BaseScanner):
                 continue
             cookie_lower = value.lower()
             if "samesite=none" in cookie_lower:
-                issues.append(
-                    f"Cookie has SameSite=None: {value.split(';')[0]}"
-                )
+                issues.append(f"Cookie has SameSite=None: {value.split(';')[0]}")
             elif "samesite" not in cookie_lower:
                 issues.append(
                     f"Cookie missing SameSite attribute: {value.split(';')[0]}"
@@ -69,34 +75,36 @@ class CSRFScanner(BaseScanner):
             if not self._has_csrf_token(form):
                 severity = Severity.HIGH if form.is_login_form else Severity.MEDIUM
 
-                self._add_finding(Vulnerability(
-                    name=f"Missing CSRF Token on POST Form",
-                    category="CSRF",
-                    severity=severity,
-                    url=form.url,
-                    method="POST",
-                    parameter="(form action: " + form.action + ")",
-                    description=(
-                        f"A POST form at {form.url} submitting to {form.action} "
-                        f"does not contain a CSRF token. "
-                        f"{'This is a login form, increasing risk.' if form.is_login_form else ''}"
-                    ),
-                    impact=(
-                        "An attacker can craft a malicious page that submits "
-                        "this form on behalf of an authenticated user, "
-                        "potentially changing passwords, making purchases, "
-                        "or performing other state-changing actions."
-                    ),
-                    recommendation=(
-                        "1. Add a unique, unpredictable CSRF token to every "
-                        "state-changing form.\n"
-                        "2. Validate the token server-side on every POST request.\n"
-                        "3. Set SameSite=Lax or Strict on session cookies.\n"
-                        "4. Consider using the Synchronizer Token Pattern or "
-                        "Double Submit Cookie pattern."
-                    ),
-                    confidence="high",
-                ))
+                self._add_finding(
+                    Vulnerability(
+                        name="Missing CSRF Token on POST Form",
+                        category="CSRF",
+                        severity=severity,
+                        url=form.url,
+                        method="POST",
+                        parameter="(form action: " + form.action + ")",
+                        description=(
+                            f"A POST form at {form.url} submitting to {form.action} "
+                            f"does not contain a CSRF token. "
+                            f"{'This is a login form, increasing risk.' if form.is_login_form else ''}"
+                        ),
+                        impact=(
+                            "An attacker can craft a malicious page that submits "
+                            "this form on behalf of an authenticated user, "
+                            "potentially changing passwords, making purchases, "
+                            "or performing other state-changing actions."
+                        ),
+                        recommendation=(
+                            "1. Add a unique, unpredictable CSRF token to every "
+                            "state-changing form.\n"
+                            "2. Validate the token server-side on every POST request.\n"
+                            "3. Set SameSite=Lax or Strict on session cookies.\n"
+                            "4. Consider using the Synchronizer Token Pattern or "
+                            "Double Submit Cookie pattern."
+                        ),
+                        confidence="high",
+                    )
+                )
 
         # Check SameSite cookies on endpoints
         async with self._build_client() as client:
@@ -110,30 +118,30 @@ class CSRFScanner(BaseScanner):
                 if resp is None:
                     continue
 
-                cookie_issues = self._check_samesite_cookies(
-                    dict(resp.headers)
-                )
+                cookie_issues = self._check_samesite_cookies(dict(resp.headers))
                 for issue in cookie_issues:
-                    self._add_finding(Vulnerability(
-                        name="Weak SameSite Cookie Configuration",
-                        category="CSRF",
-                        severity=Severity.LOW,
-                        url=endpoint.url,
-                        evidence=issue,
-                        description=(
-                            f"A cookie is set without proper SameSite attribute: "
-                            f"{issue}"
-                        ),
-                        impact=(
-                            "Cookies without SameSite=Lax or Strict may be sent "
-                            "with cross-origin requests, enabling CSRF attacks."
-                        ),
-                        recommendation=(
-                            "Set SameSite=Lax (or Strict) on all session and "
-                            "authentication cookies."
-                        ),
-                        confidence="high",
-                    ))
+                    self._add_finding(
+                        Vulnerability(
+                            name="Weak SameSite Cookie Configuration",
+                            category="CSRF",
+                            severity=Severity.LOW,
+                            url=endpoint.url,
+                            evidence=issue,
+                            description=(
+                                f"A cookie is set without proper SameSite attribute: "
+                                f"{issue}"
+                            ),
+                            impact=(
+                                "Cookies without SameSite=Lax or Strict may be sent "
+                                "with cross-origin requests, enabling CSRF attacks."
+                            ),
+                            recommendation=(
+                                "Set SameSite=Lax (or Strict) on all session and "
+                                "authentication cookies."
+                            ),
+                            confidence="high",
+                        )
+                    )
 
             # Test if a POST form accepts requests without Origin/Referer
             # This sends a cross-origin POST — gate it to non-safe modes
@@ -168,7 +176,12 @@ class CSRFScanner(BaseScanner):
                                 "Referer": "https://secondary-test.com/test",
                             },
                         )
-                        both_accepted = resp2 and resp2.status_code in (200, 301, 302, 303)
+                        both_accepted = resp2 and resp2.status_code in (
+                            200,
+                            301,
+                            302,
+                            303,
+                        )
 
                         # Check response for state-change indicators
                         # (redirect to success page, updated content)
@@ -182,38 +195,54 @@ class CSRFScanner(BaseScanner):
                             f"POST to {form.action} with Origin: "
                             f"https://evil-attacker.com returned "
                             f"status {resp.status_code}"
-                            + (f". Second origin also accepted (status {resp2.status_code})" if both_accepted else "")
-                            + (f". State change detected (redirect/success response)" if state_changed else "")
+                            + (
+                                f". Second origin also accepted (status {resp2.status_code})"
+                                if both_accepted
+                                else ""
+                            )
+                            + (
+                                ". State change detected (redirect/success response)"
+                                if state_changed
+                                else ""
+                            )
                         )
 
-                        self._add_finding(Vulnerability(
-                            name="CSRF - Server Accepts Cross-Origin POST",
-                            category="CSRF",
-                            severity=Severity.HIGH,
-                            url=form.action,
-                            method="POST",
-                            evidence=evidence,
-                            description=(
-                                "The server accepts POST requests with an Origin "
-                                "header from a different domain, confirming it does "
-                                "not validate the Origin or Referer headers."
-                                + (f" Multiple cross-origin requests accepted."
-                                   if both_accepted else "")
-                                + (f" State change observed in response."
-                                   if state_changed else "")
-                            ),
-                            impact=(
-                                "Cross-origin form submissions are accepted, which "
-                                "allows CSRF attacks if no token-based protection "
-                                "is in place."
-                            ),
-                            recommendation=(
-                                "Validate the Origin and/or Referer headers on all "
-                                "state-changing requests in addition to using CSRF "
-                                "tokens."
-                            ),
-                            confidence="high",
-                        ))
+                        self._add_finding(
+                            Vulnerability(
+                                name="CSRF - Server Accepts Cross-Origin POST",
+                                category="CSRF",
+                                severity=Severity.HIGH,
+                                url=form.action,
+                                method="POST",
+                                evidence=evidence,
+                                description=(
+                                    "The server accepts POST requests with an Origin "
+                                    "header from a different domain, confirming it does "
+                                    "not validate the Origin or Referer headers."
+                                    + (
+                                        " Multiple cross-origin requests accepted."
+                                        if both_accepted
+                                        else ""
+                                    )
+                                    + (
+                                        " State change observed in response."
+                                        if state_changed
+                                        else ""
+                                    )
+                                ),
+                                impact=(
+                                    "Cross-origin form submissions are accepted, which "
+                                    "allows CSRF attacks if no token-based protection "
+                                    "is in place."
+                                ),
+                                recommendation=(
+                                    "Validate the Origin and/or Referer headers on all "
+                                    "state-changing requests in addition to using CSRF "
+                                    "tokens."
+                                ),
+                                confidence="high",
+                            )
+                        )
 
         logger.info(f"[{self.name}] Complete — {len(self.findings)} findings")
         self._log_scan_summary()

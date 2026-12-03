@@ -27,6 +27,7 @@ from backend.tools.tool_runner import ToolRunner
 
 # ── SSRF Protection Tests ──────────────────────────────────────────
 
+
 class TestSSRFProtection:
 
     def test_block_localhost(self):
@@ -84,6 +85,7 @@ class TestSSRFProtection:
 
 # ── URL Validation Tests ───────────────────────────────────────────
 
+
 class TestURLValidation:
 
     def test_empty_url(self):
@@ -133,6 +135,7 @@ class TestURLValidation:
 
 # ── Scan ID Sanitization Tests ─────────────────────────────────────
 
+
 class TestScanIDSanitization:
 
     def test_valid_scan_id(self):
@@ -165,6 +168,7 @@ class TestScanIDSanitization:
 
 # ── Sensitive Data Masking Tests ───────────────────────────────────
 
+
 class TestDataMasking:
 
     def test_mask_password(self):
@@ -189,6 +193,7 @@ class TestDataMasking:
 
 
 # ── Rate Limiter Tests ─────────────────────────────────────────────
+
 
 class TestRateLimiter:
 
@@ -219,6 +224,7 @@ class TestRateLimiter:
 
 # ── Scan Limiter Tests ─────────────────────────────────────────────
 
+
 class TestScanLimiter:
 
     @pytest.mark.asyncio
@@ -236,6 +242,7 @@ class TestScanLimiter:
 
 
 # ── Tool Runner Security Tests ─────────────────────────────────────
+
 
 class TestToolRunnerSecurity:
 
@@ -288,6 +295,7 @@ class TestToolRunnerSecurity:
 
 # ── API Endpoint Security Tests ────────────────────────────────────
 
+
 @pytest.fixture
 def transport():
     # Reset rate limiter for tests
@@ -306,9 +314,7 @@ async def test_ssrf_blocked_via_api(transport):
 @pytest.mark.asyncio
 async def test_ssrf_metadata_blocked(transport):
     async with AsyncClient(transport=transport, base_url="http://test") as c:
-        resp = await c.post(
-            "/scan", json={"target_url": "http://169.254.169.254"}
-        )
+        resp = await c.post("/scan", json={"target_url": "http://169.254.169.254"})
         assert resp.status_code == 400
 
 
@@ -322,9 +328,7 @@ async def test_invalid_scan_id_traversal(transport):
 @pytest.mark.asyncio
 async def test_file_scheme_blocked(transport):
     async with AsyncClient(transport=transport, base_url="http://test") as c:
-        resp = await c.post(
-            "/scan", json={"target_url": "file:///etc/passwd"}
-        )
+        resp = await c.post("/scan", json={"target_url": "file:///etc/passwd"})
         assert resp.status_code == 400
 
 

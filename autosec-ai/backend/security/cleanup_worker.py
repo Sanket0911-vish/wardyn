@@ -31,9 +31,9 @@ class CleanupWorker:
 
     def __init__(
         self,
-        credential_cleanup_interval: int = 300,   # 5 minutes
-        data_retention_days: int = 90,              # 90 days
-        scan_cleanup_interval: int = 3600,          # 1 hour
+        credential_cleanup_interval: int = 300,  # 5 minutes
+        data_retention_days: int = 90,  # 90 days
+        scan_cleanup_interval: int = 3600,  # 1 hour
     ) -> None:
         self._credential_interval = credential_cleanup_interval
         self._data_retention_days = data_retention_days
@@ -50,14 +50,10 @@ class CleanupWorker:
         logger.info("[cleanup] Starting cleanup worker")
 
         # Credential cleanup task
-        self._tasks.append(
-            asyncio.create_task(self._credential_cleanup_loop())
-        )
+        self._tasks.append(asyncio.create_task(self._credential_cleanup_loop()))
 
         # Old data cleanup task
-        self._tasks.append(
-            asyncio.create_task(self._data_cleanup_loop())
-        )
+        self._tasks.append(asyncio.create_task(self._data_cleanup_loop()))
 
     async def stop(self) -> None:
         """Stop all cleanup tasks gracefully."""
@@ -122,7 +118,9 @@ class CleanupWorker:
             from sqlalchemy import select, delete
             from backend.database.models import DBScan, DBScanResult, DBVaultCredential
 
-            cutoff = datetime.now(timezone.utc) - timedelta(days=self._data_retention_days)
+            cutoff = datetime.now(timezone.utc) - timedelta(
+                days=self._data_retention_days
+            )
 
             async with async_session() as db:
                 # Find old scans
@@ -136,9 +134,7 @@ class CleanupWorker:
 
                 # Delete scan results first (foreign key)
                 await db.execute(
-                    delete(DBScanResult).where(
-                        DBScanResult.scan_id.in_(old_scan_ids)
-                    )
+                    delete(DBScanResult).where(DBScanResult.scan_id.in_(old_scan_ids))
                 )
 
                 # Delete vault credentials for old scans
@@ -150,9 +146,7 @@ class CleanupWorker:
                 )
 
                 # Delete scan metadata
-                await db.execute(
-                    delete(DBScan).where(DBScan.id.in_(old_scan_ids))
-                )
+                await db.execute(delete(DBScan).where(DBScan.id.in_(old_scan_ids)))
 
                 await db.commit()
                 logger.info(
@@ -189,7 +183,9 @@ class CleanupWorker:
             from sqlalchemy import select, delete
             from backend.database.models import DBScan, DBScanResult, DBVaultCredential
 
-            cutoff = datetime.now(timezone.utc) - timedelta(days=self._data_retention_days)
+            cutoff = datetime.now(timezone.utc) - timedelta(
+                days=self._data_retention_days
+            )
 
             async with async_session() as db:
                 result = await db.execute(
@@ -207,9 +203,7 @@ class CleanupWorker:
                             DBVaultCredential.created_at < cutoff,
                         )
                     )
-                    await db.execute(
-                        delete(DBScan).where(DBScan.id.in_(old_ids))
-                    )
+                    await db.execute(delete(DBScan).where(DBScan.id.in_(old_ids)))
                     await db.commit()
                     results["scans_deleted"] = len(old_ids)
 

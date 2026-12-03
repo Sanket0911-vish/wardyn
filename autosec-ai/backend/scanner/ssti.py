@@ -32,12 +32,12 @@ from backend.scanner.base import BaseScanner
 # Each payload uses a unique multiplication to avoid false positives
 SSTI_PAYLOADS = [
     # (payload_template, result_to_find, engine_name)
-    ("{{{{{a}*{b}}}}}", "jinja2_twig"),          # Jinja2 / Twig
-    ("${{{a}*{b}}}", "freemarker_mako"),         # Freemarker / Mako
-    ("#{{{a}*{b}}}", "ruby_velocity"),           # Velocity / Ruby
-    ("<%= {a}*{b} %>", "erb"),                   # Ruby ERB
-    ("{{= {a}*{b} }}", "doT_js"),                # doT.js
-    ("{{{a}*{b}}}", "handlebars"),               # Handlebars (raw output)
+    ("{{{{{a}*{b}}}}}", "jinja2_twig"),  # Jinja2 / Twig
+    ("${{{a}*{b}}}", "freemarker_mako"),  # Freemarker / Mako
+    ("#{{{a}*{b}}}", "ruby_velocity"),  # Velocity / Ruby
+    ("<%= {a}*{b} %>", "erb"),  # Ruby ERB
+    ("{{= {a}*{b} }}", "doT_js"),  # doT.js
+    ("{{{a}*{b}}}", "handlebars"),  # Handlebars (raw output)
     # Thymeleaf (Java Spring)
     ("[[${{{a}*{b}}}]]", "thymeleaf"),
     # Velocity (Java) — explicit set + output
@@ -65,12 +65,12 @@ class SSTIScanner(BaseScanner):
         # Use primes that multiply to unique values
         # 73*79 = 5767, 83*89 = 7387, 97*101 = 9797, etc.
         bases = [
-            (73, 79),      # 5767
-            (83, 89),      # 7387
-            (97, 101),     # 9797
-            (103, 107),    # 11021
-            (109, 113),    # 12317
-            (127, 131),    # 16637
+            (73, 79),  # 5767
+            (83, 89),  # 7387
+            (97, 101),  # 9797
+            (103, 107),  # 11021
+            (109, 113),  # 12317
+            (127, 131),  # 16637
         ]
         a, b = bases[self._marker_idx % len(bases)]
         return a, b, a * b
@@ -85,7 +85,9 @@ class SSTIScanner(BaseScanner):
         """Test a parameter for SSTI."""
         for payload_template, engine in SSTI_PAYLOADS:
             a, b, result = self._next_marker_pair()
-            payload = payload_template.format(a=a, b=b)
+            # .replace() instead of .format(): payloads contain literal braces
+            # ({{7*7}}) which make str.format() raise ValueError.
+            payload = payload_template.replace("{a}", str(a)).replace("{b}", str(b))
             expected = str(result)
 
             try:
@@ -106,43 +108,45 @@ class SSTIScanner(BaseScanner):
             # Check: result appears in response BUT original payload does NOT
             # (if payload is still there, it wasn't evaluated)
             if expected in resp.text and payload not in resp.text:
-                self._add_finding(Vulnerability(
-                    name=(
-                        f"Server-Side Template Injection via {method} "
-                        f"parameter '{param}' ({engine})"
-                    ),
-                    category="SSTI",
-                    severity=Severity.CRITICAL,
-                    url=url,
-                    method=method,
-                    parameter=param,
-                    payload=payload,
-                    evidence=(
-                        f"Injected '{payload}' was evaluated to '{expected}' "
-                        f"by the template engine"
-                    ),
-                    description=(
-                        f"The parameter '{param}' is passed into a server-side "
-                        f"template ({engine}) without proper sanitization. The "
-                        f"math expression was evaluated, confirming SSTI."
-                    ),
-                    impact=(
-                        "SSTI often leads to remote code execution (RCE). An "
-                        "attacker can access template engine internals to read "
-                        "files, execute commands, and compromise the server."
-                    ),
-                    recommendation=(
-                        "1. NEVER concatenate user input into templates.\n"
-                        "2. Use parameterized templates: "
-                        "template.render(user_input=data), not "
-                        "template(f'{user_input}').\n"
-                        "3. If dynamic templates are required, use a sandboxed "
-                        "environment with restricted globals.\n"
-                        "4. Apply input validation + output encoding."
-                    ),
-                    confidence="high",
-                    raw_response_snippet=self._snippet(resp.text),
-                ))
+                self._add_finding(
+                    Vulnerability(
+                        name=(
+                            f"Server-Side Template Injection via {method} "
+                            f"parameter '{param}' ({engine})"
+                        ),
+                        category="SSTI",
+                        severity=Severity.CRITICAL,
+                        url=url,
+                        method=method,
+                        parameter=param,
+                        payload=payload,
+                        evidence=(
+                            f"Injected '{payload}' was evaluated to '{expected}' "
+                            f"by the template engine"
+                        ),
+                        description=(
+                            f"The parameter '{param}' is passed into a server-side "
+                            f"template ({engine}) without proper sanitization. The "
+                            f"math expression was evaluated, confirming SSTI."
+                        ),
+                        impact=(
+                            "SSTI often leads to remote code execution (RCE). An "
+                            "attacker can access template engine internals to read "
+                            "files, execute commands, and compromise the server."
+                        ),
+                        recommendation=(
+                            "1. NEVER concatenate user input into templates.\n"
+                            "2. Use parameterized templates: "
+                            "template.render(user_input=data), not "
+                            "template(f'{user_input}').\n"
+                            "3. If dynamic templates are required, use a sandboxed "
+                            "environment with restricted globals.\n"
+                            "4. Apply input validation + output encoding."
+                        ),
+                        confidence="high",
+                        raw_response_snippet=self._snippet(resp.text),
+                    )
+                )
                 return  # One finding per param
 
     async def scan(self) -> list[Vulnerability]:
@@ -171,9 +175,7 @@ class SSTIScanner(BaseScanner):
                     if key in tested:
                         continue
                     tested.add(key)
-                    await self._test_param(
-                        client, form.action, field.name, form.method
-                    )
+                    await self._test_param(client, form.action, field.name, form.method)
 
         logger.info(
             f"[{self.name}] Complete — {len(self.findings)} findings, "

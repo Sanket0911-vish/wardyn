@@ -1,205 +1,232 @@
-'use client';
+"use client";
 
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  LayoutDashboard, ScanSearch, BarChart3, FileText, Bell,
-  CreditCard, Settings, User, LogOut, ChevronLeft, ChevronRight,
-  Search, Command,
+  Activity,
+  BarChart3,
+  ChevronLeft,
+  ChevronRight,
+  FileText,
+  FolderGit2,
+  Layers3,
+  LogOut,
+  Radar,
+  ScanSearch,
+  Settings2,
+  ShieldCheck,
+  Sparkles,
+  Target,
+  Wrench,
+  X,
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { WardynLogo } from "@/app/components/brand/Logo";
 
-const navigation = [
-  { icon: LayoutDashboard, label: "Dashboard", href: "/dashboard" },
-  { icon: ScanSearch, label: "Scans", href: "/dashboard/scans" },
-  { icon: BarChart3, label: "Analytics", href: "/dashboard/analytics" },
-  { icon: FileText, label: "Reports", href: "/dashboard/reports" },
-  { icon: Bell, label: "Notifications", href: "/dashboard/notifications", badge: 2 },
-  { divider: true },
-  { icon: CreditCard, label: "Billing", href: "/dashboard/billing" },
-  { icon: Settings, label: "Settings", href: "/dashboard/settings" },
-  { icon: User, label: "Profile", href: "/dashboard/profile" },
-] as const;
+type NavItem = {
+  label: string;
+  href: string;
+  icon: typeof Activity;
+  group: "Assess" | "Analyze" | "Workspace";
+  badge?: string;
+};
 
-interface SidebarProps {
-  collapsed: boolean;
-  onToggle: () => void;
+const NAV: NavItem[] = [
+  { label: "Overview", href: "/dashboard", icon: Activity, group: "Assess" },
+  { label: "Scans", href: "/dashboard/scans", icon: ScanSearch, group: "Assess" },
+  { label: "New Scan", href: "/dashboard/scans/new", icon: Radar, group: "Assess" },
+  { label: "Targets", href: "/dashboard/targets", icon: FolderGit2, group: "Assess" },
+  { label: "Findings", href: "/dashboard/findings", icon: ShieldCheck, group: "Analyze" },
+  { label: "Evidence", href: "/dashboard/evidence", icon: Layers3, group: "Analyze" },
+  { label: "AI Analysis", href: "/dashboard/ai", icon: Sparkles, group: "Analyze" },
+  { label: "Analytics", href: "/dashboard/analytics", icon: BarChart3, group: "Analyze" },
+  { label: "Reports", href: "/dashboard/reports", icon: FileText, group: "Analyze" },
+  { label: "Remediation", href: "/dashboard/remediation", icon: Wrench, group: "Workspace" },
+  { label: "Retests", href: "/dashboard/retests", icon: Target, group: "Workspace" },
+  { label: "Settings", href: "/dashboard/settings", icon: Settings2, group: "Workspace" },
+];
+
+const GROUPS: NavItem["group"][] = ["Assess", "Analyze", "Workspace"];
+
+function isActive(pathname: string, href: string) {
+  if (href === "/dashboard") return pathname === "/dashboard";
+  return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function Sidebar({ collapsed, onToggle }: SidebarProps) {
+export function Sidebar({
+  collapsed,
+  mobileOpen,
+  onToggle,
+  onCloseMobile,
+}: {
+  collapsed: boolean;
+  mobileOpen: boolean;
+  onToggle: () => void;
+  onCloseMobile: () => void;
+}) {
   const { user, logout } = useAuth();
   const pathname = usePathname();
+  const [tooltip, setTooltip] = useState<{ label: string; top: number; left: number } | null>(null);
+
+  useEffect(() => {
+    if (!collapsed) setTooltip(null);
+  }, [collapsed]);
+
+  const hideTooltip = () => setTooltip(null);
+
+  const showTooltip = (element: HTMLElement, label: string) => {
+    if (!collapsed || !window.matchMedia("(min-width: 1024px)").matches) return;
+    const rect = element.getBoundingClientRect();
+    const sidebarRight = element.closest(".sidebar")?.getBoundingClientRect().right ?? rect.right;
+    setTooltip({ label, top: rect.top + rect.height / 2, left: sidebarRight + 8 });
+  };
 
   return (
     <aside
-      className="sidebar h-full flex flex-col"
-      style={{ width: "100%" }}
+      className="sidebar flex h-full w-full flex-col"
+      aria-label="Primary navigation"
+      aria-hidden={!mobileOpen ? undefined : false}
+      data-collapsed={collapsed ? "true" : "false"}
     >
-      {/* Logo */}
       <div
-        className="flex items-center shrink-0 px-5"
-        style={{ height: "var(--navbar-height)", borderBottom: "1px solid var(--border)" }}
+        className={`flex h-[var(--navbar-height)] shrink-0 items-center border-b border-[var(--border)] px-4 transition-[padding] duration-200 ${
+          collapsed ? "lg:justify-center lg:px-0" : ""
+        }`}
       >
-        <Link href="/dashboard" className="flex items-center gap-3 no-underline shrink-0">
-          <WardynLogo variant="icon" size={28} theme="auto" />
-          {!collapsed && (
-            <span className="text-[16px] font-bold tracking-tight whitespace-nowrap" style={{ color: "var(--text-primary)" }}>
+        <Link
+          href="/dashboard"
+          className={`flex min-w-0 shrink-0 items-center gap-3 no-underline transition-all duration-200 ${
+            collapsed ? "lg:w-0 lg:overflow-hidden lg:opacity-0 lg:pointer-events-none" : ""
+          }`}
+          onClick={onCloseMobile}
+        >
+          <WardynLogo variant="icon" size={30} theme="auto" />
+          <div className="min-w-0">
+            <p className="text-[15px] font-semibold leading-tight tracking-tight text-[var(--text-primary)]">
               Wardyn
-            </span>
-          )}
+            </p>
+            <p className="app-kicker mt-0.5">Security Platform</p>
+          </div>
         </Link>
-
         <button
           onClick={onToggle}
-          className={`ml-auto p-2 rounded-lg transition-colors shrink-0 ${collapsed ? "hidden" : ""}`}
-          style={{ color: "var(--text-dim)" }}
-          onMouseEnter={(e) => { e.currentTarget.style.background = "var(--bg-card-hover)"; }}
-          onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
-          aria-label="Collapse sidebar"
+          className={`hidden rounded-lg p-2 text-[var(--text-muted)] transition-all duration-200 hover:bg-[var(--bg-card-hover)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] lg:block ${
+            collapsed ? "" : "ml-auto"
+          }`}
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-expanded={!collapsed}
+          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
         >
-          <ChevronLeft className="w-4 h-4" />
+          {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
         </button>
-        {collapsed && (
-          <button
-            onClick={onToggle}
-            className="absolute -right-3 top-5 z-50 w-6 h-6 rounded-full flex items-center justify-center transition-colors"
-            style={{ background: "var(--primary)", color: "#fff", boxShadow: "var(--shadow-sm)" }}
-            aria-label="Expand sidebar"
-          >
-            <ChevronRight className="w-3 h-3" />
-          </button>
-        )}
+        <button
+          onClick={onCloseMobile}
+          className="ml-auto rounded-lg p-2 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-card-hover)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] lg:hidden"
+          aria-label="Close navigation"
+        >
+          <X className="h-4 w-4" />
+        </button>
       </div>
 
-      {/* Search */}
-      {!collapsed && (
-        <div className="px-4 pt-4 pb-2 shrink-0">
-          <div
-            className="flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer transition-colors"
-            style={{ background: "var(--bg-inset)", border: "1px solid var(--border)" }}
-            onClick={() => {
-              document.dispatchEvent(new KeyboardEvent("keydown", { key: "k", metaKey: true }));
-            }}
-          >
-            <Search className="w-4 h-4 shrink-0" style={{ color: "var(--text-dim)" }} />
-            <span className="text-[13px] flex-1 min-w-0 truncate" style={{ color: "var(--text-dim)" }}>
-              Search...
-            </span>
-            <div className="flex items-center gap-0.5 shrink-0">
-              <kbd
-                className="text-[10px] font-mono px-1.5 py-0.5 rounded"
-                style={{ background: "var(--border)", color: "var(--text-dim)" }}
-              >
-                <Command className="w-2.5 h-2.5 inline" />
-              </kbd>
-              <kbd
-                className="text-[10px] font-mono px-1.5 py-0.5 rounded"
-                style={{ background: "var(--border)", color: "var(--text-dim)" }}
-              >
-                K
-              </kbd>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Navigation */}
-      <nav className="flex-1 min-h-0 overflow-y-auto px-3 py-2" style={{ scrollbarWidth: "thin" }}>
-        {navigation.map((item, i) => {
-          if ("divider" in item) {
-            return (
-              <div
-                key={`div-${i}`}
-                className="my-3 mx-2"
-                style={{ height: 1, background: "var(--border)" }}
-              />
-            );
-          }
-
-          const href = (item as { href: string }).href;
-          const Icon = (item as { icon: any }).icon;
-          const label = (item as { label: string }).label;
-          const badge = (item as { badge?: number }).badge;
-          const isActive = href === "/dashboard" ? pathname === "/dashboard" : pathname.startsWith(href);
-
-          return (
-            <Link
-              key={href}
-              href={href}
-              className={`sidebar-nav-item mb-0.5 ${isActive ? "active" : ""}`}
-              title={collapsed ? label : undefined}
-              style={{ justifyContent: collapsed ? "center" : "flex-start" }}
+      <div className="flex-1 overflow-y-auto px-3 py-4 app-scroll" onScroll={hideTooltip}>
+        {GROUPS.map((group) => (
+          <div key={group} className="mb-5">
+            <p
+              className={`app-kicker mb-2 max-h-4 overflow-hidden px-3 opacity-100 transition-all duration-200 ${
+                collapsed ? "lg:mb-0 lg:max-h-0 lg:opacity-0" : ""
+              }`}
             >
-              <Icon className="w-[18px] h-[18px] shrink-0" />
-              {!collapsed && (
-                <>
-                  <span className="flex-1 min-w-0 truncate">{label}</span>
-                  {badge !== undefined && badge > 0 && (
-                    <span
-                      className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold text-white shrink-0"
-                      style={{ background: "var(--danger)" }}
-                    >
-                      {badge}
+              {group}
+            </p>
+            <div className="space-y-0.5">
+              {NAV.filter((item) => item.group === group).map((item) => {
+                const Icon = item.icon;
+                const active = isActive(pathname, item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => {
+                      hideTooltip();
+                      onCloseMobile();
+                    }}
+                    onMouseEnter={(event) => showTooltip(event.currentTarget, item.label)}
+                    onMouseLeave={hideTooltip}
+                    onFocus={(event) => showTooltip(event.currentTarget, item.label)}
+                    onBlur={hideTooltip}
+                    aria-current={active ? "page" : undefined}
+                    className={`sidebar-nav-item ${active ? "active" : ""}`}
+                  >
+                    <span className="sidebar-nav-icon" aria-hidden="true">
+                      <Icon className="h-[17px] w-[17px]" />
                     </span>
-                  )}
-                </>
-              )}
-            </Link>
-          );
-        })}
-      </nav>
-
-      {/* User card */}
-      <div className="shrink-0 px-3 py-3" style={{ borderTop: "1px solid var(--border)" }}>
-        {!collapsed && user ? (
-          <div
-            className="flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors cursor-pointer"
-            style={{ background: "var(--bg-inset)" }}
-            onMouseEnter={(e) => { e.currentTarget.style.background = "var(--bg-card-hover)"; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = "var(--bg-inset)"; }}
-          >
-            <div
-              className="w-8 h-8 rounded-lg flex items-center justify-center text-[11px] font-bold text-white shrink-0"
-              style={{ background: "linear-gradient(135deg, var(--primary), var(--purple))" }}
-            >
-              {(user.displayName?.[0] ?? user.email?.[0] ?? "A").toUpperCase()}
+                    <span
+                      className={`ml-2.5 min-w-0 max-w-full flex-1 truncate opacity-100 transition-all duration-200 ${
+                        collapsed ? "lg:ml-0 lg:max-w-0 lg:opacity-0" : ""
+                      }`}
+                    >
+                      {item.label}
+                    </span>
+                  </Link>
+                );
+              })}
             </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-[13px] font-medium truncate" style={{ color: "var(--text-primary)" }}>
-                {user.displayName || user.email?.split("@")[0] || "User"}
-              </p>
-              <p className="text-[11px] truncate" style={{ color: "var(--text-muted)" }}>
-                {user.email}
-              </p>
-            </div>
-            <button
-              onClick={(e) => {
-                e.preventDefault();
-                logout();
-              }}
-              className="p-1.5 rounded transition-colors shrink-0"
-              style={{ color: "var(--text-dim)" }}
-              onMouseEnter={(e) => { e.currentTarget.style.background = "var(--danger-subtle)"; e.currentTarget.style.color = "var(--danger)"; }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "var(--text-dim)"; }}
-              title="Sign out"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
           </div>
-        ) : collapsed ? (
+        ))}
+      </div>
+
+      <div className="shrink-0 border-t border-[var(--border)] p-3">
+        <div
+          className={`flex min-h-[52px] items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg-inset)] px-3 py-2.5 transition-all duration-200 ${
+            collapsed
+              ? "lg:justify-center lg:border-transparent lg:bg-transparent lg:px-0 lg:py-0"
+              : ""
+          }`}
+        >
+          <div
+            className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[var(--gradient-primary)] text-[11px] font-semibold text-[var(--text-on-primary)] transition-all duration-200 ${
+              collapsed ? "lg:w-0 lg:overflow-hidden lg:opacity-0" : ""
+            }`}
+          >
+            {(user?.displayName?.[0] ?? user?.email?.[0] ?? "A").toUpperCase()}
+          </div>
+          <div
+            className={`min-w-0 flex-1 overflow-hidden transition-all duration-200 ${
+              collapsed ? "lg:max-w-0 lg:opacity-0" : ""
+            }`}
+          >
+            <p className="truncate text-[12px] font-medium text-[var(--text-primary)]">
+              {user?.displayName || "Security user"}
+            </p>
+            <p className="truncate text-[10px] text-[var(--text-muted)]">{user?.email}</p>
+          </div>
           <button
             onClick={logout}
-            className="flex items-center justify-center w-full p-2 rounded-lg transition-colors"
-            style={{ color: "var(--text-dim)" }}
-            onMouseEnter={(e) => { e.currentTarget.style.background = "var(--danger-subtle)"; e.currentTarget.style.color = "var(--danger)"; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "var(--text-dim)"; }}
+            className={`rounded p-1.5 text-[var(--text-muted)] transition-all duration-200 hover:bg-[var(--danger-subtle)] hover:text-[var(--danger)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] ${
+              collapsed ? "lg:mx-auto lg:p-2.5" : ""
+            }`}
+            aria-label="Sign out"
             title="Sign out"
           >
-            <LogOut className="w-4 h-4" />
+            <LogOut className="h-4 w-4" aria-hidden="true" />
           </button>
-        ) : null}
+        </div>
       </div>
+
+      {tooltip &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <span
+            role="tooltip"
+            className="sidebar-tooltip pointer-events-none fixed z-[100] whitespace-nowrap rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] shadow-[var(--shadow-lg)]"
+            style={{ top: tooltip.top, left: tooltip.left }}
+          >
+            {tooltip.label}
+          </span>,
+          document.body,
+        )}
     </aside>
   );
 }

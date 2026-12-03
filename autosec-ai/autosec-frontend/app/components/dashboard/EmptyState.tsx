@@ -1,4 +1,4 @@
-'use client';
+"use client";
 
 import { type LucideIcon } from "lucide-react";
 import { motion } from "framer-motion";
@@ -39,36 +39,23 @@ export function EmptyState({
         <Icon className="w-7 h-7" style={{ color: iconColor }} />
       </div>
 
-      <h3
-        className="text-[15px] font-semibold mb-1.5"
-        style={{ color: "var(--text-primary)" }}
-      >
+      <h3 className="text-[15px] font-semibold mb-1.5" style={{ color: "var(--text-primary)" }}>
         {title}
       </h3>
-      <p
-        className="text-[13px] max-w-[320px] mb-5"
-        style={{ color: "var(--text-muted)" }}
-      >
+      <p className="text-[13px] max-w-[320px] mb-5" style={{ color: "var(--text-muted)" }}>
         {description}
       </p>
 
-      {action && (
-        action.href ? (
-          <a
-            href={action.href}
-            className="btn btn-primary btn-sm"
-          >
+      {action &&
+        (action.href ? (
+          <a href={action.href} className="btn btn-primary btn-sm">
             {action.label}
           </a>
         ) : (
-          <button
-            onClick={action.onClick}
-            className="btn btn-primary btn-sm"
-          >
+          <button onClick={action.onClick} className="btn btn-primary btn-sm">
             {action.label}
           </button>
-        )
-      )}
+        ))}
     </motion.div>
   );
 }

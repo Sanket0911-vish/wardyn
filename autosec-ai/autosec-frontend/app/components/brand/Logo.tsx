@@ -1,4 +1,4 @@
-'use client';
+"use client";
 
 /**
  * Wardyn Logo System — Faceted Gem Seal with Lock & W Monogram
@@ -55,17 +55,33 @@ function GemMark({ size }: { size: number }) {
       {/* Outer octagon — deep */}
       <polygon points="60,20 180,20 220,60 220,180 180,220 60,220 20,180 20,60" fill={BRAND.deep} />
       {/* Inner octagon — violet */}
-      <polygon points="68,34 172,34 206,68 206,172 172,206 68,206 34,172 34,68" fill={BRAND.violet} />
+      <polygon
+        points="68,34 172,34 206,68 206,172 172,206 68,206 34,172 34,68"
+        fill={BRAND.violet}
+      />
       {/* Top facet — lilac */}
       <polygon points="68,34 172,34 120,95" fill={BRAND.lilac} />
       {/* Corner accent — lilac */}
       <circle cx="206" cy="68" r="6" fill={BRAND.lilac} />
       {/* Lock shackle — ivory */}
-      <path d="M97,108 L97,86 Q97,54 120,54 Q143,54 143,86 L143,108" fill="none" stroke={BRAND.ivory} strokeWidth="17" strokeLinecap="round" />
+      <path
+        d="M97,108 L97,86 Q97,54 120,54 Q143,54 143,86 L143,108"
+        fill="none"
+        stroke={BRAND.ivory}
+        strokeWidth="17"
+        strokeLinecap="round"
+      />
       {/* Lock body — ivory */}
       <rect x="82" y="100" width="76" height="64" rx="12" fill={BRAND.ivory} />
       {/* W Monogram — violet */}
-      <path d="M90,108 L103,150 L120,124 L137,150 L150,108" fill="none" stroke={BRAND.violet} strokeWidth="13" strokeLinecap="round" strokeLinejoin="round" />
+      <path
+        d="M90,108 L103,150 L120,124 L137,150 L150,108"
+        fill="none"
+        stroke={BRAND.violet}
+        strokeWidth="13"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
@@ -88,7 +104,10 @@ export function WardynLogo({
   /* ── Icon only ─────────────────────────────────────── */
   if (variant === "icon" || !showText) {
     return (
-      <div className={`inline-flex items-center justify-center ${className}`} style={{ width: size, height: size }}>
+      <div
+        className={`inline-flex items-center justify-center ${className}`}
+        style={{ width: size, height: size }}
+      >
         <GemMark size={size} />
       </div>
     );

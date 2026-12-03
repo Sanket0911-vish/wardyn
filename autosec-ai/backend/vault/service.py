@@ -30,10 +30,11 @@ _AAD = b"aegis-vault-credential-v1"
 @dataclass
 class EncryptedBlob:
     """One stored credential. All fields go to the DB row."""
-    ciphertext: bytes      # AES-GCM ciphertext + tag
-    nonce: bytes           # 12-byte AES-GCM nonce
-    wrapped_dek: bytes     # DEK wrapped by the KEK backend
-    kek_id: str            # which KEK encrypted the DEK (audit)
+
+    ciphertext: bytes  # AES-GCM ciphertext + tag
+    nonce: bytes  # 12-byte AES-GCM nonce
+    wrapped_dek: bytes  # DEK wrapped by the KEK backend
+    kek_id: str  # which KEK encrypted the DEK (audit)
     algo: str = "AES-256-GCM"
 
 

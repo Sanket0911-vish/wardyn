@@ -20,7 +20,6 @@ Severity: HIGH (resource exhaustion confirmed) / CRITICAL (server unresponsive)
 
 from __future__ import annotations
 
-import asyncio
 import time
 from urllib.parse import urlencode
 
@@ -57,14 +56,23 @@ DOS_EVIDENCE_PATTERNS = [
 
 # ── Expensive operations to test ──────────────────────────────────
 EXPENSIVE_PARAMS = [
-    "page_size", "limit", "count", "per_page", "max_results",
-    "offset", "skip", "rows", "batch_size", "page",
+    "page_size",
+    "limit",
+    "count",
+    "per_page",
+    "max_results",
+    "offset",
+    "skip",
+    "rows",
+    "batch_size",
+    "page",
 ]
 
 
 class DoSScanner(BaseScanner):
     name = "dos"
     description = "Denial of Service Scanner (resource exhaustion detection)"
+    requires_attack_mode = True
 
     def _check_dos_evidence(self, body: str, status: int) -> tuple[bool, str]:
         """Check for DoS-related error patterns."""
@@ -101,9 +109,7 @@ class DoSScanner(BaseScanner):
 
             try:
                 start = time.time()
-                resp = await self._request(
-                    client, method, url, data=payload_body
-                )
+                resp = await self._request(client, method, url, data=payload_body)
                 elapsed = time.time() - start
 
                 if resp is None:
@@ -115,80 +121,86 @@ class DoSScanner(BaseScanner):
 
                 # Detect timeout or extreme slowdown (indicating resource usage)
                 if elapsed > 30:
-                    self._add_finding(Vulnerability(
-                        name=f"DoS: Large body ({size_kb}KB) caused server timeout",
+                    self._add_finding(
+                        Vulnerability(
+                            name=f"DoS: Large body ({size_kb}KB) caused server timeout",
+                            category="DoS",
+                            severity=Severity.HIGH,
+                            url=url,
+                            method=method,
+                            parameter="body",
+                            payload=f"[{size_kb}KB body payload]",
+                            evidence=(
+                                f"Server took {elapsed:.1f}s to respond to {size_kb}KB body. "
+                                f"Status: {resp.status_code}"
+                            ),
+                            description=(
+                                f"A {size_kb}KB request body caused the server to take "
+                                f"{elapsed:.1f}s to respond, indicating missing input "
+                                f"size validation. An attacker could send many large "
+                                f"requests simultaneously to exhaust server resources."
+                            ),
+                            impact=(
+                                "Server resource exhaustion, leading to service "
+                                "degradation or complete unavailability for other users."
+                            ),
+                            recommendation=(
+                                "1. Enforce maximum request body size at reverse proxy.\n"
+                                "2. Reject requests exceeding size limits with 413.\n"
+                                "3. Implement rate limiting per client IP.\n"
+                                "4. Use streaming uploads for legitimate large files."
+                            ),
+                            confidence="high",
+                        )
+                    )
+                    return  # One finding per endpoint is enough
+
+                if has_evidence:
+                    self._add_finding(
+                        Vulnerability(
+                            name=f"DoS: Large body ({size_kb}KB) exhausted resources",
+                            category="DoS",
+                            severity=Severity.CRITICAL,
+                            url=url,
+                            method=method,
+                            parameter="body",
+                            payload=f"[{size_kb}KB body payload]",
+                            evidence=evidence,
+                            description=(
+                                f"A {size_kb}KB request body triggered: {evidence}. "
+                                f"This indicates missing input size validation."
+                            ),
+                            impact="Server resource exhaustion, potential service outage.",
+                            recommendation=(
+                                "1. Enforce max body size at reverse proxy.\n"
+                                "2. Implement rate limiting.\n"
+                                "3. Add input validation middleware."
+                            ),
+                            confidence="high",
+                        )
+                    )
+                    return
+
+            except httpx.TimeoutException:
+                self._add_finding(
+                    Vulnerability(
+                        name=f"DoS: Large body ({size_kb}KB) caused connection timeout",
                         category="DoS",
                         severity=Severity.HIGH,
                         url=url,
                         method=method,
                         parameter="body",
                         payload=f"[{size_kb}KB body payload]",
-                        evidence=(
-                            f"Server took {elapsed:.1f}s to respond to {size_kb}KB body. "
-                            f"Status: {resp.status_code}"
-                        ),
+                        evidence=f"Connection timed out after {size_kb}KB body upload",
                         description=(
-                            f"A {size_kb}KB request body caused the server to take "
-                            f"{elapsed:.1f}s to respond, indicating missing input "
-                            f"size validation. An attacker could send many large "
-                            f"requests simultaneously to exhaust server resources."
+                            f"A {size_kb}KB request body caused a connection timeout, "
+                            f"indicating the server is unable to handle large inputs."
                         ),
-                        impact=(
-                            "Server resource exhaustion, leading to service "
-                            "degradation or complete unavailability for other users."
-                        ),
-                        recommendation=(
-                            "1. Enforce maximum request body size at reverse proxy.\n"
-                            "2. Reject requests exceeding size limits with 413.\n"
-                            "3. Implement rate limiting per client IP.\n"
-                            "4. Use streaming uploads for legitimate large files."
-                        ),
+                        impact="Service unavailability under resource exhaustion attack.",
+                        recommendation="Enforce body size limits at reverse proxy.",
                         confidence="high",
-                    ))
-                    return  # One finding per endpoint is enough
-
-                if has_evidence:
-                    self._add_finding(Vulnerability(
-                        name=f"DoS: Large body ({size_kb}KB) exhausted resources",
-                        category="DoS",
-                        severity=Severity.CRITICAL,
-                        url=url,
-                        method=method,
-                        parameter="body",
-                        payload=f"[{size_kb}KB body payload]",
-                        evidence=evidence,
-                        description=(
-                            f"A {size_kb}KB request body triggered: {evidence}. "
-                            f"This indicates missing input size validation."
-                        ),
-                        impact="Server resource exhaustion, potential service outage.",
-                        recommendation=(
-                            "1. Enforce max body size at reverse proxy.\n"
-                            "2. Implement rate limiting.\n"
-                            "3. Add input validation middleware."
-                        ),
-                        confidence="high",
-                    ))
-                    return
-
-            except httpx.TimeoutException:
-                self._add_finding(Vulnerability(
-                    name=f"DoS: Large body ({size_kb}KB) caused connection timeout",
-                    category="DoS",
-                    severity=Severity.HIGH,
-                    url=url,
-                    method=method,
-                    parameter="body",
-                    payload=f"[{size_kb}KB body payload]",
-                    evidence=f"Connection timed out after {size_kb}KB body upload",
-                    description=(
-                        f"A {size_kb}KB request body caused a connection timeout, "
-                        f"indicating the server is unable to handle large inputs."
-                    ),
-                    impact="Service unavailability under resource exhaustion attack.",
-                    recommendation="Enforce body size limits at reverse proxy.",
-                    confidence="high",
-                ))
+                    )
+                )
                 return
 
     async def _test_large_header(
@@ -202,58 +214,78 @@ class DoSScanner(BaseScanner):
             try:
                 start = time.time()
                 resp = await self._request(
-                    client, "GET", url, headers={
+                    client,
+                    "GET",
+                    url,
+                    headers={
                         "X-DoS-Test": large_value,
                         "X-Custom-Header": large_value,
-                    }
+                    },
                 )
                 elapsed = time.time() - start
 
                 if resp is None:
                     continue
 
-                if elapsed > 15 or resp.status_code in (413, 431):
-                    self._add_finding(Vulnerability(
-                        name=f"DoS: Oversized header ({size} chars) exhausted resources",
+                # 413/431 = the server correctly REJECTED the oversized
+                # headers. That is the desired, protective behaviour — a
+                # finding here would be a false positive.
+                if resp.status_code in (413, 431):
+                    logger.debug(
+                        f"[{self.name}] {size}-char headers rejected with "
+                        f"{resp.status_code} — header limits enforced"
+                    )
+                    return
+
+                # Only a genuinely slow response to ACCEPTED oversized
+                # headers indicates resource exhaustion.
+                if elapsed > 15:
+                    self._add_finding(
+                        Vulnerability(
+                            name=f"DoS: Oversized header ({size} chars) exhausted resources",
+                            category="DoS",
+                            severity=Severity.HIGH,
+                            url=url,
+                            method="GET",
+                            parameter="headers",
+                            payload=f"[{size} char headers]",
+                            evidence=(
+                                f"Server took {elapsed:.1f}s to process {size}-char "
+                                f"headers (accepted, status {resp.status_code})."
+                            ),
+                            description=(
+                                f"Oversized headers ({size} chars) were accepted and "
+                                f"caused resource exhaustion. Missing header size "
+                                f"validation or processing limits."
+                            ),
+                            impact="Server resource exhaustion, service degradation.",
+                            recommendation=(
+                                "1. Limit header size at reverse proxy.\n"
+                                "2. Reject requests with oversized headers.\n"
+                                "3. Implement per-IP connection limits."
+                            ),
+                            confidence="medium",
+                        )
+                    )
+                    return
+
+            except httpx.TimeoutException:
+                self._add_finding(
+                    Vulnerability(
+                        name=f"DoS: Oversized header ({size} chars) caused timeout",
                         category="DoS",
-                        severity=Severity.HIGH if elapsed <= 30 else Severity.CRITICAL,
+                        severity=Severity.HIGH,
                         url=url,
                         method="GET",
                         parameter="headers",
                         payload=f"[{size} char headers]",
-                        evidence=(
-                            f"Server took {elapsed:.1f}s to process {size}-char "
-                            f"headers. Status: {resp.status_code}"
-                        ),
-                        description=(
-                            f"Oversized headers ({size} chars) caused resource "
-                            f"exhaustion. Missing header size validation."
-                        ),
-                        impact="Server resource exhaustion, service degradation.",
-                        recommendation=(
-                            "1. Limit header size at reverse proxy.\n"
-                            "2. Reject requests with oversized headers.\n"
-                            "3. Implement per-IP connection limits."
-                        ),
+                        evidence=f"Connection timed out with {size}-char headers",
+                        description=f"Oversized headers ({size} chars) caused timeout.",
+                        impact="Service unavailability.",
+                        recommendation="Limit header size at reverse proxy.",
                         confidence="high",
-                    ))
-                    return
-
-            except httpx.TimeoutException:
-                self._add_finding(Vulnerability(
-                    name=f"DoS: Oversized header ({size} chars) caused timeout",
-                    category="DoS",
-                    severity=Severity.HIGH,
-                    url=url,
-                    method="GET",
-                    parameter="headers",
-                    payload=f"[{size} char headers]",
-                    evidence=f"Connection timed out with {size}-char headers",
-                    description=f"Oversized headers ({size} chars) caused timeout.",
-                    impact="Service unavailability.",
-                    recommendation="Limit header size at reverse proxy.",
-                    confidence="high",
-                ))
+                    )
+                )
                 return
 
     async def _test_large_queries(
@@ -277,43 +309,47 @@ class DoSScanner(BaseScanner):
                     continue
 
                 if elapsed > 15:
-                    self._add_finding(Vulnerability(
-                        name=f"DoS: Large query string ({size} chars) exhausted resources",
+                    self._add_finding(
+                        Vulnerability(
+                            name=f"DoS: Large query string ({size} chars) exhausted resources",
+                            category="DoS",
+                            severity=Severity.HIGH,
+                            url=url,
+                            method="GET",
+                            parameter="query_string",
+                            payload=f"[{size} char query string]",
+                            evidence=(
+                                f"Server took {elapsed:.1f}s to process {size}-char "
+                                f"query string. Status: {resp.status_code}"
+                            ),
+                            description=(
+                                f"Large query string ({size} chars) caused resource "
+                                f"exhaustion. Missing input size validation."
+                            ),
+                            impact="Server resource exhaustion under load.",
+                            recommendation="Limit query string length at reverse proxy.",
+                            confidence="high",
+                        )
+                    )
+                    return
+
+            except httpx.TimeoutException:
+                self._add_finding(
+                    Vulnerability(
+                        name=f"DoS: Large query string ({size} chars) caused timeout",
                         category="DoS",
                         severity=Severity.HIGH,
                         url=url,
                         method="GET",
                         parameter="query_string",
                         payload=f"[{size} char query string]",
-                        evidence=(
-                            f"Server took {elapsed:.1f}s to process {size}-char "
-                            f"query string. Status: {resp.status_code}"
-                        ),
-                        description=(
-                            f"Large query string ({size} chars) caused resource "
-                            f"exhaustion. Missing input size validation."
-                        ),
-                        impact="Server resource exhaustion under load.",
+                        evidence=f"Timeout with {size}-char query string",
+                        description=f"Large query string ({size} chars) caused timeout.",
+                        impact="Service unavailability.",
                         recommendation="Limit query string length at reverse proxy.",
                         confidence="high",
-                    ))
-                    return
-
-            except httpx.TimeoutException:
-                self._add_finding(Vulnerability(
-                    name=f"DoS: Large query string ({size} chars) caused timeout",
-                    category="DoS",
-                    severity=Severity.HIGH,
-                    url=url,
-                    method="GET",
-                    parameter="query_string",
-                    payload=f"[{size} char query string]",
-                    evidence=f"Timeout with {size}-char query string",
-                    description=f"Large query string ({size} chars) caused timeout.",
-                    impact="Service unavailability.",
-                    recommendation="Limit query string length at reverse proxy.",
-                    confidence="high",
-                ))
+                    )
+                )
                 return
 
     async def _test_expensive_params(
@@ -332,83 +368,89 @@ class DoSScanner(BaseScanner):
 
                 # Check if server processed an unbounded request
                 if resp.status_code == 200 and len(resp.text) > 1_000_000:
-                    self._add_finding(Vulnerability(
-                        name=f"DoS: Unbounded pagination via '{param}' parameter",
-                        category="DoS",
-                        severity=Severity.HIGH,
-                        url=url,
-                        method="GET",
-                        parameter=param,
-                        payload=f"{param}=999999",
-                        evidence=(
-                            f"Server returned {len(resp.text):,} bytes for "
-                            f"{param}=999999. No pagination limit enforced."
-                        ),
-                        description=(
-                            f"The parameter '{param}' accepts unbounded values. "
-                            f"An attacker can request {param}=999999 to exhaust "
-                            f"server memory and bandwidth."
-                        ),
-                        impact=(
-                            "Memory exhaustion from loading unbounded result sets, "
-                            "potential OOM crash, or bandwidth exhaustion."
-                        ),
-                        recommendation=(
-                            "1. Enforce maximum page size / batch size.\n"
-                            "2. Reject requests exceeding reasonable limits.\n"
-                            "3. Implement server-side pagination with defaults."
-                        ),
-                        confidence="high",
-                    ))
+                    self._add_finding(
+                        Vulnerability(
+                            name=f"DoS: Unbounded pagination via '{param}' parameter",
+                            category="DoS",
+                            severity=Severity.HIGH,
+                            url=url,
+                            method="GET",
+                            parameter=param,
+                            payload=f"{param}=999999",
+                            evidence=(
+                                f"Server returned {len(resp.text):,} bytes for "
+                                f"{param}=999999. No pagination limit enforced."
+                            ),
+                            description=(
+                                f"The parameter '{param}' accepts unbounded values. "
+                                f"An attacker can request {param}=999999 to exhaust "
+                                f"server memory and bandwidth."
+                            ),
+                            impact=(
+                                "Memory exhaustion from loading unbounded result sets, "
+                                "potential OOM crash, or bandwidth exhaustion."
+                            ),
+                            recommendation=(
+                                "1. Enforce maximum page size / batch size.\n"
+                                "2. Reject requests exceeding reasonable limits.\n"
+                                "3. Implement server-side pagination with defaults."
+                            ),
+                            confidence="high",
+                        )
+                    )
                     return
 
                 # Check for extremely slow response (expensive query)
                 if resp.elapsed and resp.elapsed.total_seconds() > 20:
-                    self._add_finding(Vulnerability(
-                        name=f"DoS: Expensive query via '{param}' parameter",
+                    self._add_finding(
+                        Vulnerability(
+                            name=f"DoS: Expensive query via '{param}' parameter",
+                            category="DoS",
+                            severity=Severity.HIGH,
+                            url=url,
+                            method="GET",
+                            parameter=param,
+                            payload=f"{param}=999999",
+                            evidence=(
+                                f"Query with {param}=999999 took "
+                                f"{resp.elapsed.total_seconds():.1f}s. "
+                                f"Expensive operation without time bounds."
+                            ),
+                            description=(
+                                f"The parameter '{param}' triggers expensive "
+                                f"operations without time bounds."
+                            ),
+                            impact="CPU exhaustion, request queue buildup.",
+                            recommendation=(
+                                "1. Enforce maximum page size.\n"
+                                "2. Add query timeout limits.\n"
+                                "3. Implement rate limiting on expensive endpoints."
+                            ),
+                            confidence="high",
+                        )
+                    )
+                    return
+
+            except httpx.TimeoutException:
+                self._add_finding(
+                    Vulnerability(
+                        name=f"DoS: Expensive query via '{param}' caused timeout",
                         category="DoS",
                         severity=Severity.HIGH,
                         url=url,
                         method="GET",
                         parameter=param,
                         payload=f"{param}=999999",
-                        evidence=(
-                            f"Query with {param}=999999 took "
-                            f"{resp.elapsed.total_seconds():.1f}s. "
-                            f"Expensive operation without time bounds."
-                        ),
+                        evidence=f"Timeout with {param}=999999",
                         description=(
-                            f"The parameter '{param}' triggers expensive "
-                            f"operations without time bounds."
+                            f"Parameter '{param}' triggered an expensive query "
+                            f"that caused a timeout."
                         ),
                         impact="CPU exhaustion, request queue buildup.",
-                        recommendation=(
-                            "1. Enforce maximum page size.\n"
-                            "2. Add query timeout limits.\n"
-                            "3. Implement rate limiting on expensive endpoints."
-                        ),
+                        recommendation="Enforce maximum values and query timeouts.",
                         confidence="high",
-                    ))
-                    return
-
-            except httpx.TimeoutException:
-                self._add_finding(Vulnerability(
-                    name=f"DoS: Expensive query via '{param}' caused timeout",
-                    category="DoS",
-                    severity=Severity.HIGH,
-                    url=url,
-                    method="GET",
-                    parameter=param,
-                    payload=f"{param}=999999",
-                    evidence=f"Timeout with {param}=999999",
-                    description=(
-                        f"Parameter '{param}' triggered an expensive query "
-                        f"that caused a timeout."
-                    ),
-                    impact="CPU exhaustion, request queue buildup.",
-                    recommendation="Enforce maximum values and query timeouts.",
-                    confidence="high",
-                ))
+                    )
+                )
                 return
 
     async def _test_rapid_requests(
@@ -416,8 +458,13 @@ class DoSScanner(BaseScanner):
         client: httpx.AsyncClient,
         url: str,
     ) -> None:
-        """Test for rate limiting (or lack thereof)."""
-        # Send rapid requests to check for rate limiting
+        """Test for actual resource exhaustion under rapid load.
+
+        NOTE: "the server did not return 429" is NOT a DoS vulnerability —
+        missing rate limiting is reported by the dedicated ratelimit scanner.
+        A DoS finding here requires positive evidence of the server failing
+        or substantially degrading under load.
+        """
         results = []
         request_count = 10
         for i in range(request_count):
@@ -426,52 +473,67 @@ class DoSScanner(BaseScanner):
                 resp = await self._request(client, "GET", url)
                 elapsed = time.time() - start
                 if resp:
-                    results.append({
-                        "status": resp.status_code,
-                        "time": elapsed,
-                        "blocked": resp.status_code in (429, 503),
-                    })
+                    results.append(
+                        {
+                            "status": resp.status_code,
+                            "time": elapsed,
+                        }
+                    )
             except Exception:
-                results.append({"status": 0, "time": 0, "blocked": True})
+                results.append({"status": 0, "time": 0})
 
-        # Check if any request was rate-limited
-        blocked = sum(1 for r in results if r["blocked"])
-        avg_time = sum(r["time"] for r in results) / len(results) if results else 0
+        if not results:
+            return
 
-        if blocked == 0 and len(results) == request_count:
-            # No rate limiting detected
-            self._add_finding(Vulnerability(
-                name=f"DoS: Missing rate limiting ({request_count} rapid requests accepted)",
-                category="DoS",
-                severity=Severity.HIGH,
-                url=url,
-                method="GET",
-                parameter="rate_limit",
-                payload=f"{request_count} rapid GET requests",
-                evidence=(
-                    f"All {request_count} rapid requests succeeded (none returned "
-                    f"429/503). Average response time: {avg_time:.1f}s. "
-                    f"No rate limiting detected."
-                ),
-                description=(
-                    f"The endpoint accepted {request_count} rapid requests "
-                    f"without any rate limiting. An attacker can flood this "
-                    f"endpoint with requests to exhaust server resources."
-                ),
-                impact=(
-                    "Server resource exhaustion, service degradation, "
-                    "potential complete outage under attack."
-                ),
-                recommendation=(
-                    "1. Implement rate limiting (per IP and per user).\n"
-                    "2. Use a WAF or CDN for DDoS protection.\n"
-                    "3. Implement connection limits at reverse proxy.\n"
-                    "4. Add request queuing with backpressure."
-                ),
-                confidence="high",
-            ))
+        # A healthy server answers 10 plain GETs without server-side errors.
+        failures = sum(1 for r in results if r["status"] == 0 or r["status"] >= 500)
+        times = [r["time"] for r in results if r["time"] > 0]
+        avg_time = sum(times) / len(times) if times else 0
+
+        # Report only on concrete failure/degradation evidence.
+        degraded = False
+        if len(times) >= 4:
+            half = len(times) // 2
+            first = sum(times[:half]) / max(1, half)
+            second = sum(times[half:]) / max(1, len(times) - half)
+            degraded = second > max(3.0, first * 5)
+
+        if failures >= 2 or degraded:
+            self._add_finding(
+                Vulnerability(
+                    name="DoS: Server degrades under rapid load",
+                    category="DoS",
+                    severity=Severity.LOW,
+                    url=url,
+                    method="GET",
+                    parameter="rate_limit",
+                    payload=f"{request_count} rapid GET requests",
+                    evidence=(
+                        f"{failures}/{request_count} requests failed (5xx/timeout) "
+                        f"under rapid load. Average response time: {avg_time:.1f}s."
+                    ),
+                    description=(
+                        f"The endpoint showed errors or severe latency growth when "
+                        f"sent {request_count} rapid requests."
+                    ),
+                    impact="Possible service degradation under sustained load.",
+                    recommendation=(
+                        "1. Implement rate limiting (per IP and per user).\n"
+                        "2. Use a WAF or CDN for DDoS protection.\n"
+                        "3. Implement connection limits at reverse proxy."
+                    ),
+                    confidence="low",
+                )
+            )
 
     async def scan(self) -> list[Vulnerability]:
+        if not self._attack_mode:
+            logger.info(
+                f"[{self.name}] Skipped — resource-exhaustion tests require "
+                "scan_mode='attack' with explicit authorization"
+            )
+            return []
+
         logger.info(f"[{self.name}] Starting DoS / resource exhaustion scan...")
 
         async with self._build_client(timeout=60.0) as client:

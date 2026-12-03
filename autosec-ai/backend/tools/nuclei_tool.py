@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import json
 
-from loguru import logger
 
 from backend.tools.tool_runner import ToolRunner, ToolResult
 
@@ -38,18 +37,26 @@ class NucleiTool:
         """
         cmd = [
             "nuclei",
-            "-u", target_url,
-            "-severity", "info,low,medium,high,critical",
-            "-type", "http",
+            "-u",
+            target_url,
+            "-severity",
+            "info,low,medium,high",
+            "-type",
+            "http",
             # Exclude dangerous template categories
-            "-exclude-tags", "dos,fuzz,intrusive,exploit",
-            "-rl", "20",           # Rate limit: 20 requests/second
-            "-c", "5",             # 5 concurrent templates
-            "-timeout", "10",      # Per-request timeout
-            "-retries", "1",
-            "-no-interactsh",      # No OOB callback server
-            "-silent",             # Minimal output
-            "-jsonl",              # JSON lines output for parsing
+            "-exclude-tags",
+            "dos,fuzz,intrusive,exploit",
+            "-rl",
+            "20",  # Rate limit: 20 requests/second
+            "-c",
+            "5",  # 5 concurrent templates
+            "-timeout",
+            "10",  # Per-request timeout
+            "-retries",
+            "1",
+            "-no-interactsh",  # No OOB callback server
+            "-silent",  # Minimal output
+            "-jsonl",  # JSON lines output for parsing
             "-no-color",
         ]
 
@@ -67,18 +74,20 @@ class NucleiTool:
                 continue
             try:
                 data = json.loads(line)
-                findings.append({
-                    "template_id": data.get("template-id", ""),
-                    "name": data.get("info", {}).get("name", "Unknown"),
-                    "severity": data.get("info", {}).get("severity", "info"),
-                    "description": data.get("info", {}).get("description", ""),
-                    "url": data.get("matched-at", data.get("host", "")),
-                    "matcher_name": data.get("matcher-name", ""),
-                    "extracted_results": data.get("extracted-results", []),
-                    "curl_command": data.get("curl-command", ""),
-                    "tags": data.get("info", {}).get("tags", []),
-                    "reference": data.get("info", {}).get("reference", []),
-                })
+                findings.append(
+                    {
+                        "template_id": data.get("template-id", ""),
+                        "name": data.get("info", {}).get("name", "Unknown"),
+                        "severity": data.get("info", {}).get("severity", "info"),
+                        "description": data.get("info", {}).get("description", ""),
+                        "url": data.get("matched-at", data.get("host", "")),
+                        "matcher_name": data.get("matcher-name", ""),
+                        "extracted_results": data.get("extracted-results", []),
+                        "curl_command": data.get("curl-command", ""),
+                        "tags": data.get("info", {}).get("tags", []),
+                        "reference": data.get("info", {}).get("reference", []),
+                    }
+                )
             except json.JSONDecodeError:
                 # Non-JSON line (progress output) — skip
                 continue

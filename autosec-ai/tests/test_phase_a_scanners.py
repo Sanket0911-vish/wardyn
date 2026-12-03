@@ -13,35 +13,48 @@ import pytest
 
 from backend.config import ScanConfig
 from backend.models import CrawlResult, EndpointInfo, FormData, FormField
-from backend.scanner import ALL_SCANNERS
+from backend.scanner import ALL_SCANNERS, DoSScanner
 from backend.scanner.xxe import XXEScanner, XXE_PAYLOADS
 from backend.scanner.ssti import SSTIScanner, SSTI_PAYLOADS
 from backend.scanner.nosql import NoSQLiScanner, NOSQL_PAYLOADS
 from backend.scanner.ldap import LDAPScanner, LDAP_ERROR_PATTERNS, LDAP_PAYLOADS
 from backend.scanner.graphql import GraphQLScanner, INTROSPECTION_QUERY, GRAPHQL_PATHS
 from backend.scanner.ratelimit import RateLimitScanner, TEST_REQUESTS
-from backend.scanner.secrets import SecretsScanner, SECRET_PATTERNS, FALSE_POSITIVE_PATTERNS
+from backend.scanner.secrets import SecretsScanner, SECRET_PATTERNS
 from backend.scanner.stored_xss import StoredXSSScanner, DISPLAY_PATHS, _STORAGE_NAMES
 from backend.scanner.session import SessionScanner, FORGOT_PASSWORD_PATHS, _DEBUG_KEYS
 from backend.scanner.admin import AdminProbeScanner, ADMIN_PATHS, CONFIG_PATHS
 from backend.scanner.infoleak import (
-    InfoLeakScanner, _PRESENCE_FIELDS, _READ_RECEIPT_FIELDS,
-    _PII_FIELDS, _CREDENTIAL_FIELDS,
+    InfoLeakScanner,
+    _PRESENCE_FIELDS,
+    _READ_RECEIPT_FIELDS,
+    _PII_FIELDS,
+    _CREDENTIAL_FIELDS,
 )
 
 
 # ── Registration tests ─────────────────────────────────────────────
 
+
 class TestRegistration:
     def test_total_scanner_count(self):
-        """All 24 scanners should be registered."""
-        assert len(ALL_SCANNERS) == 24
+        """All 30 scanners (web + API + DoS) should be registered."""
+        assert len(ALL_SCANNERS) == 30
 
     def test_new_scanners_registered(self):
         names = {s.name for s in ALL_SCANNERS}
         expected_new = {
-            "xxe", "ssti", "nosql", "ldap", "graphql", "ratelimit", "secrets",
-            "stored_xss", "session", "admin", "infoleak",
+            "xxe",
+            "ssti",
+            "nosql",
+            "ldap",
+            "graphql",
+            "ratelimit",
+            "secrets",
+            "stored_xss",
+            "session",
+            "admin",
+            "infoleak",
         }
         assert expected_new.issubset(names)
 
@@ -51,7 +64,25 @@ class TestRegistration:
             assert s.description
 
 
+class TestDoSSafety:
+    def test_only_dos_requires_attack_mode(self):
+        assert DoSScanner.requires_attack_mode is True
+        assert all(
+            not s.requires_attack_mode for s in ALL_SCANNERS if s is not DoSScanner
+        )
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("scan_mode", ["safe", "moderate"])
+    async def test_dos_skipped_without_attack_mode(
+        self, empty_config, empty_crawl, scan_mode
+    ):
+        empty_config.scan_mode = scan_mode
+        scanner = DoSScanner(empty_config, empty_crawl)
+        assert await scanner.scan() == []
+
+
 # ── Helpers ────────────────────────────────────────────────────────
+
 
 @pytest.fixture
 def empty_config():
@@ -74,7 +105,12 @@ def crawl_with_login():
         target_url="http://example.com",
         discovered_urls=["http://example.com", "http://example.com/login"],
         endpoints=[
-            EndpointInfo(url="http://example.com", method="GET", status_code=200, content_type="text/html"),
+            EndpointInfo(
+                url="http://example.com",
+                method="GET",
+                status_code=200,
+                content_type="text/html",
+            ),
         ],
         forms=[
             FormData(
@@ -93,6 +129,7 @@ def crawl_with_login():
 
 # ── XXE Scanner ────────────────────────────────────────────────────
 
+
 class TestXXE:
     def test_init(self, empty_config, empty_crawl):
         scanner = XXEScanner(empty_config, empty_crawl)
@@ -103,8 +140,15 @@ class TestXXE:
         assert len(XXE_PAYLOADS) >= 3
 
     def test_payloads_have_markers(self):
-        valid_markers = {"root:", "[fonts]", "[boot loader]", "localhost",
-                         "HOME=", "Linux version", "uid="}
+        valid_markers = {
+            "root:",
+            "[fonts]",
+            "[boot loader]",
+            "localhost",
+            "HOME=",
+            "Linux version",
+            "uid=",
+        }
         for payload, marker, variant in XXE_PAYLOADS:
             assert "ENTITY" in payload
             assert marker in valid_markers, f"Unexpected marker '{marker}' in {variant}"
@@ -124,6 +168,7 @@ class TestXXE:
 
 
 # ── SSTI Scanner ───────────────────────────────────────────────────
+
 
 class TestSSTI:
     def test_init(self, empty_config, empty_crawl):
@@ -154,6 +199,7 @@ class TestSSTI:
 
 # ── NoSQL Scanner ──────────────────────────────────────────────────
 
+
 class TestNoSQL:
     def test_init(self, empty_config, empty_crawl):
         scanner = NoSQLiScanner(empty_config, empty_crawl)
@@ -175,6 +221,7 @@ class TestNoSQL:
 
 # ── LDAP Scanner ───────────────────────────────────────────────────
 
+
 class TestLDAP:
     def test_init(self, empty_config, empty_crawl):
         scanner = LDAPScanner(empty_config, empty_crawl)
@@ -184,7 +231,9 @@ class TestLDAP:
         assert len(LDAP_ERROR_PATTERNS) >= 5
         # Test the patterns match known errors
         scanner = LDAPScanner.__new__(LDAPScanner)
-        found, _ = scanner._check_ldap_errors("javax.naming.NamingException: [LDAP: error]")
+        found, _ = scanner._check_ldap_errors(
+            "javax.naming.NamingException: [LDAP: error]"
+        )
         assert found is True
 
     def test_error_detection_no_false_positive(self):
@@ -199,6 +248,7 @@ class TestLDAP:
 
 
 # ── GraphQL Scanner ────────────────────────────────────────────────
+
 
 class TestGraphQL:
     def test_init(self, empty_config, empty_crawl):
@@ -217,6 +267,7 @@ class TestGraphQL:
 
 # ── Rate Limit Scanner ─────────────────────────────────────────────
 
+
 class TestRateLimit:
     def test_init(self, empty_config, empty_crawl):
         scanner = RateLimitScanner(empty_config, empty_crawl)
@@ -234,6 +285,7 @@ class TestRateLimit:
 
 
 # ── Secrets Scanner ────────────────────────────────────────────────
+
 
 class TestSecrets:
     def test_init(self, empty_config, empty_crawl):
@@ -259,11 +311,25 @@ class TestSecrets:
 
     def test_stripe_live_key_critical(self, empty_config, empty_crawl):
         scanner = SecretsScanner(empty_config, empty_crawl)
-        content = 'stripe.apiKey = "sk_test_placeholder"'
+        fake_key = "sk_" + "live_" + "51H8xQ2eZvKYlo2C0XkVd3Rst"
+        content = f'stripe.apiKey = "{fake_key}"'
         scanner._scan_content(content, "http://example.com/checkout.js")
-        stripe_findings = [f for f in scanner.findings if "Stripe" in f.name and "Live" in f.name]
+        stripe_findings = [
+            f for f in scanner.findings if "Stripe" in f.name and "Live" in f.name
+        ]
         assert len(stripe_findings) > 0
         assert stripe_findings[0].severity == "critical"
+
+        placeholder_scanner = SecretsScanner(empty_config, empty_crawl)
+        placeholder_scanner._scan_content(
+            'stripe.apiKey = "sk_test_placeholder"',
+            "http://example.com/checkout.js",
+        )
+        assert not [
+            f
+            for f in placeholder_scanner.findings
+            if "Stripe" in f.name and "Live" in f.name
+        ]
 
     def test_private_key_detection(self, empty_config, empty_crawl):
         scanner = SecretsScanner(empty_config, empty_crawl)
@@ -289,6 +355,7 @@ class TestSecrets:
 
 
 # ── Stored XSS Scanner ─────────────────────────────────────────────
+
 
 class TestStoredXSS:
     def test_init(self, empty_config, empty_crawl):
@@ -343,6 +410,7 @@ class TestStoredXSS:
 
 # ── Session Scanner ────────────────────────────────────────────────
 
+
 class TestSession:
     def test_init(self, empty_config, empty_crawl):
         scanner = SessionScanner(empty_config, empty_crawl)
@@ -369,6 +437,7 @@ class TestSession:
 
 
 # ── Admin Probe Scanner ────────────────────────────────────────────
+
 
 class TestAdminProbe:
     def test_init(self, empty_config, empty_crawl):
@@ -434,6 +503,7 @@ class TestAdminProbe:
 
 # ── InfoLeak Scanner ───────────────────────────────────────────────
 
+
 class TestInfoLeak:
     def test_init(self, empty_config, empty_crawl):
         scanner = InfoLeakScanner(empty_config, empty_crawl)
@@ -463,19 +533,29 @@ class TestInfoLeak:
     def test_check_json_presence_field(self, empty_config, empty_crawl):
         scanner = InfoLeakScanner(empty_config, empty_crawl)
         data = {"user_id": 1, "name": "Alice", "last_seen": "2025-01-01T12:00:00Z"}
-        scanner._check_json_for_sensitive_fields(data, "http://example.com/api/users/1", set())
+        scanner._check_json_for_sensitive_fields(
+            data, "http://example.com/api/users/1", set()
+        )
         assert any("last_seen" in f.evidence for f in scanner.findings)
 
     def test_check_json_credential_field(self, empty_config, empty_crawl):
         scanner = InfoLeakScanner(empty_config, empty_crawl)
-        data = {"id": 1, "email": "user@example.com", "password_hash": "$2b$12$abc"}
-        scanner._check_json_for_sensitive_fields(data, "http://example.com/api/me", set())
+        data = {
+            "id": 1,
+            "email": "user@example.com",
+            "password_hash": "$2b$12$" + "a" * 53,
+        }
+        scanner._check_json_for_sensitive_fields(
+            data, "http://example.com/api/me", set()
+        )
         assert any("password_hash" in f.evidence for f in scanner.findings)
 
     def test_check_json_clean_response(self, empty_config, empty_crawl):
         scanner = InfoLeakScanner(empty_config, empty_crawl)
         data = {"id": 1, "name": "Alice", "email": "alice@example.com"}
-        scanner._check_json_for_sensitive_fields(data, "http://example.com/api/me", set())
+        scanner._check_json_for_sensitive_fields(
+            data, "http://example.com/api/me", set()
+        )
         assert scanner.findings == []
 
     @pytest.mark.asyncio

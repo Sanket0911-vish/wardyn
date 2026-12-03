@@ -14,7 +14,6 @@ Used to improve AI analysis and tailor scanner recommendations.
 
 from __future__ import annotations
 
-import re
 
 from loguru import logger
 
@@ -150,7 +149,9 @@ class TechFingerprinter:
                 if field.name == "csrfmiddlewaretoken":
                     self._add_tech("Django", "framework", "form:csrfmiddlewaretoken")
                 elif field.name == "authenticity_token":
-                    self._add_tech("Ruby on Rails", "framework", "form:authenticity_token")
+                    self._add_tech(
+                        "Ruby on Rails", "framework", "form:authenticity_token"
+                    )
                 elif field.name == "_token":
                     self._add_tech("Laravel", "framework", "form:_token")
 

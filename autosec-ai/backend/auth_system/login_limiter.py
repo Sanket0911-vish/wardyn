@@ -16,9 +16,9 @@ from collections import defaultdict
 from loguru import logger
 
 
-MAX_ATTEMPTS = 5          # Failures before lockout
-LOCKOUT_SECONDS = 900     # 15 minutes
-ATTEMPT_WINDOW = 600      # 10 minute tracking window
+MAX_ATTEMPTS = 5  # Failures before lockout
+LOCKOUT_SECONDS = 900  # 15 minutes
+ATTEMPT_WINDOW = 600  # 10 minute tracking window
 
 
 class LoginLimiter:

@@ -54,36 +54,58 @@ FORGOT_PASSWORD_PATHS = [
 
 # JSON keys that must never appear in an HTTP response body
 _DEBUG_KEYS = {
-    "token", "reset_token", "dev_token", "debug_token",
-    "reset_url", "dev_reset_url", "reset_link", "confirm_url",
-    "verification_code", "otp", "code", "secret", "hash",
+    "token",
+    "reset_token",
+    "dev_token",
+    "debug_token",
+    "reset_url",
+    "dev_reset_url",
+    "reset_link",
+    "confirm_url",
+    "verification_code",
+    "otp",
+    "code",
+    "secret",
+    "hash",
 }
 
 # Login endpoints to probe for the revocation test
 _LOGIN_PATHS = [
-    "/login", "/auth/login", "/api/login", "/api/auth/login",
-    "/signin", "/sign-in", "/session", "/sessions",
+    "/login",
+    "/auth/login",
+    "/api/login",
+    "/api/auth/login",
+    "/signin",
+    "/sign-in",
+    "/session",
+    "/sessions",
 ]
 
 # Protected endpoints to probe after logout
 _PROTECTED_PATHS = [
-    "/api/me", "/api/user", "/api/profile",
-    "/auth/me", "/me", "/profile",
-    "/scans", "/api/scans",
-    "/dashboard", "/api/dashboard",
+    "/api/me",
+    "/api/user",
+    "/api/profile",
+    "/auth/me",
+    "/me",
+    "/profile",
+    "/scans",
+    "/api/scans",
+    "/dashboard",
+    "/api/dashboard",
 ]
 
 # Throwaway credentials used only for the revocation probe
 _TEST_CREDENTIALS = [
-    {"email": "test@example.com",       "password": "password"},
-    {"email": "testuser@example.com",   "password": "Test@123"},
-    {"email": "demo@example.com",       "password": "demo"},
-    {"email": "admin@example.com",      "password": "admin"},
+    {"email": "test@example.com", "password": "password"},
+    {"email": "testuser@example.com", "password": "Test@123"},
+    {"email": "demo@example.com", "password": "demo"},
+    {"email": "admin@example.com", "password": "admin"},
 ]
 
 # Timing difference threshold (seconds) to flag enumeration
-_TIMING_THRESHOLD = 0.15   # 150 ms
-_TIMING_SAMPLES   = 3      # requests per email to average
+_TIMING_THRESHOLD = 0.15  # 150 ms
+_TIMING_SAMPLES = 3  # requests per email to average
 
 
 class SessionScanner(BaseScanner):
@@ -125,17 +147,13 @@ class SessionScanner(BaseScanner):
 
     # ── Test 1: Debug/reset token in HTTP response ────────────────
 
-    async def _test_debug_tokens_in_response(
-        self, client: httpx.AsyncClient
-    ) -> None:
+    async def _test_debug_tokens_in_response(self, client: httpx.AsyncClient) -> None:
         """Check whether forgot-password endpoints return tokens in the response."""
         probe_email = "wardyn_probe_ghost@wardyn.invalid"
 
         for path in FORGOT_PASSWORD_PATHS:
             url = urljoin(self._base_url() + "/", path.lstrip("/"))
-            resp = await self._probe_post(
-                client, url, {"email": probe_email}
-            )
+            resp = await self._probe_post(client, url, {"email": probe_email})
             if resp is None:
                 continue
 
@@ -148,54 +166,53 @@ class SessionScanner(BaseScanner):
                 continue
 
             leaked_keys = [
-                k for k in body
+                k
+                for k in body
                 if k.lower() in _DEBUG_KEYS and self._looks_like_token(body[k])
             ]
             if not leaked_keys:
                 continue
 
-            self._add_finding(Vulnerability(
-                name="Password Reset Token Exposed in HTTP Response",
-                category="Sensitive Data Exposure",
-                severity=Severity.CRITICAL,
-                url=url,
-                method="POST",
-                evidence=(
-                    f"Response JSON contains sensitive key(s): "
-                    f"{leaked_keys}  —  value(s): "
-                    + ", ".join(
-                        f"{k}={str(body[k])[:40]}" for k in leaked_keys
-                    )
-                ),
-                description=(
-                    f"The endpoint {url} returns a password-reset token or "
-                    f"link directly in the HTTP response body "
-                    f"({', '.join(leaked_keys)}). This is intended for "
-                    f"development convenience but makes account takeover "
-                    f"trivial: an attacker simply requests a reset for any "
-                    f"email and receives the token without email access."
-                ),
-                impact=(
-                    "Full account takeover of any user account without "
-                    "needing access to the victim's email inbox. "
-                    "Fully exploitable with a single unauthenticated request."
-                ),
-                recommendation=(
-                    "Remove all token/link fields from HTTP responses entirely. "
-                    "Write the reset URL to server logs only, and deliver it "
-                    "exclusively by email to the account owner. "
-                    "Gate any debug shortcut behind an internal-only flag that "
-                    "is NEVER enabled on internet-facing deployments."
-                ),
-                confidence="high",
-            ))
+            self._add_finding(
+                Vulnerability(
+                    name="Password Reset Token Exposed in HTTP Response",
+                    category="Sensitive Data Exposure",
+                    severity=Severity.CRITICAL,
+                    url=url,
+                    method="POST",
+                    evidence=(
+                        f"Response JSON contains sensitive key(s): "
+                        f"{leaked_keys}  —  value(s): "
+                        + ", ".join(f"{k}={str(body[k])[:40]}" for k in leaked_keys)
+                    ),
+                    description=(
+                        f"The endpoint {url} returns a password-reset token or "
+                        f"link directly in the HTTP response body "
+                        f"({', '.join(leaked_keys)}). This is intended for "
+                        f"development convenience but makes account takeover "
+                        f"trivial: an attacker simply requests a reset for any "
+                        f"email and receives the token without email access."
+                    ),
+                    impact=(
+                        "Full account takeover of any user account without "
+                        "needing access to the victim's email inbox. "
+                        "Fully exploitable with a single unauthenticated request."
+                    ),
+                    recommendation=(
+                        "Remove all token/link fields from HTTP responses entirely. "
+                        "Write the reset URL to server logs only, and deliver it "
+                        "exclusively by email to the account owner. "
+                        "Gate any debug shortcut behind an internal-only flag that "
+                        "is NEVER enabled on internet-facing deployments."
+                    ),
+                    confidence="high",
+                )
+            )
             return  # One finding of this class is enough
 
     # ── Test 2: Timing-based user enumeration ─────────────────────
 
-    async def _test_timing_enumeration(
-        self, client: httpx.AsyncClient
-    ) -> None:
+    async def _test_timing_enumeration(self, client: httpx.AsyncClient) -> None:
         """
         Detect whether response time differs between registered and
         non-registered email addresses on forgot-password endpoints.
@@ -222,7 +239,11 @@ class SessionScanner(BaseScanner):
 
             # Sample plausible addresses (common admin/root accounts)
             times_real: list[float] = []
-            for email in ("admin@example.com", "support@example.com", "info@example.com"):
+            for email in (
+                "admin@example.com",
+                "support@example.com",
+                "info@example.com",
+            ):
                 t0 = time.monotonic()
                 resp = await self._probe_post(client, url, {"email": email})
                 if resp is not None:
@@ -233,7 +254,7 @@ class SessionScanner(BaseScanner):
                 continue
 
             avg_ghost = sum(times_ghost) / len(times_ghost)
-            avg_real  = sum(times_real)  / len(times_real)
+            avg_real = sum(times_real) / len(times_real)
             diff = abs(avg_real - avg_ghost)
 
             if diff < _TIMING_THRESHOLD:
@@ -244,46 +265,46 @@ class SessionScanner(BaseScanner):
                 if avg_real > avg_ghost
                 else "requests for non-existent emails were slower"
             )
-            self._add_finding(Vulnerability(
-                name="User Enumeration via Response Timing (Forgot Password)",
-                category="Broken Authentication",
-                severity=Severity.MEDIUM,
-                url=url,
-                method="POST",
-                evidence=(
-                    f"Non-existent email avg: {avg_ghost*1000:.0f} ms | "
-                    f"Likely-real email avg: {avg_real*1000:.0f} ms | "
-                    f"Delta: {diff*1000:.0f} ms — {slower}"
-                ),
-                description=(
-                    f"The forgot-password endpoint at {url} has a measurable "
-                    f"timing difference of {diff*1000:.0f} ms between "
-                    f"registered and non-registered email addresses. "
-                    f"An attacker can silently enumerate valid accounts "
-                    f"without triggering any authentication failure counter."
-                ),
-                impact=(
-                    "Attackers can confirm which email addresses are registered "
-                    "without any login attempt, enabling targeted phishing, "
-                    "credential stuffing, and brute-force attacks against "
-                    "confirmed accounts."
-                ),
-                recommendation=(
-                    "Enforce a constant minimum response time (e.g., 300 ms) "
-                    "for all exit paths of the endpoint regardless of whether "
-                    "the email is registered. Use a timing pad: measure elapsed "
-                    "time and sleep for max(0, min_delay - elapsed) before "
-                    "returning. Ensure the same DB operations run on every path."
-                ),
-                confidence="high",
-            ))
+            self._add_finding(
+                Vulnerability(
+                    name="User Enumeration via Response Timing (Forgot Password)",
+                    category="Broken Authentication",
+                    severity=Severity.MEDIUM,
+                    url=url,
+                    method="POST",
+                    evidence=(
+                        f"Non-existent email avg: {avg_ghost*1000:.0f} ms | "
+                        f"Likely-real email avg: {avg_real*1000:.0f} ms | "
+                        f"Delta: {diff*1000:.0f} ms — {slower}"
+                    ),
+                    description=(
+                        f"The forgot-password endpoint at {url} has a measurable "
+                        f"timing difference of {diff*1000:.0f} ms between "
+                        f"registered and non-registered email addresses. "
+                        f"An attacker can silently enumerate valid accounts "
+                        f"without triggering any authentication failure counter."
+                    ),
+                    impact=(
+                        "Attackers can confirm which email addresses are registered "
+                        "without any login attempt, enabling targeted phishing, "
+                        "credential stuffing, and brute-force attacks against "
+                        "confirmed accounts."
+                    ),
+                    recommendation=(
+                        "Enforce a constant minimum response time (e.g., 300 ms) "
+                        "for all exit paths of the endpoint regardless of whether "
+                        "the email is registered. Use a timing pad: measure elapsed "
+                        "time and sleep for max(0, min_delay - elapsed) before "
+                        "returning. Ensure the same DB operations run on every path."
+                    ),
+                    confidence="high",
+                )
+            )
             return  # One finding per endpoint class
 
     # ── Test 3: Logout token revocation ──────────────────────────
 
-    async def _test_logout_revocation(
-        self, client: httpx.AsyncClient
-    ) -> None:
+    async def _test_logout_revocation(self, client: httpx.AsyncClient) -> None:
         """
         Verify tokens are invalidated server-side on logout.
         Requires being able to log in; skipped gracefully if no
@@ -300,15 +321,15 @@ class SessionScanner(BaseScanner):
                 login_url = url
                 break
         if not login_url:
-            logger.debug(f"[{self.name}] No login endpoint found — skipping revocation test")
+            logger.debug(
+                f"[{self.name}] No login endpoint found — skipping revocation test"
+            )
             return
 
         # Attempt login with throwaway test credentials
         token: str | None = None
         for creds in _TEST_CREDENTIALS:
-            resp = await self._request(
-                client, "POST", login_url, json=creds
-            )
+            resp = await self._request(client, "POST", login_url, json=creds)
             if resp is None or resp.status_code != 200:
                 continue
             try:
@@ -324,15 +345,15 @@ class SessionScanner(BaseScanner):
                 continue
 
         if not token:
-            logger.debug(
-                f"[{self.name}] No token obtained — skipping revocation test"
-            )
+            logger.debug(f"[{self.name}] No token obtained — skipping revocation test")
             return
 
         # Call logout with the token
         logout_url = urljoin(base + "/", "auth/logout")
         await self._request(
-            client, "POST", logout_url,
+            client,
+            "POST",
+            logout_url,
             headers={"Authorization": f"Bearer {token}"},
         )
         await asyncio.sleep(0.3)
@@ -341,42 +362,46 @@ class SessionScanner(BaseScanner):
         for path in _PROTECTED_PATHS:
             probe_url = urljoin(base + "/", path.lstrip("/"))
             resp = await self._request(
-                client, "GET", probe_url,
+                client,
+                "GET",
+                probe_url,
                 headers={"Authorization": f"Bearer {token}"},
             )
             if resp and resp.status_code == 200:
-                self._add_finding(Vulnerability(
-                    name="JWT Token Accepted After Logout (No Server-Side Revocation)",
-                    category="Broken Authentication",
-                    severity=Severity.HIGH,
-                    url=logout_url,
-                    method="POST",
-                    evidence=(
-                        f"Token still returns HTTP 200 on {probe_url} "
-                        f"after calling {logout_url}"
-                    ),
-                    description=(
-                        "After calling the logout endpoint, the JWT access "
-                        "token remains valid and accepted by the server. "
-                        "The application relies only on client-side cookie "
-                        "deletion — it does not maintain a server-side "
-                        "revocation list (JTI blacklist)."
-                    ),
-                    impact=(
-                        "A stolen token (via XSS, network interception, or "
-                        "log theft) remains exploitable until it expires "
-                        "naturally. The victim's logout does not protect them."
-                    ),
-                    recommendation=(
-                        "1. Maintain a JTI (JWT ID) blacklist in Redis or DB.\n"
-                        "2. Add the token's JTI to the blacklist on every logout.\n"
-                        "3. Validate the JTI against the blacklist on every "
-                        "authenticated request.\n"
-                        "4. Use short-lived access tokens (15–30 min) to limit "
-                        "the exploitation window if revocation is not feasible."
-                    ),
-                    confidence="high",
-                ))
+                self._add_finding(
+                    Vulnerability(
+                        name="JWT Token Accepted After Logout (No Server-Side Revocation)",
+                        category="Broken Authentication",
+                        severity=Severity.HIGH,
+                        url=logout_url,
+                        method="POST",
+                        evidence=(
+                            f"Token still returns HTTP 200 on {probe_url} "
+                            f"after calling {logout_url}"
+                        ),
+                        description=(
+                            "After calling the logout endpoint, the JWT access "
+                            "token remains valid and accepted by the server. "
+                            "The application relies only on client-side cookie "
+                            "deletion — it does not maintain a server-side "
+                            "revocation list (JTI blacklist)."
+                        ),
+                        impact=(
+                            "A stolen token (via XSS, network interception, or "
+                            "log theft) remains exploitable until it expires "
+                            "naturally. The victim's logout does not protect them."
+                        ),
+                        recommendation=(
+                            "1. Maintain a JTI (JWT ID) blacklist in Redis or DB.\n"
+                            "2. Add the token's JTI to the blacklist on every logout.\n"
+                            "3. Validate the JTI against the blacklist on every "
+                            "authenticated request.\n"
+                            "4. Use short-lived access tokens (15–30 min) to limit "
+                            "the exploitation window if revocation is not feasible."
+                        ),
+                        confidence="high",
+                    )
+                )
                 return
 
     # ── Main scan ─────────────────────────────────────────────────
@@ -396,8 +421,6 @@ class SessionScanner(BaseScanner):
             if self._mode_allows("inject_payloads"):
                 await self._test_logout_revocation(client)
 
-        logger.info(
-            f"[{self.name}] Complete — {len(self.findings)} findings"
-        )
+        logger.info(f"[{self.name}] Complete — {len(self.findings)} findings")
         self._log_scan_summary()
         return self.findings

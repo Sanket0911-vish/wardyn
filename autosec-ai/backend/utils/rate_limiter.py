@@ -54,9 +54,7 @@ class RateLimiter:
         """How many requests remain in the current window."""
         now = time.time()
         window_start = now - self.window_seconds
-        recent = [
-            t for t in self._requests.get(client_ip, []) if t > window_start
-        ]
+        recent = [t for t in self._requests.get(client_ip, []) if t > window_start]
         return max(0, self.max_requests - len(recent))
 
 

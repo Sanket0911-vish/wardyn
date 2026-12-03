@@ -6,7 +6,6 @@ from backend.tools.nmap_tool import NmapTool
 from backend.tools.nuclei_tool import NucleiTool
 from backend.tools.curl_tool import CurlProbe
 from backend.tools.attack_surface import AttackSurfaceAnalyzer, EXPLOITATION_PLAYBOOK
-from backend.config import ScanConfig
 from backend.models import (
     CrawlResult,
     EndpointInfo,
@@ -17,6 +16,7 @@ from backend.models import (
 
 
 # ── ToolRunner tests ────────────────────────────────────────────
+
 
 def test_tool_result_defaults():
     r = ToolResult(tool="test", command="echo hello")
@@ -54,13 +54,12 @@ async def test_tool_runner_timeout():
 @pytest.mark.asyncio
 async def test_tool_runner_blocked_binary():
     """Non-allowlisted binaries are rejected before execution."""
-    result = await ToolRunner.run(
-        ["nonexistent_binary_xyz"], "test-missing", timeout=5
-    )
+    result = await ToolRunner.run(["nonexistent_binary_xyz"], "test-missing", timeout=5)
     assert "not in the allowed list" in result.error
 
 
 # ── Nmap parser tests ───────────────────────────────────────────
+
 
 def test_nmap_parse_open_ports():
     sample = """
@@ -97,6 +96,7 @@ def test_nmap_parse_scripts():
 
 # ── Nuclei parser tests ────────────────────────────────────────
 
+
 def test_nuclei_parse_findings():
     sample = '{"template-id":"tech-detect","info":{"name":"Nginx Detected","severity":"info","description":"Nginx web server detected","tags":["tech"],"reference":[]},"matched-at":"https://example.com","matcher-name":"nginx"}\n'
     findings = NucleiTool.parse_findings(sample)
@@ -113,6 +113,7 @@ def test_nuclei_parse_empty():
 
 # ── Curl tool tests ────────────────────────────────────────────
 
+
 def test_curl_parse_headers():
     sample = """HTTP/1.1 200 OK
 Server: nginx/1.18
@@ -127,6 +128,7 @@ X-Frame-Options: DENY
 
 
 # ── Attack Surface Analyzer tests ──────────────────────────────
+
 
 @pytest.fixture
 def rich_crawl():
@@ -220,7 +222,10 @@ def test_enrich_vulnerability_xss(rich_crawl):
 
     enriched = analyzer.enrich_vulnerability(vuln)
     assert "ATTACKER PERSPECTIVE" in enriched.description
-    assert "phishing" in enriched.description.lower() or "session" in enriched.description.lower()
+    assert (
+        "phishing" in enriched.description.lower()
+        or "session" in enriched.description.lower()
+    )
 
 
 def test_enrich_vulnerability_sqli(rich_crawl):
@@ -256,9 +261,17 @@ def test_enrich_vulnerability_unknown_category(rich_crawl):
 
 def test_exploitation_playbook_coverage():
     """Verify we have playbooks for all major categories."""
-    expected = ["XSS", "SQLi", "CSRF", "Broken Access Control",
-                "Security Misconfiguration", "Sensitive Data Exposure",
-                "Command Injection", "SSRF", "Directory Traversal"]
+    expected = [
+        "XSS",
+        "SQLi",
+        "CSRF",
+        "Broken Access Control",
+        "Security Misconfiguration",
+        "Sensitive Data Exposure",
+        "Command Injection",
+        "SSRF",
+        "Directory Traversal",
+    ]
     for cat in expected:
         assert cat in EXPLOITATION_PLAYBOOK, f"Missing playbook for {cat}"
         pb = EXPLOITATION_PLAYBOOK[cat]

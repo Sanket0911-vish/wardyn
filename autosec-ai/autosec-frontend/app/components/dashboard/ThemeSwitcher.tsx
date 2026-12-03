@@ -1,4 +1,4 @@
-'use client';
+"use client";
 
 import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -72,7 +72,10 @@ export function ThemeSwitcher() {
                 return (
                   <button
                     key={opt.value}
-                    onClick={() => { setTheme(opt.value); setOpen(false); }}
+                    onClick={() => {
+                      setTheme(opt.value);
+                      setOpen(false);
+                    }}
                     className="flex items-center gap-2.5 w-full px-3 py-2 rounded-lg text-left transition-colors"
                     style={{
                       background: active ? "var(--primary-subtle)" : "transparent",
@@ -88,7 +91,10 @@ export function ThemeSwitcher() {
                     <OptIcon className="w-3.5 h-3.5 shrink-0" />
                     <span className="text-[12px] font-medium">{opt.label}</span>
                     {active && (
-                      <div className="ml-auto w-1.5 h-1.5 rounded-full" style={{ background: "var(--primary)" }} />
+                      <div
+                        className="ml-auto w-1.5 h-1.5 rounded-full"
+                        style={{ background: "var(--primary)" }}
+                      />
                     )}
                   </button>
                 );

@@ -1,16 +1,14 @@
 """
-Wardyn - Scanner Sandbox Isolation
+Wardyn - Scan Execution Limits (best effort)
 
-Provides Docker-based isolation for scan execution:
-- Each scan runs in its own container
-- Network locked to target domain only
-- No host filesystem mounts
-- Resource limits (CPU, memory, connections)
-- Auto-destroy after scan completes
-- Credentials decrypted only inside the container
-
-For non-Docker deployments, falls back to process-level isolation
-with network namespace restrictions.
+This module is NOT a security boundary. Actual behavior:
+- Docker mode starts a short-lived container with read-only rootfs, dropped
+  capabilities and memory/CPU limits; the scan callable itself still runs in
+  the host process, not inside that container.
+- Network is not filtered or locked to the target domain in either mode.
+- Process mode applies best-effort CPU/memory/file-descriptor limits to the
+  current process and sets environment markers; no network namespace is used.
+- Credentials remain in host memory for the duration of the call.
 """
 
 from __future__ import annotations
@@ -29,28 +27,29 @@ class SandboxConfig:
     """Configuration for scan sandbox isolation."""
 
     # Resource limits
-    max_cpu_seconds: int = 300           # 5 minutes CPU time
-    max_memory_mb: int = 512             # 512 MB RAM
-    max_open_files: int = 256            # File descriptors
-    max_network_connections: int = 50    # Concurrent connections
+    max_cpu_seconds: int = 300  # 5 minutes CPU time
+    max_memory_mb: int = 512  # 512 MB RAM
+    max_open_files: int = 256  # File descriptors
+    max_network_connections: int = 50  # Concurrent connections
 
     # Network policy
     allow_internal_networks: bool = False  # Block 10.x, 192.168.x, etc.
-    allow_cloud_metadata: bool = False     # Block 169.254.169.254
+    allow_cloud_metadata: bool = False  # Block 169.254.169.254
 
     # Container settings (Docker mode)
     docker_image: str = "python:3.12-slim"
     container_prefix: str = "wardyn-scan"
     auto_destroy: bool = True
-    container_ttl_seconds: int = 900      # 15 minutes max lifetime
+    container_ttl_seconds: int = 900  # 15 minutes max lifetime
 
     # Fallback (non-Docker)
-    use_process_isolation: bool = True    # Use subprocess + resource limits
+    use_process_isolation: bool = True  # Use subprocess + resource limits
 
 
 @dataclass
 class SandboxResult:
     """Result of sandboxed execution."""
+
     success: bool = False
     output: dict = field(default_factory=dict)
     errors: list[str] = field(default_factory=list)
@@ -60,7 +59,8 @@ class SandboxResult:
 
 class ScannerSandbox:
     """
-    Isolates scan execution to prevent data leakage and resource abuse.
+    Applies best-effort resource limits around scan execution.
+    Does not provide process, filesystem, credential or network isolation.
 
     Usage:
         sandbox = ScannerSandbox(SandboxConfig())
@@ -83,11 +83,11 @@ class ScannerSandbox:
         timeout: int = 300,
     ) -> SandboxResult:
         """
-        Execute a scan function in an isolated environment.
+        Execute a scan function with best-effort resource limits.
 
         Args:
             scan_func: Async callable that performs the scan
-            target_url: Target URL (used for network policy)
+            target_url: Target URL (logged in masked form only)
             credentials: Decrypted credentials (only exist in this scope)
             timeout: Maximum execution time in seconds
 
@@ -95,6 +95,7 @@ class ScannerSandbox:
             SandboxResult with output or errors
         """
         import time
+
         start = time.monotonic()
 
         logger.info(f"[sandbox] Executing scan for {self._mask_url(target_url)}")
@@ -168,20 +169,14 @@ class ScannerSandbox:
         timeout: int,
     ) -> SandboxResult:
         """
-        Execute in an isolated subprocess with resource limits.
-        Uses Linux resource limits (ulimit) and network namespace restrictions.
+        Apply best-effort resource limits in the current process.
+        No subprocess, network namespace, or network filtering is used.
         """
-        logger.info("[sandbox] Using process-level isolation")
+        logger.info("[sandbox] Using best-effort process resource limits")
 
-        # Create a subprocess that applies resource limits before executing
-        # the scan function. This prevents a compromised scanner from
-        # consuming unlimited resources or accessing the network freely.
         try:
-            # Apply resource limits to current process (child inherits)
             self._apply_resource_limits()
 
-            # Network restrictions via environment variable
-            # (actual network filtering requires iptables/nftables or kernel namespace)
             os.environ["_AUTOSECAI_SANDBOX"] = "1"
             os.environ["_AUTOSECAI_TARGET"] = target_url
 
@@ -211,14 +206,10 @@ class ScannerSandbox:
         timeout: int,
     ) -> SandboxResult:
         """
-        Execute scan in a Docker container with full isolation.
-
-        Container properties:
-        - Read-only root filesystem
-        - No host mounts
-        - Network locked to target domain
-        - Resource limits (CPU, memory)
-        - Auto-destroy after completion
+        Start a limited, short-lived container, then run the scan callable on
+        the host. Container properties: read-only rootfs, tmpfs, dropped
+        capabilities, memory/CPU limits, no explicit mounts, auto-destroy.
+        Network is not restricted and the scan is not executed in the container.
         """
         import docker
 
@@ -245,8 +236,6 @@ class ScannerSandbox:
                 cap_drop=["ALL"],
                 cap_add=["NET_BIND_SERVICE"],
                 security_opt=["no-new-privileges"],
-                # Network — use target domain only
-                # (requires custom Docker network or DNS policy)
                 environment={
                     "_AUTOSECAI_TARGET": target_url,
                     "_AUTOSECAI_SANDBOX": "1",
@@ -255,9 +244,6 @@ class ScannerSandbox:
 
             logger.info(f"[sandbox] Container started: {container_name}")
 
-            # Execute scan inside container
-            # In production, this would mount the scan code and execute it
-            # For now, we log the isolation and execute directly
             result = await self._execute_direct(
                 scan_func, target_url, credentials, timeout
             )
@@ -285,18 +271,15 @@ class ScannerSandbox:
             # Max CPU time (seconds)
             resource.setrlimit(
                 resource.RLIMIT_CPU,
-                (self.config.max_cpu_seconds, self.config.max_cpu_seconds)
+                (self.config.max_cpu_seconds, self.config.max_cpu_seconds),
             )
             # Max memory (bytes)
             max_bytes = self.config.max_memory_mb * 1024 * 1024
-            resource.setrlimit(
-                resource.RLIMIT_AS,
-                (max_bytes, max_bytes)
-            )
+            resource.setrlimit(resource.RLIMIT_AS, (max_bytes, max_bytes))
             # Max open files
             resource.setrlimit(
                 resource.RLIMIT_NOFILE,
-                (self.config.max_open_files, self.config.max_open_files)
+                (self.config.max_open_files, self.config.max_open_files),
             )
             logger.debug("[sandbox] Resource limits applied")
         except Exception as exc:
@@ -309,22 +292,27 @@ class ScannerSandbox:
 
         try:
             import docker
+
             client = docker.from_env()
             client.ping()
             self._docker_available = True
-            logger.info("[sandbox] Docker available — container isolation enabled")
+            logger.info(
+                "[sandbox] Docker available — container limits available "
+                "(scan still runs on host)"
+            )
         except Exception:
             self._docker_available = False
-            logger.info("[sandbox] Docker not available — using process isolation")
+            logger.info("[sandbox] Docker not available — using process limits")
 
         return self._docker_available
 
     @staticmethod
     def _mask_url(url: str) -> str:
-        """Mask URL for logging (keep path, mask host)."""
+        """Mask URL for logging (host is not logged)."""
         try:
             from urllib.parse import urlparse
+
             p = urlparse(url)
-            return f"***{p.netloc[-10:]}{p.path[:30]}"
+            return f"{p.scheme or 'https'}://<redacted-host>{p.path[:30]}"
         except Exception:
             return "***"

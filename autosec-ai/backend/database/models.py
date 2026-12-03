@@ -19,14 +19,23 @@ import uuid
 from datetime import datetime, timezone
 
 from sqlalchemy import (
-    Column, String, Integer, Float, Boolean, DateTime,
-    Text, ForeignKey, Index, LargeBinary,
+    Column,
+    String,
+    Integer,
+    Float,
+    Boolean,
+    DateTime,
+    Text,
+    ForeignKey,
+    Index,
+    LargeBinary,
 )
 from sqlalchemy.orm import DeclarativeBase, relationship
 
 
 def _uuid() -> str:
     return uuid.uuid4().hex[:16]
+
 
 # All primary-key and user_id columns used to be VARCHAR(16), but Firebase
 # UIDs are up to 28 characters.  VARCHAR(255) gives headroom for any
@@ -72,9 +81,7 @@ class DBUser(Base):
     # Relationships
     scans = relationship("DBScan", back_populates="user", cascade="all, delete-orphan")
 
-    __table_args__ = (
-        Index("idx_users_provider", "provider", "provider_id"),
-    )
+    __table_args__ = (Index("idx_users_provider", "provider", "provider_id"),)
 
 
 class DBScan(Base):
@@ -83,9 +90,16 @@ class DBScan(Base):
     __tablename__ = "scans"
 
     id = Column(String(_ID_LEN), primary_key=True, default=_uuid)
-    user_id = Column(String(_ID_LEN), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(
+        String(_ID_LEN),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
     target_url = Column(String(2048), nullable=False)
-    status = Column(String(20), default="queued")  # queued/crawling/scanning/analyzing/completed/failed
+    status = Column(
+        String(20), default="queued"
+    )  # queued/crawling/scanning/analyzing/completed/failed
     progress = Column(Integer, default=0)  # 0-100
     scan_policy = Column(String(20), default="standard")
     # Authorization consent
@@ -107,11 +121,11 @@ class DBScan(Base):
 
     # Relationships
     user = relationship("DBUser", back_populates="scans")
-    results = relationship("DBScanResult", back_populates="scan", cascade="all, delete-orphan")
-
-    __table_args__ = (
-        Index("idx_scans_user_status", "user_id", "status"),
+    results = relationship(
+        "DBScanResult", back_populates="scan", cascade="all, delete-orphan"
     )
+
+    __table_args__ = (Index("idx_scans_user_status", "user_id", "status"),)
 
 
 class DBScanResult(Base):
@@ -120,7 +134,12 @@ class DBScanResult(Base):
     __tablename__ = "scan_results"
 
     id = Column(String(_ID_LEN), primary_key=True, default=_uuid)
-    scan_id = Column(String(_ID_LEN), ForeignKey("scans.id", ondelete="CASCADE"), nullable=False, index=True)
+    scan_id = Column(
+        String(_ID_LEN),
+        ForeignKey("scans.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
     name = Column(String(500), nullable=False)
     category = Column(String(100), default="")
     severity = Column(String(20), default="info")  # critical/high/medium/low/info
@@ -138,14 +157,22 @@ class DBScanResult(Base):
     impact = Column(Text, default="")
     recommendation = Column(Text, default="")
     scanner = Column(String(50), default="")
+    vuln_id = Column(String(_ID_LEN), default=_uuid, index=True)
+    raw_response_snippet = Column(Text, default="")
+    validation_status = Column(String(40), default="")
+    first_detected = Column(String(40), default="")
+    remediation_status = Column(String(40), default="open")
+    assigned_owner = Column(String(255), default="")
+    target_date = Column(String(40), default="")
+    ticket_reference = Column(String(255), default="")
+    evidence_refs = Column(Text, default="[]")
+    evidence_hashes = Column(Text, default="[]")
     created_at = Column(DateTime(timezone=True), default=_utcnow)
 
     # Relationships
     scan = relationship("DBScan", back_populates="results")
 
-    __table_args__ = (
-        Index("idx_results_severity", "scan_id", "severity"),
-    )
+    __table_args__ = (Index("idx_results_severity", "scan_id", "severity"),)
 
 
 class DBAuditLog(Base):
@@ -183,8 +210,15 @@ class DBVaultCredential(Base):
     __tablename__ = "vault_credentials"
 
     id = Column(String(_ID_LEN), primary_key=True, default=_uuid)
-    user_id = Column(String(_ID_LEN), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
-    label = Column(String(120), default="")  # human-readable, e.g. "qa-tester @ staging"
+    user_id = Column(
+        String(_ID_LEN),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    label = Column(
+        String(120), default=""
+    )  # human-readable, e.g. "qa-tester @ staging"
     # cookie | bearer | header
     credential_type = Column(String(20), nullable=False)
     # If type=header, the header name (e.g. "X-Api-Key"). Empty for cookie/bearer.

@@ -7,7 +7,7 @@ Future: hook into Stripe for real billing.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timezone
 from dataclasses import dataclass
 
 
@@ -123,9 +123,9 @@ def check_scan_quota(user_plan: str, scans_this_month: int) -> tuple[bool, str]:
     return True, ""
 
 
-def validate_scan_request(user_plan: str, scan_policy: str,
-                          max_pages: int, max_depth: int,
-                          has_auth: bool) -> tuple[bool, str]:
+def validate_scan_request(
+    user_plan: str, scan_policy: str, max_pages: int, max_depth: int, has_auth: bool
+) -> tuple[bool, str]:
     """
     Validate a scan request against the user's plan limits.
     Returns (allowed, reason_if_denied).
@@ -152,8 +152,8 @@ def validate_scan_request(user_plan: str, scan_policy: str,
 
     if has_auth and not plan.allow_auth_scanning:
         return False, (
-            f"Authenticated scanning requires Professional or Enterprise plan. "
-            f"Upgrade to unlock."
+            "Authenticated scanning requires Professional or Enterprise plan. "
+            "Upgrade to unlock."
         )
 
     return True, ""

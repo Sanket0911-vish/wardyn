@@ -18,17 +18,24 @@ from __future__ import annotations
 import hashlib
 import json
 import secrets
+import uuid
 from datetime import datetime, timedelta, timezone
 
 from loguru import logger
 from sqlalchemy import select, update, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.database.models import DBUser, DBScan, DBScanResult, DBAuditLog, DBVaultCredential
-from backend.utils.crypto import encrypt_field, decrypt_field
+from backend.database.models import (
+    DBUser,
+    DBScan,
+    DBScanResult,
+    DBAuditLog,
+    DBVaultCredential,
+)
 
 
 # ── User CRUD ──────────────────────────────────────────────────────
+
 
 class UserCRUD:
 
@@ -43,17 +50,25 @@ class UserCRUD:
         return result.scalar_one_or_none()
 
     @staticmethod
-    async def get_by_provider(db: AsyncSession, provider: str, provider_id: str) -> DBUser | None:
+    async def get_by_provider(
+        db: AsyncSession, provider: str, provider_id: str
+    ) -> DBUser | None:
         result = await db.execute(
-            select(DBUser).where(DBUser.provider == provider, DBUser.provider_id == provider_id)
+            select(DBUser).where(
+                DBUser.provider == provider, DBUser.provider_id == provider_id
+            )
         )
         return result.scalar_one_or_none()
 
     @staticmethod
     async def create(
-        db: AsyncSession, email: str, name: str = "",
-        password_hash: str = "", provider: str = "local",
-        provider_id: str = "", role: str = "user",
+        db: AsyncSession,
+        email: str,
+        name: str = "",
+        password_hash: str = "",
+        provider: str = "local",
+        provider_id: str = "",
+        role: str = "user",
     ) -> DBUser:
         user = DBUser(
             email=email.lower().strip(),
@@ -71,8 +86,11 @@ class UserCRUD:
 
     @staticmethod
     async def upsert_oauth(
-        db: AsyncSession, email: str, name: str,
-        provider: str, provider_id: str,
+        db: AsyncSession,
+        email: str,
+        name: str,
+        provider: str,
+        provider_id: str,
     ) -> tuple["DBUser", bool]:
         """
         Create or update an OAuth/Firebase user.
@@ -97,15 +115,17 @@ class UserCRUD:
             return user, False
 
         # Brand new user
-        new_user = await UserCRUD.create(db, email, name, provider=provider, provider_id=provider_id)
+        new_user = await UserCRUD.create(
+            db, email, name, provider=provider, provider_id=provider_id
+        )
         return new_user, True
 
     @staticmethod
     async def update_login(db: AsyncSession, user_id: str) -> None:
         await db.execute(
-            update(DBUser).where(DBUser.id == user_id).values(
-                last_login=datetime.now(timezone.utc)
-            )
+            update(DBUser)
+            .where(DBUser.id == user_id)
+            .values(last_login=datetime.now(timezone.utc))
         )
         await db.commit()
 
@@ -128,7 +148,9 @@ class UserCRUD:
         expires_at = datetime.now(timezone.utc) + timedelta(minutes=ttl_minutes)
 
         await db.execute(
-            update(DBUser).where(DBUser.id == user.id).values(
+            update(DBUser)
+            .where(DBUser.id == user.id)
+            .values(
                 reset_token_hash=token_hash,
                 reset_token_expires=expires_at,
             )
@@ -137,9 +159,7 @@ class UserCRUD:
         return token
 
     @staticmethod
-    async def verify_reset_token(
-        db: AsyncSession, token: str
-    ) -> DBUser | None:
+    async def verify_reset_token(db: AsyncSession, token: str) -> DBUser | None:
         """
         Verify a reset token. Returns the user if valid, None otherwise.
         Does NOT consume the token — call consume_reset_token after password update.
@@ -170,7 +190,9 @@ class UserCRUD:
             return False
 
         await db.execute(
-            update(DBUser).where(DBUser.id == user.id).values(
+            update(DBUser)
+            .where(DBUser.id == user.id)
+            .values(
                 password_hash=new_password_hash,
                 reset_token_hash=None,
                 reset_token_expires=None,
@@ -188,12 +210,16 @@ class UserCRUD:
 
 # ── Scan CRUD ──────────────────────────────────────────────────────
 
+
 class ScanCRUD:
 
     @staticmethod
     async def create(
-        db: AsyncSession, user_id: str, target_url: str,
-        scan_policy: str = "standard", scan_id: str | None = None,
+        db: AsyncSession,
+        user_id: str,
+        target_url: str,
+        scan_policy: str = "standard",
+        scan_id: str | None = None,
     ) -> DBScan:
         scan = DBScan(
             id=scan_id,
@@ -215,7 +241,9 @@ class ScanCRUD:
         return result.scalar_one_or_none()
 
     @staticmethod
-    async def get_for_user(db: AsyncSession, scan_id: str, user_id: str) -> DBScan | None:
+    async def get_for_user(
+        db: AsyncSession, scan_id: str, user_id: str
+    ) -> DBScan | None:
         """Row-level access: only return scan if it belongs to this user."""
         result = await db.execute(
             select(DBScan).where(DBScan.id == scan_id, DBScan.user_id == user_id)
@@ -224,10 +252,16 @@ class ScanCRUD:
 
     @staticmethod
     async def update_status(
-        db: AsyncSession, scan_id: str,
-        status: str, progress: int = 0,
+        db: AsyncSession,
+        scan_id: str,
+        status: str,
+        progress: int = 0,
     ) -> None:
-        values = {"status": status, "progress": progress, "updated_at": datetime.now(timezone.utc)}
+        values = {
+            "status": status,
+            "progress": progress,
+            "updated_at": datetime.now(timezone.utc),
+        }
         if status == "completed":
             values["completed_at"] = datetime.now(timezone.utc)
             values["progress"] = 100
@@ -236,11 +270,16 @@ class ScanCRUD:
 
     @staticmethod
     async def update_results(
-        db: AsyncSession, scan_id: str,
+        db: AsyncSession,
+        scan_id: str,
         vulnerability_count: int,
-        severity_critical: int, severity_high: int,
-        severity_medium: int, severity_low: int, severity_info: int,
-        ai_risk_rating: str = "", ai_summary: str = "",
+        severity_critical: int,
+        severity_high: int,
+        severity_medium: int,
+        severity_low: int,
+        severity_info: int,
+        ai_risk_rating: str = "",
+        ai_summary: str = "",
         errors: list[str] | None = None,
     ) -> None:
         values = {
@@ -260,7 +299,9 @@ class ScanCRUD:
 
     @staticmethod
     async def list_for_user(
-        db: AsyncSession, user_id: str, limit: int = 50,
+        db: AsyncSession,
+        user_id: str,
+        limit: int = 50,
     ) -> list[DBScan]:
         """Row-level access: return only this user's scans."""
         result = await db.execute(
@@ -288,35 +329,50 @@ class ScanCRUD:
 
 # ── ScanResult CRUD ────────────────────────────────────────────────
 
+
 class ResultCRUD:
 
     @staticmethod
     async def bulk_create(
-        db: AsyncSession, scan_id: str, vulnerabilities: list[dict],
+        db: AsyncSession,
+        scan_id: str,
+        vulnerabilities: list[dict],
     ) -> int:
         """Insert all vulnerability findings for a scan."""
         results = []
         for v in vulnerabilities:
-            results.append(DBScanResult(
-                scan_id=scan_id,
-                name=v.get("name", ""),
-                category=v.get("category", ""),
-                severity=v.get("severity", "info"),
-                confidence=v.get("confidence", "medium"),
-                cvss_score=v.get("cvss_score", 0.0),
-                cvss_vector=v.get("cvss_vector", ""),
-                owasp_category=v.get("owasp_category", ""),
-                cwe_id=v.get("cwe_id", ""),
-                url=v.get("url", ""),
-                method=v.get("method", "GET"),
-                parameter=v.get("parameter", ""),
-                payload=v.get("payload", "")[:5000],
-                evidence=v.get("evidence", "")[:5000],
-                description=v.get("description", "")[:5000],
-                impact=v.get("impact", "")[:2000],
-                recommendation=v.get("recommendation", "")[:2000],
-                scanner=v.get("scanner", ""),
-            ))
+            results.append(
+                DBScanResult(
+                    scan_id=scan_id,
+                    name=v.get("name", ""),
+                    category=v.get("category", ""),
+                    severity=v.get("severity", "info"),
+                    confidence=v.get("confidence", "medium"),
+                    cvss_score=v.get("cvss_score", 0.0),
+                    cvss_vector=v.get("cvss_vector", ""),
+                    owasp_category=v.get("owasp_category", ""),
+                    cwe_id=v.get("cwe_id", ""),
+                    url=v.get("url", ""),
+                    method=v.get("method", "GET"),
+                    parameter=v.get("parameter", ""),
+                    payload=v.get("payload", "")[:5000],
+                    evidence=v.get("evidence", "")[:5000],
+                    description=v.get("description", "")[:5000],
+                    impact=v.get("impact", "")[:2000],
+                    recommendation=v.get("recommendation", "")[:2000],
+                    scanner=v.get("scanner", ""),
+                    vuln_id=v.get("vuln_id") or uuid.uuid4().hex[:8],
+                    raw_response_snippet=v.get("raw_response_snippet", "")[:5000],
+                    validation_status=v.get("validation_status", "")[:40],
+                    first_detected=v.get("first_detected", "")[:40],
+                    remediation_status=v.get("remediation_status", "open")[:40],
+                    assigned_owner=v.get("assigned_owner", "")[:255],
+                    target_date=v.get("target_date", "")[:40],
+                    ticket_reference=v.get("ticket_reference", "")[:255],
+                    evidence_refs=json.dumps(v.get("evidence_refs", [])),
+                    evidence_hashes=json.dumps(v.get("evidence_hashes", [])),
+                )
+            )
         db.add_all(results)
         await db.commit()
         logger.info(f"[db] {len(results)} results saved for scan {scan_id}")
@@ -354,6 +410,7 @@ class ResultCRUD:
 
 
 # ── Audit Log CRUD ─────────────────────────────────────────────────
+
 
 class AuditCRUD:
     """Audit log — tracks security-relevant events."""
@@ -397,7 +454,8 @@ class AuditCRUD:
 
     @staticmethod
     async def list_recent(
-        db: AsyncSession, limit: int = 100,
+        db: AsyncSession,
+        limit: int = 100,
         user_id: str | None = None,
         event_type: str | None = None,
     ) -> list[DBAuditLog]:
@@ -414,19 +472,21 @@ class AuditCRUD:
 
 # ── Plan + Consent extensions to UserCRUD ──────────────────────────
 
+
 async def update_user_plan(db: AsyncSession, user_id: str, plan: str) -> None:
     """Change a user's subscription plan (admin or billing webhook)."""
-    await db.execute(
-        update(DBUser).where(DBUser.id == user_id).values(plan=plan)
-    )
+    await db.execute(update(DBUser).where(DBUser.id == user_id).values(plan=plan))
     await db.commit()
 
 
 async def accept_tos(db: AsyncSession, user_id: str, tos_version: str) -> None:
     """Record ToS acceptance for a user."""
     from datetime import datetime, timezone
+
     await db.execute(
-        update(DBUser).where(DBUser.id == user_id).values(
+        update(DBUser)
+        .where(DBUser.id == user_id)
+        .values(
             tos_accepted=True,
             tos_accepted_at=datetime.now(timezone.utc),
             tos_version=tos_version,
@@ -438,19 +498,24 @@ async def accept_tos(db: AsyncSession, user_id: str, tos_version: str) -> None:
 async def increment_scan_counter(db: AsyncSession, user_id: str) -> None:
     """Increment monthly scan counter. Resets if new month."""
     from backend.utils.plans import should_reset_monthly_counter
+
     user = await UserCRUD.get_by_id(db, user_id)
     if not user:
         return
     if should_reset_monthly_counter(user.month_reset_at):
         await db.execute(
-            update(DBUser).where(DBUser.id == user_id).values(
+            update(DBUser)
+            .where(DBUser.id == user_id)
+            .values(
                 scans_this_month=1,
                 month_reset_at=datetime.now(timezone.utc),
             )
         )
     else:
         await db.execute(
-            update(DBUser).where(DBUser.id == user_id).values(
+            update(DBUser)
+            .where(DBUser.id == user_id)
+            .values(
                 scans_this_month=DBUser.scans_this_month + 1,
             )
         )
@@ -464,6 +529,7 @@ UserCRUD.increment_scan_counter = staticmethod(increment_scan_counter)
 
 
 # ── Vault Credential CRUD ──────────────────────────────────────────
+
 
 class VaultCredentialCRUD:
     """Persistence for envelope-encrypted scan credentials."""

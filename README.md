@@ -1,69 +1,114 @@
 # Wardyn
 
-### AI-Powered Web Application Security Testing Platform
+AI-assisted dynamic application security testing (DAST) platform. It crawls an
+authorized target, runs a registry of security scanners, correlates findings,
+and generates HTML/PDF reports with CVSS and OWASP mappings.
 
-Wardyn is an AI-powered DAST (Dynamic Application Security Testing) platform built for QA engineers and development teams who need to ship secure software without dedicated pentesters on staff.
-
-It combines **automated DAST** with **AI-driven attacker-mindset analysis** to surface real, exploitable vulnerabilities — not noise. Enter a URL, the platform runs 24+ concurrent security scanners, correlates the findings through an AI layer, and produces an investor-grade report with CVSS scores, OWASP mapping, and remediation steps.
-
-## Key Features
-
-- **Web Scan (DAST)** — 24+ concurrent scanners covering the OWASP Top 10 and beyond (injection, XSS, IDOR, SSRF, XXE, JWT misconfigs, header gaps, info disclosure)
-- **AI Vulnerability Analysis** — Anthropic Claude-powered attack chain mapping, exploitability scoring, and context-aware remediation
-- **Accurate Reporting** — PDF executive reports and interactive HTML reports with CVSS 3.1, OWASP category, CWE mapping
-- **Low False Positive Engine** — engineered for precision: baseline comparison, value-length validation, URL-normalized dedup, removed-noise heuristics (<15% FP rate)
-- **Benchmark Validation System** — regression-tested against OWASP Juice Shop, DVWA, and known-safe targets
-
-## How It Works
-
-1. Enter a target URL (optionally with auth credentials)
-2. Authorization is gated — user attests they have permission to scan
-3. The crawler discovers pages and fingerprints the tech stack
-4. The scanner engine fires 24+ concurrent scanners (optionally with OWASP ZAP + Nuclei)
-5. Findings are deduplicated and correlated across tools
-6. Claude analyzes findings into attack chains with exploitability scores
-7. PDF and interactive HTML reports are generated
-
-A full standard scan against a 50-page target completes in 3–8 minutes.
-
-## Tech Stack
+## Technology stack
 
 | Layer | Technology |
-|---|---|
-| Frontend | Next.js (App Router), React, TypeScript, Tailwind CSS |
-| Backend API | FastAPI (async), Python 3.12, Pydantic v2 |
-| Scanner Engine | Async Python workers, pluggable scanner modules |
-| AI Integration | Anthropic Claude API |
-| Database | PostgreSQL, SQLAlchemy 2.x async ORM, Alembic migrations |
-| Auth | Firebase Authentication (Google + Microsoft SSO) |
-| Packaging | Docker, docker-compose |
+| --- | --- |
+| API | FastAPI, Pydantic v2, Python 3.12 |
+| Scanner engine | Async Python workers, pluggable scanner modules |
+| AI analysis | Headless `opencode` (default/fallback chain) with Anthropic as an optional provider |
+| Database | PostgreSQL (SQLite also supported for local dev), SQLAlchemy 2 async, Alembic |
+| Auth | Firebase ID tokens, JWT sessions, HttpOnly cookies |
+| Web app | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, Firebase SDK |
+| Reporting | ReportLab (PDF), standalone HTML snapshots |
 
-## Repository Structure
+## Repository structure
 
 ```
-autosec-ai/
-├── backend/            # FastAPI backend + scanner engine
-├── frontend/           # Next.js frontend
-├── autosec-frontend/   # Next.js frontend (alternate)
-├── alembic/            # Database migrations
-├── benchmark/          # Benchmark validation targets
-├── tests/              # Test suite
-└── PRODUCT.md          # Product documentation & pitch
+.
+├── autosec-ai/
+│   ├── backend/            FastAPI app, auth, scanners, tools, reporting, security
+│   │   ├── main.py         API entry point (uvicorn backend.main:app)
+│   │   ├── scanner/        30 registered scanners (web, API, DoS)
+│   │   ├── auth_system/    Firebase/JWT/OAuth and access control
+│   │   ├── database/       Async models, CRUD, session factory
+│   │   ├── report/         JSON/HTML/PDF generation and snapshot registry
+│   │   ├── security/       Sandbox, vault, cleanup worker, sanitizers
+│   │   └── tools/          Crawler helpers and external security tools
+│   ├── alembic/            Database migrations
+│   ├── autosec-frontend/   Active Next.js application
+│   ├── frontend/           Legacy static HTML pages served by FastAPI at /login and /ui
+│   ├── benchmark/          Accuracy benchmark data and runner
+│   ├── docs/               Frontend/reporting design notes
+│   ├── tests/              pytest suite
+│   └── requirements.txt    Python dependencies
+└── (root)                  Standalone marketing page and overview README
 ```
 
-## Getting Started
+## Setup
 
-Documentation on local setup, deployment, and configuration is maintained alongside the product documentation in `autosec-ai/PRODUCT.md`.
+### Backend
 
-## Security Design
+```bash
+cd autosec-ai
+python3.12 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env        # fill in real values; never commit .env
+alembic upgrade head
+uvicorn backend.main:app --reload --port 8000
+```
 
-- Non-destructive scanning by default (time-based SQLi, read-only IDOR testing)
-- Rate-limited HTTP to prevent accidental DoS
-- Scanner processes run inside Docker containers with network locked to the target
-- Server-verified Firebase ID tokens and HTTPOnly session cookies
-- Per-scan authorization attestation and ToS enforcement
-- Credentials encrypted at rest (AES-256); full audit log
+`backend/config.py` and `.env.example` document the supported environment
+variables. The important groups are database, auth/JWT/encryption, Firebase,
+AI provider, SMTP, and data-safety retention settings.
 
----
+### Frontend
 
-**Wardyn — Find real vulnerabilities before attackers do.**
+```bash
+cd autosec-ai/autosec-frontend
+npm ci
+npm run dev
+```
+
+Create `.env.local` with `NEXT_PUBLIC_API_URL=http://localhost:8000` and the
+`NEXT_PUBLIC_FIREBASE_*` web config values. These are public client identifiers,
+not Admin SDK credentials. `/api/*` is rewritten to the backend by
+`next.config.ts`; Firebase auth is enforced by `proxy.ts` and the API.
+
+## Verification
+
+Run from `autosec-ai/`:
+
+```bash
+./venv/bin/python -m pytest -q                    # backend tests
+cd autosec-frontend && ./node_modules/.bin/tsc --noEmit
+npm run build                                     # production frontend build
+```
+
+Tests that touch the database require the configured PostgreSQL instance and a
+valid user row for the dev-auth identity; pure scanner/model tests run offline.
+
+### Formatting and lint
+
+Install the pinned dev tools and check formatting from `autosec-ai/`:
+
+```bash
+./venv/bin/python -m pip install -r requirements-dev.txt
+./venv/bin/python -m ruff check backend alembic benchmark tests
+./venv/bin/python -m black --check backend alembic benchmark tests
+cd autosec-frontend && npm run format:check
+```
+
+Use `black backend alembic benchmark tests` and `npm run format` to apply
+formatting.
+
+## Scan safety
+
+`scan_mode` controls aggressiveness: `safe` (passive), `moderate` (reflection /
+error-based probes), and `attack` (full tests). Resource-exhaustion testing
+(`dos` scanner) only runs in `attack` mode and requires explicit authorization.
+Do not run `attack` mode against systems you do not own or are not authorized to
+test.
+
+## Notes
+
+- There is no Dockerfile or docker-compose configuration in this repository;
+  the sandbox uses Docker opportunistically when `AUTOSECAI_SANDBOX_DOCKER=true`.
+- Generated reports and logs are ignored by Git because they contain scan data.
+- See `autosec-ai/docs/REPORTING.md` for report generation details and
+  `autosec-ai/PRODUCT.md` for product-level documentation.

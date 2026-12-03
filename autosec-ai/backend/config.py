@@ -6,29 +6,68 @@ import os
 from pydantic import BaseModel, Field
 
 
+def _env_bool(name: str, default: bool) -> bool:
+    value = os.getenv(name)
+    if value is None or not value.strip():
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _env_int(name: str, default: int) -> int:
+    try:
+        return int(os.getenv(name, "").strip() or default)
+    except ValueError:
+        return default
+
+
 class DataSafetyConfig(BaseModel):
     """Enterprise data safety configuration."""
 
-    # Sanitization: strip PII before AI analysis
-    sanitize_ai_data: bool = Field(default=True)
-
-    # Credential TTL: auto-delete after scan
-    credential_ttl_minutes: int = Field(default=30, ge=5, le=120)
-
-    # Sandbox isolation
-    sandbox_enabled: bool = Field(default=True)
-    sandbox_docker: bool = Field(default=False)  # Use Docker containers
-    sandbox_max_memory_mb: int = Field(default=512, ge=64, le=2048)
-    sandbox_max_cpu_seconds: int = Field(default=300, ge=30, le=900)
-
-    # Data retention
-    data_retention_days: int = Field(default=90, ge=7, le=365)
-    auto_cleanup_enabled: bool = Field(default=True)
-    cleanup_interval_seconds: int = Field(default=300, ge=60, le=3600)
-
-    # Audit logging
-    audit_data_access: bool = Field(default=True)
-    audit_log_retention_days: int = Field(default=365, ge=30, le=2555)
+    sanitize_ai_data: bool = Field(
+        default_factory=lambda: _env_bool("AUTOSECAI_SANITIZE_AI_DATA", True)
+    )
+    credential_ttl_minutes: int = Field(
+        default_factory=lambda: _env_int("AUTOSECAI_CREDENTIAL_TTL_MINUTES", 30),
+        ge=5,
+        le=120,
+    )
+    sandbox_enabled: bool = Field(
+        default_factory=lambda: _env_bool("AUTOSECAI_SANDBOX_ENABLED", True)
+    )
+    sandbox_docker: bool = Field(
+        default_factory=lambda: _env_bool("AUTOSECAI_SANDBOX_DOCKER", False)
+    )
+    sandbox_max_memory_mb: int = Field(
+        default_factory=lambda: _env_int("AUTOSECAI_SANDBOX_MAX_MEMORY_MB", 512),
+        ge=64,
+        le=2048,
+    )
+    sandbox_max_cpu_seconds: int = Field(
+        default_factory=lambda: _env_int("AUTOSECAI_SANDBOX_MAX_CPU_SECONDS", 300),
+        ge=30,
+        le=900,
+    )
+    data_retention_days: int = Field(
+        default_factory=lambda: _env_int("AUTOSECAI_DATA_RETENTION_DAYS", 90),
+        ge=7,
+        le=365,
+    )
+    auto_cleanup_enabled: bool = Field(
+        default_factory=lambda: _env_bool("AUTOSECAI_AUTO_CLEANUP", True)
+    )
+    cleanup_interval_seconds: int = Field(
+        default_factory=lambda: _env_int("AUTOSECAI_CLEANUP_INTERVAL_SECONDS", 300),
+        ge=60,
+        le=3600,
+    )
+    audit_data_access: bool = Field(
+        default_factory=lambda: _env_bool("AUTOSECAI_AUDIT_DATA_ACCESS", True)
+    )
+    audit_log_retention_days: int = Field(
+        default_factory=lambda: _env_int("AUTOSECAI_AUDIT_LOG_RETENTION_DAYS", 365),
+        ge=30,
+        le=2555,
+    )
 
 
 class ScanConfig(BaseModel):
@@ -40,15 +79,14 @@ class ScanConfig(BaseModel):
     crawl_timeout: float = Field(default=10.0, ge=1.0, le=60.0)
     scan_timeout: float = Field(default=15.0, ge=1.0, le=120.0)
     user_agent: str = (
-        "Wardyn/2.0 (Authorized Security Scanner; "
-        "+https://github.com/wardyn-ai)"
+        "Wardyn/2.0 (Authorized Security Scanner; " "+https://github.com/wardyn-ai)"
     )
-    follow_redirects: bool = True
-    verify_ssl: bool = False
+    follow_redirects: bool = _env_bool("AUTOSECAI_FOLLOW_REDIRECTS", False)
+    verify_ssl: bool = _env_bool("AUTOSECAI_VERIFY_SSL", True)
 
     # Scan policy (scope/depth) and mode (aggressiveness)
-    scan_policy: str = "standard"   # quick / standard / deep
-    scan_mode: str = "moderate"     # safe / moderate / attack
+    scan_policy: str = "standard"  # quick / standard / deep
+    scan_mode: str = "moderate"  # safe / moderate / attack
     exclude_paths: list[str] = []
 
     # Authentication
@@ -67,6 +105,30 @@ class ScanConfig(BaseModel):
     # AI Agent
     ai_enabled: bool = True
     anthropic_api_key: str = os.getenv("ANTHROPIC_API_KEY", "")
+
+    # AI provider chain: "opencode" | "anthropic" | "auto".
+    #   auto -> try opencode, then anthropic, then rule-based fallback.
+    ai_provider: str = os.getenv("AUTOSECAI_AI_PROVIDER", "auto")
+
+    # opencode integration (headless `opencode run`).
+    #   opencode_bin     : path/name of the opencode executable
+    #   opencode_model   : provider/model, e.g. "opencode/big-pickle"
+    #                      (empty = let opencode use its configured default)
+    #   opencode_agent   : optional custom agent name (opencode --agent)
+    #   opencode_timeout : seconds allowed per opencode invocation
+    #   opencode_env     : JSON object of extra env vars to pass through
+    #                      (e.g. provider API keys) — "key through"
+    opencode_bin: str = os.getenv("AUTOSECAI_OPENCODE_BIN", "opencode")
+    opencode_model: str = os.getenv("AUTOSECAI_OPENCODE_MODEL", "opencode/big-pickle")
+    opencode_agent: str = os.getenv("AUTOSECAI_OPENCODE_AGENT", "")
+    opencode_timeout: float = Field(default=180.0, ge=10.0, le=1800.0)
+    opencode_env: dict[str, str] = Field(default_factory=dict)
+
+    # Active AI testing ("master opencode"): an agentic loop that probes the
+    # in-scope target to generate and verify findings. Opt-in only.
+    ai_active_testing: bool = False
+    ai_active_max_rounds: int = Field(default=3, ge=1, le=10)
+    ai_active_max_requests: int = Field(default=60, ge=1, le=500)
 
     # Scope
     respect_robots_txt: bool = True
@@ -223,7 +285,7 @@ SCAN_MODES: dict[str, dict] = {
             "Passive checks only. Reads headers, cookies, and page "
             "content — no injection payloads. Safe for live production."
         ),
-        "inject_payloads": False,       # XSS, SQLi, CMDI, SSTI, XXE, NoSQLi, LDAP
+        "inject_payloads": False,  # XSS, SQLi, CMDI, SSTI, XXE, NoSQLi, LDAP
         "sqli_blind": False,
         "time_based_detection": False,
         "ssrf_cloud_metadata": False,
@@ -231,7 +293,7 @@ SCAN_MODES: dict[str, dict] = {
         "default_credentials": False,
         "user_enumeration": False,
         "file_uploads": False,
-        "ratelimit_requests": 0,        # skip rate-limit testing
+        "ratelimit_requests": 0,  # skip rate-limit testing
     },
     "moderate": {
         "label": "Moderate",
@@ -243,11 +305,11 @@ SCAN_MODES: dict[str, dict] = {
         "inject_payloads": True,
         "sqli_blind": False,
         "time_based_detection": False,
-        "ssrf_cloud_metadata": False,   # no cloud metadata probes
+        "ssrf_cloud_metadata": False,  # no cloud metadata probes
         "ssrf_internal": True,
-        "default_credentials": False,   # no credential guessing
+        "default_credentials": False,  # no credential guessing
         "user_enumeration": True,
-        "file_uploads": False,          # no file uploads
+        "file_uploads": False,  # no file uploads
         "ratelimit_requests": 7,
     },
     "attack": {

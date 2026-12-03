@@ -60,7 +60,12 @@ class AuthScanner(BaseScanner):
     def _get_username_field(self, form) -> str | None:
         for field in form.fields:
             if field.field_type in ("text", "email") or field.name.lower() in (
-                "username", "user", "email", "login", "name", "uname",
+                "username",
+                "user",
+                "email",
+                "login",
+                "name",
+                "uname",
             ):
                 return field.name
         # Fallback: first non-password, non-hidden field
@@ -113,7 +118,11 @@ class AuthScanner(BaseScanner):
                 wrong_data[field.name] = field.value
 
         baseline = await self._request(
-            client, "POST", form.action, data=wrong_data, allow_redirects=False,
+            client,
+            "POST",
+            form.action,
+            data=wrong_data,
+            allow_redirects=False,
         )
         if baseline is None:
             return
@@ -131,7 +140,11 @@ class AuthScanner(BaseScanner):
                     data[field.name] = field.value
 
             resp = await self._request(
-                client, "POST", form.action, data=data, allow_redirects=False,
+                client,
+                "POST",
+                form.action,
+                data=data,
+                allow_redirects=False,
             )
             if resp is None:
                 continue
@@ -157,45 +170,53 @@ class AuthScanner(BaseScanner):
             # Require at least 2 behavioral signals to reduce false positives,
             # OR a clear redirect away from the login page with a new session cookie.
             strong_signal = got_token and redirect_differs
-            weak_signals = sum([status_changed, body_differs, redirect_differs, got_token])
+            weak_signals = sum(
+                [status_changed, body_differs, redirect_differs, got_token]
+            )
 
             if strong_signal or weak_signals >= 2:
                 confidence = "high" if (got_token or redirect_differs) else "medium"
-                self._add_finding(Vulnerability(
-                    name=f"Default Credentials Accepted: {username}/{password}",
-                    category="Broken Authentication",
-                    severity=Severity.CRITICAL,
-                    url=form.action,
-                    method="POST",
-                    parameter=f"{username_field}, {password_field}",
-                    payload=f"{username}:{password}",
-                    evidence=(
-                        f"Login with {username}:{password} produced a response "
-                        f"behaviorally different from wrong credentials. "
-                        f"Status: {baseline_status}→{resp_status}, "
-                        f"body length diff: {abs(resp_len - baseline_len)} bytes"
-                        + (f", redirect: {resp_location!r}" if redirect_differs else "")
-                        + (f", new cookies: {new_cookies}" if got_token else "")
-                    ),
-                    description=(
-                        f"The login form at {form.action} accepted default "
-                        f"credentials ({username}/{password}). The response "
-                        f"was behaviorally distinct from a failed login attempt."
-                    ),
-                    impact=(
-                        "An attacker can gain immediate access to the "
-                        "application with default credentials, potentially "
-                        "with administrative privileges."
-                    ),
-                    recommendation=(
-                        "1. Change all default credentials immediately.\n"
-                        "2. Enforce strong password policies.\n"
-                        "3. Implement account lockout after failed attempts.\n"
-                        "4. Use multi-factor authentication."
-                    ),
-                    confidence=confidence,
-                    raw_response_snippet=self._snippet(resp.text),
-                ))
+                self._add_finding(
+                    Vulnerability(
+                        name=f"Default Credentials Accepted: {username}/{password}",
+                        category="Broken Authentication",
+                        severity=Severity.CRITICAL,
+                        url=form.action,
+                        method="POST",
+                        parameter=f"{username_field}, {password_field}",
+                        payload=f"{username}:{password}",
+                        evidence=(
+                            f"Login with {username}:{password} produced a response "
+                            f"behaviorally different from wrong credentials. "
+                            f"Status: {baseline_status}→{resp_status}, "
+                            f"body length diff: {abs(resp_len - baseline_len)} bytes"
+                            + (
+                                f", redirect: {resp_location!r}"
+                                if redirect_differs
+                                else ""
+                            )
+                            + (f", new cookies: {new_cookies}" if got_token else "")
+                        ),
+                        description=(
+                            f"The login form at {form.action} accepted default "
+                            f"credentials ({username}/{password}). The response "
+                            f"was behaviorally distinct from a failed login attempt."
+                        ),
+                        impact=(
+                            "An attacker can gain immediate access to the "
+                            "application with default credentials, potentially "
+                            "with administrative privileges."
+                        ),
+                        recommendation=(
+                            "1. Change all default credentials immediately.\n"
+                            "2. Enforce strong password policies.\n"
+                            "3. Implement account lockout after failed attempts.\n"
+                            "4. Use multi-factor authentication."
+                        ),
+                        confidence=confidence,
+                        raw_response_snippet=self._snippet(resp.text),
+                    )
+                )
                 return  # One finding per form is sufficient
 
     async def _test_user_enumeration(
@@ -221,7 +242,10 @@ class AuthScanner(BaseScanner):
                     data[field.name] = field.value
 
             resp = await self._request(
-                client, "POST", form.action, data=data,
+                client,
+                "POST",
+                form.action,
+                data=data,
             )
             if resp is None:
                 continue
@@ -247,10 +271,17 @@ class AuthScanner(BaseScanner):
                 # Secondary: check if the difference is in error messages
                 # (e.g., "user not found" vs "wrong password")
                 error_indicators = [
-                    "invalid user", "invalid login", "user not found",
-                    "no account", "does not exist", "unknown user",
-                    "incorrect password", "wrong password", "invalid password",
-                    "invalid credentials", "bad credentials",
+                    "invalid user",
+                    "invalid login",
+                    "user not found",
+                    "no account",
+                    "does not exist",
+                    "unknown user",
+                    "incorrect password",
+                    "wrong password",
+                    "invalid password",
+                    "invalid credentials",
+                    "bad credentials",
                 ]
                 nx_has_error = any(e in nx_body.lower() for e in error_indicators)
                 resp_has_error = any(e in body.lower() for e in error_indicators)
@@ -266,36 +297,46 @@ class AuthScanner(BaseScanner):
                     f"Nonexistent user: status={nx_status}, "
                     f"body_len={nx_len}. "
                     f"Difference: {abs(len(body) - nx_len)} bytes"
-                    + (f". Different error messages detected" if different_errors else "")
+                    + (
+                        ". Different error messages detected"
+                        if different_errors
+                        else ""
+                    )
                 )
 
-                self._add_finding(Vulnerability(
-                    name="User Enumeration via Login Form",
-                    category="Broken Authentication",
-                    severity=Severity.HIGH,
-                    url=form.action,
-                    method="POST",
-                    parameter=username_field,
-                    evidence=evidence,
-                    description=(
-                        "The login form returns different responses for "
-                        "valid vs invalid usernames, confirming an attacker "
-                        "can enumerate valid accounts."
-                        + (" Different error messages for valid vs invalid "
-                           "users confirm the vulnerability." if different_errors else "")
-                    ),
-                    impact=(
-                        "An attacker can discover valid usernames, which "
-                        "can then be used for targeted brute-force or "
-                        "credential stuffing attacks."
-                    ),
-                    recommendation=(
-                        "Use generic error messages like 'Invalid username "
-                        "or password' for all login failures. Ensure "
-                        "response timing is consistent."
-                    ),
-                    confidence="high",
-                ))
+                self._add_finding(
+                    Vulnerability(
+                        name="User Enumeration via Login Form",
+                        category="Broken Authentication",
+                        severity=Severity.HIGH,
+                        url=form.action,
+                        method="POST",
+                        parameter=username_field,
+                        evidence=evidence,
+                        description=(
+                            "The login form returns different responses for "
+                            "valid vs invalid usernames, confirming an attacker "
+                            "can enumerate valid accounts."
+                            + (
+                                " Different error messages for valid vs invalid "
+                                "users confirm the vulnerability."
+                                if different_errors
+                                else ""
+                            )
+                        ),
+                        impact=(
+                            "An attacker can discover valid usernames, which "
+                            "can then be used for targeted brute-force or "
+                            "credential stuffing attacks."
+                        ),
+                        recommendation=(
+                            "Use generic error messages like 'Invalid username "
+                            "or password' for all login failures. Ensure "
+                            "response timing is consistent."
+                        ),
+                        confidence="high",
+                    )
+                )
                 return
 
     # ── Registration without email verification ───────────────────
@@ -315,17 +356,30 @@ class AuthScanner(BaseScanner):
 
         # Common registration API paths
         reg_paths = [
-            "/auth/register", "/api/register", "/api/auth/register",
-            "/register", "/signup", "/api/signup", "/users",
-            "/api/users", "/api/v1/users", "/api/v1/register",
+            "/auth/register",
+            "/api/register",
+            "/api/auth/register",
+            "/register",
+            "/signup",
+            "/api/signup",
+            "/users",
+            "/api/users",
+            "/api/v1/users",
+            "/api/v1/register",
         ]
 
         reg_url: str | None = None
         for path in reg_paths:
             url = urljoin(base + "/", path.lstrip("/"))
             resp = await self._request(
-                client, "POST", url,
-                json={"email": test_email, "password": test_pass, "name": "Wardyn Probe"},
+                client,
+                "POST",
+                url,
+                json={
+                    "email": test_email,
+                    "password": test_pass,
+                    "name": "Wardyn Probe",
+                },
             )
             if resp and resp.status_code in (200, 201):
                 reg_url = url
@@ -336,13 +390,19 @@ class AuthScanner(BaseScanner):
 
         # Immediately try to log in with the freshly created account
         login_paths = [
-            "/auth/login", "/api/login", "/api/auth/login",
-            "/login", "/signin", "/api/signin",
+            "/auth/login",
+            "/api/login",
+            "/api/auth/login",
+            "/login",
+            "/signin",
+            "/api/signin",
         ]
         for path in login_paths:
             login_url = urljoin(base + "/", path.lstrip("/"))
             resp = await self._request(
-                client, "POST", login_url,
+                client,
+                "POST",
+                login_url,
                 json={"email": test_email, "password": test_pass},
             )
             if resp and resp.status_code == 200:
@@ -352,52 +412,54 @@ class AuthScanner(BaseScanner):
                     body = {}
                 # Confirm it's a real auth response, not just HTTP 200
                 has_token = bool(
-                    body.get("access_token") or body.get("token")
-                    or resp.cookies.get("access_token") or resp.cookies.get("session")
+                    body.get("access_token")
+                    or body.get("token")
+                    or resp.cookies.get("access_token")
+                    or resp.cookies.get("session")
                 )
                 if has_token:
-                    self._add_finding(Vulnerability(
-                        name="Open Registration Without Email Verification",
-                        category="Broken Authentication",
-                        severity=Severity.MEDIUM,
-                        url=reg_url,
-                        method="POST",
-                        evidence=(
-                            f"Registered {test_email} via {reg_url}, then "
-                            f"immediately logged in at {login_url} — "
-                            f"received an auth token without any email confirmation."
-                        ),
-                        description=(
-                            "The application allows new accounts to log in "
-                            "immediately after registration without verifying "
-                            "the email address. Anyone can create accounts "
-                            "using arbitrary (including fake) email addresses "
-                            "and gain full access to the platform."
-                        ),
-                        impact=(
-                            "Spam account creation, identity spoofing, "
-                            "abuse of free-tier features, bypassing invite-only "
-                            "controls, and difficulty auditing user identity. "
-                            "On regulated platforms this may be a compliance failure."
-                        ),
-                        recommendation=(
-                            "1. Send a verification email on registration and "
-                            "block login until the link is clicked.\n"
-                            "2. Use short-lived signed tokens (e.g., JWT) in "
-                            "the verification link — not guessable IDs.\n"
-                            "3. Expire unverified accounts after 24–48 hours.\n"
-                            "4. Consider adding CAPTCHA to the registration form "
-                            "to reduce automated account creation."
-                        ),
-                        confidence="high",
-                    ))
+                    self._add_finding(
+                        Vulnerability(
+                            name="Open Registration Without Email Verification",
+                            category="Broken Authentication",
+                            severity=Severity.MEDIUM,
+                            url=reg_url,
+                            method="POST",
+                            evidence=(
+                                f"Registered {test_email} via {reg_url}, then "
+                                f"immediately logged in at {login_url} — "
+                                f"received an auth token without any email confirmation."
+                            ),
+                            description=(
+                                "The application allows new accounts to log in "
+                                "immediately after registration without verifying "
+                                "the email address. Anyone can create accounts "
+                                "using arbitrary (including fake) email addresses "
+                                "and gain full access to the platform."
+                            ),
+                            impact=(
+                                "Spam account creation, identity spoofing, "
+                                "abuse of free-tier features, bypassing invite-only "
+                                "controls, and difficulty auditing user identity. "
+                                "On regulated platforms this may be a compliance failure."
+                            ),
+                            recommendation=(
+                                "1. Send a verification email on registration and "
+                                "block login until the link is clicked.\n"
+                                "2. Use short-lived signed tokens (e.g., JWT) in "
+                                "the verification link — not guessable IDs.\n"
+                                "3. Expire unverified accounts after 24–48 hours.\n"
+                                "4. Consider adding CAPTCHA to the registration form "
+                                "to reduce automated account creation."
+                            ),
+                            confidence="high",
+                        )
+                    )
                     return
 
     # ── User enumeration via registration API ──────────────────────
 
-    async def _test_api_user_enumeration(
-        self, client: httpx.AsyncClient
-    ) -> None:
+    async def _test_api_user_enumeration(self, client: httpx.AsyncClient) -> None:
         """
         Compare registration error messages for existing vs new emails.
         A message like 'Email already registered' leaks account existence.
@@ -413,8 +475,12 @@ class AuthScanner(BaseScanner):
         ghost_email = f"wardyn_ghost_{uuid.uuid4().hex[:8]}@wardyn-test.invalid"
 
         reg_paths = [
-            "/auth/register", "/api/register", "/api/auth/register",
-            "/register", "/signup", "/api/signup",
+            "/auth/register",
+            "/api/register",
+            "/api/auth/register",
+            "/register",
+            "/signup",
+            "/api/signup",
         ]
 
         for path in reg_paths:
@@ -422,8 +488,14 @@ class AuthScanner(BaseScanner):
 
             # Response for a clearly non-existent email (baseline)
             ghost_resp = await self._request(
-                client, "POST", url,
-                json={"email": ghost_email, "password": "Wardyn_Ghost!9", "name": "Ghost"},
+                client,
+                "POST",
+                url,
+                json={
+                    "email": ghost_email,
+                    "password": "Wardyn_Ghost!9",
+                    "name": "Ghost",
+                },
             )
             if ghost_resp is None or ghost_resp.status_code in (404, 405, 410):
                 continue
@@ -433,8 +505,14 @@ class AuthScanner(BaseScanner):
             # Compare with likely-existing emails
             for existing_email in likely_existing:
                 resp = await self._request(
-                    client, "POST", url,
-                    json={"email": existing_email, "password": "WrongP@ss1", "name": "Test"},
+                    client,
+                    "POST",
+                    url,
+                    json={
+                        "email": existing_email,
+                        "password": "WrongP@ss1",
+                        "name": "Test",
+                    },
                 )
                 if resp is None:
                     continue
@@ -443,47 +521,54 @@ class AuthScanner(BaseScanner):
 
                 # Enumeration: response explicitly mentions the email exists
                 enum_phrases = [
-                    "already registered", "already exists", "already in use",
-                    "already taken", "email taken", "account exists",
-                    "email is registered", "user already",
+                    "already registered",
+                    "already exists",
+                    "already in use",
+                    "already taken",
+                    "email taken",
+                    "account exists",
+                    "email is registered",
+                    "user already",
                 ]
                 ghost_mentions = any(p in ghost_body for p in enum_phrases)
                 existing_mentions = any(p in existing_body for p in enum_phrases)
 
                 if existing_mentions and not ghost_mentions:
-                    self._add_finding(Vulnerability(
-                        name="User Enumeration via Registration API",
-                        category="Broken Authentication",
-                        severity=Severity.MEDIUM,
-                        url=url,
-                        method="POST",
-                        parameter="email",
-                        evidence=(
-                            f"Registration with '{existing_email}' returned "
-                            f"a response indicating the account exists, while "
-                            f"a clearly fake email did not. "
-                            f"Phrase found: {next(p for p in enum_phrases if p in existing_body)!r}"
-                        ),
-                        description=(
-                            f"The registration endpoint at {url} returns "
-                            f"a distinct error message ('already registered', "
-                            f"'email taken', etc.) when an existing email is used. "
-                            f"An attacker can silently enumerate valid accounts "
-                            f"without triggering login failure counters."
-                        ),
-                        impact=(
-                            "Attackers can compile a list of registered email "
-                            "addresses for targeted phishing, credential stuffing, "
-                            "or social engineering campaigns."
-                        ),
-                        recommendation=(
-                            "Return the same generic message regardless of whether "
-                            "the email is registered: 'If this email is not yet "
-                            "registered, you will receive a confirmation email.'\n"
-                            "This prevents enumeration while maintaining usability."
-                        ),
-                        confidence="high",
-                    ))
+                    self._add_finding(
+                        Vulnerability(
+                            name="User Enumeration via Registration API",
+                            category="Broken Authentication",
+                            severity=Severity.MEDIUM,
+                            url=url,
+                            method="POST",
+                            parameter="email",
+                            evidence=(
+                                f"Registration with '{existing_email}' returned "
+                                f"a response indicating the account exists, while "
+                                f"a clearly fake email did not. "
+                                f"Phrase found: {next(p for p in enum_phrases if p in existing_body)!r}"
+                            ),
+                            description=(
+                                f"The registration endpoint at {url} returns "
+                                f"a distinct error message ('already registered', "
+                                f"'email taken', etc.) when an existing email is used. "
+                                f"An attacker can silently enumerate valid accounts "
+                                f"without triggering login failure counters."
+                            ),
+                            impact=(
+                                "Attackers can compile a list of registered email "
+                                "addresses for targeted phishing, credential stuffing, "
+                                "or social engineering campaigns."
+                            ),
+                            recommendation=(
+                                "Return the same generic message regardless of whether "
+                                "the email is registered: 'If this email is not yet "
+                                "registered, you will receive a confirmation email.'\n"
+                                "This prevents enumeration while maintaining usability."
+                            ),
+                            confidence="high",
+                        )
+                    )
                     return  # One finding per endpoint class
 
     async def _check_password_in_url(self) -> None:
@@ -492,34 +577,34 @@ class AuthScanner(BaseScanner):
         for endpoint in self.crawl_result.endpoints:
             for param in endpoint.params:
                 if param.lower() in ("password", "passwd", "pwd", "pass", "secret"):
-                    self._add_finding(Vulnerability(
-                        name="Password Transmitted in URL",
-                        category="Sensitive Data Exposure",
-                        severity=Severity.HIGH,
-                        url=endpoint.url,
-                        parameter=param,
-                        description=(
-                            f"The URL contains a parameter named '{param}' "
-                            f"which likely transmits credentials via GET. "
-                            f"GET parameters are logged in server logs, "
-                            f"browser history, and proxy logs."
-                        ),
-                        impact=(
-                            "Credentials will be stored in plaintext in "
-                            "server access logs, browser history, proxy logs, "
-                            "and Referer headers."
-                        ),
-                        recommendation=(
-                            "Always transmit credentials via POST in the "
-                            "request body, never in URL parameters."
-                        ),
-                        confidence="high",
-                    ))
+                    self._add_finding(
+                        Vulnerability(
+                            name="Password Transmitted in URL",
+                            category="Sensitive Data Exposure",
+                            severity=Severity.HIGH,
+                            url=endpoint.url,
+                            parameter=param,
+                            description=(
+                                f"The URL contains a parameter named '{param}' "
+                                f"which likely transmits credentials via GET. "
+                                f"GET parameters are logged in server logs, "
+                                f"browser history, and proxy logs."
+                            ),
+                            impact=(
+                                "Credentials will be stored in plaintext in "
+                                "server access logs, browser history, proxy logs, "
+                                "and Referer headers."
+                            ),
+                            recommendation=(
+                                "Always transmit credentials via POST in the "
+                                "request body, never in URL parameters."
+                            ),
+                            confidence="high",
+                        )
+                    )
 
     async def scan(self) -> list[Vulnerability]:
-        logger.info(
-            f"[{self.name}] Starting authentication scan (mode={self.mode})..."
-        )
+        logger.info(f"[{self.name}] Starting authentication scan (mode={self.mode})...")
 
         # Password-in-URL is passive — always run
         await self._check_password_in_url()

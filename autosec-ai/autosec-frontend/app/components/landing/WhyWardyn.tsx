@@ -1,17 +1,14 @@
-'use client';
+"use client";
 
 import { useRef } from "react";
-import { motion, useInView } from "framer-motion";
 import { Shield, Brain, Zap, Lock, Eye, Globe } from "lucide-react";
 import { LandingSection, SectionHeader, Reveal } from "./Primitives";
-
-const EASE = [0.22, 1, 0.36, 1] as const;
 
 const REASONS = [
   {
     icon: Brain,
     title: "AI-First Architecture",
-    desc: "Not bolt-on AI — built from the ground up with Claude analyzing every finding for exploitability and attack chain mapping.",
+    desc: "Not bolt-on AI — built from the ground up with AI analyzing every finding for exploitability and attack chain mapping.",
     color: "#8b5cf6",
     stat: "94%",
     statLabel: "AI confidence rate",
@@ -60,7 +57,6 @@ const REASONS = [
 
 export function WhyWardyn() {
   const ref = useRef(null);
-  const inView = useInView(ref, { once: true, margin: "-80px" });
 
   return (
     <LandingSection id="why-wardyn">
@@ -82,14 +78,14 @@ export function WhyWardyn() {
                   border: "1px solid rgba(255,255,255,0.06)",
                   transition: "all 0.4s cubic-bezier(0.22,1,0.36,1)",
                 }}
-                onMouseEnter={e => {
+                onMouseEnter={(e) => {
                   const el = e.currentTarget;
                   el.style.borderColor = `${reason.color}30`;
                   el.style.boxShadow = `0 16px 48px rgba(0,0,0,0.3), 0 0 40px ${reason.color}08`;
                   el.style.transform = "translateY(-3px)";
                   el.style.background = `linear-gradient(135deg, ${reason.color}08 0%, rgba(255,255,255,0.02) 100%)`;
                 }}
-                onMouseLeave={e => {
+                onMouseLeave={(e) => {
                   const el = e.currentTarget;
                   el.style.borderColor = "rgba(255,255,255,0.06)";
                   el.style.boxShadow = "none";
@@ -98,25 +94,40 @@ export function WhyWardyn() {
                 }}
               >
                 {/* Gradient line on hover */}
-                <div className="absolute top-0 left-0 right-0 h-[2px] opacity-0 group-hover:opacity-100 transition-opacity duration-500"
-                  style={{ background: `linear-gradient(90deg, transparent, ${reason.color}, transparent)` }}
+                <div
+                  className="absolute top-0 left-0 right-0 h-[2px] opacity-0 group-hover:opacity-100 transition-opacity duration-500"
+                  style={{
+                    background: `linear-gradient(90deg, transparent, ${reason.color}, transparent)`,
+                  }}
                 />
 
                 <div className="flex items-start justify-between mb-5">
-                  <div className="w-12 h-12 rounded-xl flex items-center justify-center"
-                    style={{ background: `${reason.color}12`, border: `1px solid ${reason.color}20` }}
+                  <div
+                    className="w-12 h-12 rounded-xl flex items-center justify-center"
+                    style={{
+                      background: `${reason.color}12`,
+                      border: `1px solid ${reason.color}20`,
+                    }}
                   >
                     <Icon className="w-5 h-5" style={{ color: reason.color }} />
                   </div>
                   <div className="text-right">
-                    <div className="text-2xl font-bold font-display" style={{ color: reason.color, letterSpacing: "-0.03em" }}>
+                    <div
+                      className="text-2xl font-bold font-display"
+                      style={{ color: reason.color, letterSpacing: "-0.03em" }}
+                    >
                       {reason.stat}
                     </div>
-                    <div className="text-[10px] font-medium" style={{ color: "var(--text-dim)" }}>{reason.statLabel}</div>
+                    <div className="text-[10px] font-medium" style={{ color: "var(--text-dim)" }}>
+                      {reason.statLabel}
+                    </div>
                   </div>
                 </div>
 
-                <h3 className="font-semibold text-[17px] mb-2.5 font-display" style={{ color: "#e2e8f0", letterSpacing: "-0.015em" }}>
+                <h3
+                  className="font-semibold text-[17px] mb-2.5 font-display"
+                  style={{ color: "#e2e8f0", letterSpacing: "-0.015em" }}
+                >
                   {reason.title}
                 </h3>
                 <p className="text-[14px] leading-[1.7]" style={{ color: "var(--text-secondary)" }}>

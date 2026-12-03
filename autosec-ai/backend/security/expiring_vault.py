@@ -160,7 +160,9 @@ class ExpiringVault:
 
                 # Check expiry
                 if cred.expires_at and cred.expires_at < datetime.now(timezone.utc):
-                    logger.warning(f"[expiring-vault] DB credential expired for {scan_id}")
+                    logger.warning(
+                        f"[expiring-vault] DB credential expired for {scan_id}"
+                    )
                     await self.secure_delete(scan_id)
                     return None
 
@@ -176,9 +178,12 @@ class ExpiringVault:
 
                 # Record usage
                 from backend.database.crud import VaultCredentialCRUD
+
                 await VaultCredentialCRUD.record_use(db, cred.id)
 
-                logger.debug(f"[expiring-vault] Retrieved credentials for scan {scan_id}")
+                logger.debug(
+                    f"[expiring-vault] Retrieved credentials for scan {scan_id}"
+                )
                 return credentials
 
         except Exception as exc:
@@ -195,7 +200,9 @@ class ExpiringVault:
 
         # Schedule secure deletion
         await self.secure_delete(scan_id)
-        logger.info(f"[expiring-vault] Credentials consumed and deleted for scan {scan_id}")
+        logger.info(
+            f"[expiring-vault] Credentials consumed and deleted for scan {scan_id}"
+        )
 
     async def secure_delete(self, scan_id: str) -> None:
         """
@@ -203,7 +210,7 @@ class ExpiringVault:
         """
         try:
             from backend.database.connection import async_session
-            from sqlalchemy import select, update
+            from sqlalchemy import select
             from backend.database.models import DBVaultCredential
 
             async with async_session() as db:
@@ -241,7 +248,7 @@ class ExpiringVault:
         deleted = 0
         try:
             from backend.database.connection import async_session
-            from sqlalchemy import select, update
+            from sqlalchemy import select
             from backend.database.models import DBVaultCredential
 
             async with async_session() as db:
@@ -267,7 +274,9 @@ class ExpiringVault:
                 await db.commit()
 
             if deleted:
-                logger.info(f"[expiring-vault] Cleaned up {deleted} expired credentials")
+                logger.info(
+                    f"[expiring-vault] Cleaned up {deleted} expired credentials"
+                )
 
         except Exception as exc:
             logger.error(f"[expiring-vault] Cleanup failed: {exc}")
@@ -294,7 +303,9 @@ class ExpiringVault:
                 revoked = result.rowcount
                 await db.commit()
 
-            logger.info(f"[expiring-vault] Revoked {revoked} credentials for user {user_id}")
+            logger.info(
+                f"[expiring-vault] Revoked {revoked} credentials for user {user_id}"
+            )
 
         except Exception as exc:
             logger.error(f"[expiring-vault] Revoke all failed: {exc}")

@@ -1,4 +1,4 @@
-'use client';
+"use client";
 
 import { motion } from "framer-motion";
 
@@ -16,13 +16,20 @@ const COMPANIES = [
 
 function LogoPlaceholder({ name, width }: { name: string; width: number }) {
   return (
-    <div className="flex items-center gap-2 opacity-40 hover:opacity-70 transition-opacity duration-300 cursor-default" style={{ width }}>
-      <div className="w-6 h-6 rounded-md flex items-center justify-center text-[9px] font-bold"
+    <div
+      className="flex items-center gap-2 opacity-40 hover:opacity-70 transition-opacity duration-300 cursor-default"
+      style={{ width }}
+    >
+      <div
+        className="w-6 h-6 rounded-md flex items-center justify-center text-[9px] font-bold"
         style={{ background: "rgba(255,255,255,0.06)", color: "var(--text-dim)" }}
       >
         {name[0]}
       </div>
-      <span className="text-[13px] font-semibold tracking-tight" style={{ color: "var(--text-dim)" }}>
+      <span
+        className="text-[13px] font-semibold tracking-tight"
+        style={{ color: "var(--text-dim)" }}
+      >
         {name}
       </span>
     </div>
@@ -31,8 +38,12 @@ function LogoPlaceholder({ name, width }: { name: string; width: number }) {
 
 export function TrustedBy() {
   return (
-    <section className="py-16 md:py-20 relative"
-      style={{ borderTop: "1px solid rgba(255,255,255,0.04)", borderBottom: "1px solid rgba(255,255,255,0.04)" }}
+    <section
+      className="py-16 md:py-20 relative"
+      style={{
+        borderTop: "1px solid rgba(255,255,255,0.04)",
+        borderBottom: "1px solid rgba(255,255,255,0.04)",
+      }}
     >
       <div className="w-full max-w-[1440px] mx-auto px-6 lg:px-12 xl:px-16">
         <motion.p
@@ -67,14 +78,22 @@ export function TrustedBy() {
           transition={{ duration: 0.6, delay: 0.4 }}
           className="flex items-center justify-center gap-6 mt-10 flex-wrap"
         >
-          {["SOC 2 Type II", "GDPR Ready", "ISO 27001", "NIST Framework", "OWASP Top 10"].map((cert, i) => (
-            <span key={cert} className="flex items-center gap-1.5 text-[10px] font-semibold px-3 py-1.5 rounded-full"
-              style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)", color: "var(--text-dim)" }}
-            >
-              <span className="w-1.5 h-1.5 rounded-full" style={{ background: "#22c55e" }} />
-              {cert}
-            </span>
-          ))}
+          {["SOC 2 Type II", "GDPR Ready", "ISO 27001", "NIST Framework", "OWASP Top 10"].map(
+            (cert) => (
+              <span
+                key={cert}
+                className="flex items-center gap-1.5 text-[10px] font-semibold px-3 py-1.5 rounded-full"
+                style={{
+                  background: "rgba(255,255,255,0.03)",
+                  border: "1px solid rgba(255,255,255,0.06)",
+                  color: "var(--text-dim)",
+                }}
+              >
+                <span className="w-1.5 h-1.5 rounded-full" style={{ background: "#22c55e" }} />
+                {cert}
+              </span>
+            ),
+          )}
         </motion.div>
       </div>
     </section>

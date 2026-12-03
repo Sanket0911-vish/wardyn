@@ -1,272 +1,202 @@
-'use client';
+"use client";
 
-import { useState, useRef, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import {
-  Search, Bell, Plus, ChevronDown,
-  Settings, LogOut, User, Menu, Command,
+  ChevronDown,
+  Command,
+  LogOut,
+  Menu,
+  Plus,
+  Search,
+  Settings2,
+  ShieldCheck,
+  User,
 } from "lucide-react";
-import { useAuth } from "@/contexts/auth-context";
 import Link from "next/link";
+import { useAuth } from "@/contexts/auth-context";
 import { ThemeSwitcher } from "@/app/components/dashboard/ThemeSwitcher";
 import { CommandPalette } from "@/app/components/dashboard/CommandPalette";
 
-export function TopNavbar({ onToggleMobile }: { onToggleMobile?: () => void }) {
+export function TopNavbar({
+  onToggleMobile,
+  mobileOpen = false,
+}: {
+  onToggleMobile?: () => void;
+  mobileOpen?: boolean;
+}) {
   const { user, logout } = useAuth();
-  const [showNotifications, setShowNotifications] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const [showCommandPalette, setShowCommandPalette] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
-  const notifRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
-      if (profileRef.current && !profileRef.current.contains(e.target as Node)) setShowProfile(false);
-      if (notifRef.current && !notifRef.current.contains(e.target as Node)) setShowNotifications(false);
+    function handleClickOutside(event: MouseEvent) {
+      if (profileRef.current && !profileRef.current.contains(event.target as Node))
+        setShowProfile(false);
     }
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
   useEffect(() => {
-    function handleKeyDown(e: KeyboardEvent) {
-      if ((e.metaKey || e.ctrlKey) && e.key === "k") {
-        e.preventDefault();
-        setShowCommandPalette((p) => !p);
+    function handleKeyDown(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setShowCommandPalette((open) => !open);
       }
+      if (event.key === "Escape") setShowProfile(false);
     }
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  const notifications = [
-    { title: "Critical vulnerability detected", desc: "SQL injection on /api/users", time: "2m ago", color: "var(--danger)", unread: true },
-    { title: "Scan completed", desc: "example.com finished — 0 critical", time: "15m ago", color: "var(--success)", unread: true },
-    { title: "AI Agent alert", desc: "Lateral movement detected", time: "1h ago", color: "var(--warning)", unread: false },
-    { title: "Team member joined", desc: "sarah@company.com accepted invite", time: "3h ago", color: "var(--info)", unread: false },
-  ];
-
-  const unreadCount = notifications.filter((n) => n.unread).length;
-
   return (
     <>
       <header
-        className="shrink-0 z-30 flex items-center gap-4 px-4 sm:px-6 lg:px-8"
+        className="sticky top-0 z-30 flex h-[var(--navbar-height)] shrink-0 items-center gap-3 px-4 sm:px-6 lg:px-8"
         style={{
-          height: "var(--navbar-height)",
-          background: "var(--bg-surface)",
+          background: "color-mix(in srgb, var(--bg-surface) 92%, transparent)",
           borderBottom: "1px solid var(--border)",
+          backdropFilter: "blur(12px)",
         }}
       >
-        {/* Mobile menu toggle */}
         {onToggleMobile && (
           <button
             onClick={onToggleMobile}
-            className="lg:hidden p-2 rounded-lg transition-colors"
-            style={{ color: "var(--text-muted)" }}
-            onMouseEnter={(e) => { e.currentTarget.style.background = "var(--bg-card-hover)"; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
-            aria-label="Toggle menu"
+            className="rounded-lg p-2 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-card-hover)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] lg:hidden"
+            aria-label={mobileOpen ? "Close navigation" : "Open navigation"}
+            aria-expanded={mobileOpen}
+            aria-controls="dashboard-mobile-sidebar"
           >
-            <Menu className="w-5 h-5" />
+            <Menu className="h-5 w-5" aria-hidden="true" />
           </button>
         )}
 
-        {/* Left: Search */}
-        <div className="flex-1 min-w-0 max-w-md">
-          <div
-            className="flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer transition-all"
-            style={{ background: "var(--bg-inset)", border: "1px solid var(--border)" }}
-            onClick={() => setShowCommandPalette(true)}
+        <button
+          onClick={() => setShowCommandPalette(true)}
+          className="group flex min-w-0 max-w-md flex-1 items-center gap-2.5 rounded-xl px-3 py-2 transition-colors"
+          style={{ background: "var(--bg-inset)", border: "1px solid var(--border)" }}
+          aria-label="Open command palette"
+        >
+          <Search className="w-4 h-4 shrink-0" style={{ color: "var(--text-dim)" }} />
+          <span
+            className="hidden flex-1 truncate text-left text-[12px] sm:block"
+            style={{ color: "var(--text-dim)" }}
           >
-            <Search className="w-4 h-4 shrink-0" style={{ color: "var(--text-dim)" }} />
-            <span className="text-[13px] hidden sm:inline truncate" style={{ color: "var(--text-dim)" }}>
-              Search anything...
-            </span>
-            <div className="ml-auto flex items-center gap-0.5 shrink-0">
-              <kbd
-                className="text-[10px] font-mono px-1.5 py-0.5 rounded hidden sm:inline-flex items-center gap-0.5"
-                style={{ background: "var(--bg-surface)", border: "1px solid var(--border)", color: "var(--text-dim)" }}
-              >
-                <Command className="w-2.5 h-2.5" />
-              </kbd>
-              <kbd
-                className="text-[10px] font-mono px-1.5 py-0.5 rounded hidden sm:inline"
-                style={{ background: "var(--bg-surface)", border: "1px solid var(--border)", color: "var(--text-dim)" }}
-              >
-                K
-              </kbd>
-            </div>
-          </div>
-        </div>
+            Search scans, findings, or actions…
+          </span>
+          <span className="ml-auto hidden items-center gap-0.5 sm:flex">
+            <kbd
+              className="flex items-center rounded px-1.5 py-0.5 font-mono text-[10px]"
+              style={{
+                background: "var(--bg-surface)",
+                border: "1px solid var(--border)",
+                color: "var(--text-dim)",
+              }}
+            >
+              <Command className="mr-0.5 w-2.5 h-2.5" />K
+            </kbd>
+          </span>
+        </button>
 
-        {/* Right: Actions */}
-        <div className="flex items-center gap-2 shrink-0">
-          {/* Quick create */}
-          <Link href="/dashboard/scans" className="btn btn-primary btn-sm hidden sm:inline-flex">
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          <div
+            className="hidden items-center gap-1.5 rounded-lg px-2.5 py-1.5 xl:flex"
+            style={{
+              background: "var(--success-subtle)",
+              border: "1px solid var(--success-strong)",
+            }}
+          >
+            <ShieldCheck className="w-3.5 h-3.5" style={{ color: "var(--success)" }} />
+            <span className="text-[11px] font-medium" style={{ color: "var(--success)" }}>
+              Secure workspace
+            </span>
+          </div>
+
+          <Link href="/dashboard/scans/new" className="btn btn-primary btn-sm">
             <Plus className="w-3.5 h-3.5" />
-            <span className="hidden md:inline">New Scan</span>
+            <span className="hidden sm:inline">New Scan</span>
           </Link>
 
-          <div className="w-px h-5 hidden sm:block" style={{ background: "var(--border)" }} />
-
-          {/* Theme Switcher */}
+          <div className="hidden h-5 w-px sm:block" style={{ background: "var(--border)" }} />
           <ThemeSwitcher />
 
-          <div className="w-px h-5 hidden sm:block" style={{ background: "var(--border)" }} />
-
-          {/* Notifications */}
-          <div ref={notifRef} className="relative">
-            <button
-              onClick={() => setShowNotifications(!showNotifications)}
-              className="relative p-2 rounded-lg transition-colors"
-              style={{ color: "var(--text-muted)" }}
-              onMouseEnter={(e) => { e.currentTarget.style.background = "var(--bg-card-hover)"; }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
-            >
-              <Bell className="w-[18px] h-[18px]" />
-              {unreadCount > 0 && (
-                <span
-                  className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold text-white"
-                  style={{ background: "var(--danger)" }}
-                >
-                  {unreadCount}
-                </span>
-              )}
-            </button>
-
-            <AnimatePresence>
-              {showNotifications && (
-                <motion.div
-                  initial={{ opacity: 0, y: 4, scale: 0.98 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 4, scale: 0.98 }}
-                  transition={{ duration: 0.15 }}
-                  className="absolute right-0 top-full mt-2 w-80 rounded-xl overflow-hidden"
-                  style={{ background: "var(--bg-surface)", border: "1px solid var(--border)", boxShadow: "var(--shadow-lg)" }}
-                >
-                  <div className="flex items-center justify-between px-4 py-3" style={{ borderBottom: "1px solid var(--border)" }}>
-                    <span className="text-[13px] font-semibold" style={{ color: "var(--text-primary)" }}>Notifications</span>
-                    <button className="text-[11px] font-medium" style={{ color: "var(--primary)" }}>
-                      Mark all read
-                    </button>
-                  </div>
-                  <div className="max-h-80 overflow-y-auto">
-                    {notifications.map((n, i) => (
-                      <div
-                        key={i}
-                        className="flex items-start gap-3 px-4 py-3 transition-colors cursor-pointer"
-                        style={{ borderBottom: "1px solid var(--border-subtle)" }}
-                        onMouseEnter={(e) => { e.currentTarget.style.background = "var(--bg-card-hover)"; }}
-                        onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
-                      >
-                        <div
-                          className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5"
-                          style={{ background: `color-mix(in srgb, ${n.color} 8%, transparent)`, border: `1px solid color-mix(in srgb, ${n.color} 15%, transparent)` }}
-                        >
-                          <Bell className="w-3.5 h-3.5" style={{ color: n.color }} />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2">
-                            <p className="text-[12px] font-medium truncate" style={{ color: "var(--text-primary)" }}>
-                              {n.title}
-                            </p>
-                            {n.unread && (
-                              <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: "var(--primary)" }} />
-                            )}
-                          </div>
-                          <p className="text-[11px] truncate" style={{ color: "var(--text-muted)" }}>
-                            {n.desc}
-                          </p>
-                          <p className="text-[10px] mt-0.5" style={{ color: "var(--text-dim)" }}>
-                            {n.time}
-                          </p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="px-4 py-2.5 text-center" style={{ borderTop: "1px solid var(--border)" }}>
-                    <Link href="/dashboard/notifications" className="text-[12px] font-medium" style={{ color: "var(--primary)" }} onClick={() => setShowNotifications(false)}>
-                      View all notifications
-                    </Link>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-
-          <div className="w-px h-5 hidden sm:block" style={{ background: "var(--border)" }} />
-
-          {/* Profile dropdown */}
           <div ref={profileRef} className="relative">
             <button
-              onClick={() => setShowProfile(!showProfile)}
-              className="flex items-center gap-2 px-2 py-1.5 rounded-lg transition-colors"
+              onClick={() => setShowProfile((open) => !open)}
+              className="flex items-center gap-2 rounded-lg px-1.5 py-1 transition-colors hover:bg-[var(--bg-card-hover)]"
+              aria-haspopup="menu"
+              aria-expanded={showProfile}
             >
-              <div
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-[11px] font-bold text-white shrink-0"
-                style={{ background: "linear-gradient(135deg, var(--primary), var(--purple))" }}
+              <span
+                className="grid h-8 w-8 place-items-center rounded-lg text-[11px] font-semibold"
+                style={{
+                  background: "var(--bg-elevated)",
+                  border: "1px solid var(--border)",
+                  color: "var(--primary)",
+                }}
               >
                 {(user?.displayName?.[0] ?? user?.email?.[0] ?? "A").toUpperCase()}
-              </div>
-              <div className="hidden md:block text-left">
-                <p className="text-[12px] font-medium leading-tight" style={{ color: "var(--text-primary)" }}>
-                  {user?.displayName || "User"}
-                </p>
-                <p className="text-[10px] leading-tight" style={{ color: "var(--text-dim)" }}>
-                  Pro Plan
-                </p>
-              </div>
-              <ChevronDown className="w-3 h-3 hidden md:block" style={{ color: "var(--text-dim)" }} />
+              </span>
+              <ChevronDown
+                className="hidden w-3 h-3 sm:block"
+                style={{ color: "var(--text-dim)" }}
+              />
             </button>
 
             <AnimatePresence>
               {showProfile && (
                 <motion.div
-                  initial={{ opacity: 0, y: 4, scale: 0.98 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 4, scale: 0.98 }}
-                  transition={{ duration: 0.15 }}
-                  className="absolute right-0 top-full mt-2 w-56 rounded-xl overflow-hidden"
-                  style={{ background: "var(--bg-surface)", border: "1px solid var(--border)", boxShadow: "var(--shadow-lg)" }}
+                  initial={{ opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 4 }}
+                  transition={{ duration: 0.12 }}
+                  role="menu"
+                  className="absolute right-0 top-full mt-2 w-60 overflow-hidden rounded-xl"
+                  style={{
+                    background: "var(--bg-elevated)",
+                    border: "1px solid var(--border)",
+                    boxShadow: "var(--shadow-lg)",
+                  }}
                 >
-                  <div className="px-3 py-2.5" style={{ borderBottom: "1px solid var(--border)" }}>
-                    <p className="text-[12px] font-medium" style={{ color: "var(--text-primary)" }}>
-                      {user?.displayName || "User"}
+                  <div className="px-3 py-3" style={{ borderBottom: "1px solid var(--border)" }}>
+                    <p
+                      className="truncate text-[12px] font-medium"
+                      style={{ color: "var(--text-primary)" }}
+                    >
+                      {user?.displayName || "Security user"}
                     </p>
-                    <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+                    <p className="truncate text-[11px]" style={{ color: "var(--text-dim)" }}>
                       {user?.email}
                     </p>
                   </div>
-                  {[
-                    { icon: User, label: "Profile", href: "/dashboard/profile" },
-                    { icon: Settings, label: "Settings", href: "/dashboard/settings" },
-                  ].map((item) => (
-                    <Link
-                      key={item.label}
-                      href={item.href}
-                      className="flex items-center gap-2.5 w-full px-3 py-2 text-[12px] font-medium transition-colors"
-                      style={{ color: "var(--text-secondary)" }}
-                      onClick={() => setShowProfile(false)}
-                      onMouseEnter={(e) => { e.currentTarget.style.background = "var(--bg-card-hover)"; }}
-                      onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
-                    >
-                      <item.icon className="w-3.5 h-3.5" />
-                      {item.label}
-                    </Link>
-                  ))}
-                  <div style={{ borderTop: "1px solid var(--border)" }}>
-                    <button
-                      onClick={logout}
-                      className="flex items-center gap-2.5 w-full px-3 py-2 text-[12px] font-medium transition-colors"
-                      style={{ color: "var(--danger)" }}
-                      onMouseEnter={(e) => { e.currentTarget.style.background = "var(--danger-subtle)"; }}
-                      onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
-                    >
-                      <LogOut className="w-3.5 h-3.5" />
-                      Sign out
-                    </button>
-                  </div>
+                  <Link
+                    href="/dashboard/profile"
+                    role="menuitem"
+                    onClick={() => setShowProfile(false)}
+                    className="flex items-center gap-2.5 px-3 py-2 text-[12px] transition-colors hover:bg-[var(--bg-card-hover)]"
+                    style={{ color: "var(--text-secondary)" }}
+                  >
+                    <User className="w-3.5 h-3.5" /> Profile
+                  </Link>
+                  <Link
+                    href="/dashboard/settings"
+                    role="menuitem"
+                    onClick={() => setShowProfile(false)}
+                    className="flex items-center gap-2.5 px-3 py-2 text-[12px] transition-colors hover:bg-[var(--bg-card-hover)]"
+                    style={{ color: "var(--text-secondary)" }}
+                  >
+                    <Settings2 className="w-3.5 h-3.5" /> Settings
+                  </Link>
+                  <button
+                    role="menuitem"
+                    onClick={logout}
+                    className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-[12px] transition-colors hover:bg-[var(--danger-subtle)]"
+                    style={{ color: "var(--danger)", borderTop: "1px solid var(--border)" }}
+                  >
+                    <LogOut className="w-3.5 h-3.5" /> Sign out
+                  </button>
                 </motion.div>
               )}
             </AnimatePresence>
@@ -274,11 +204,7 @@ export function TopNavbar({ onToggleMobile }: { onToggleMobile?: () => void }) {
         </div>
       </header>
 
-      {/* Command Palette */}
-      <CommandPalette
-        open={showCommandPalette}
-        onClose={() => setShowCommandPalette(false)}
-      />
+      <CommandPalette open={showCommandPalette} onClose={() => setShowCommandPalette(false)} />
     </>
   );
 }

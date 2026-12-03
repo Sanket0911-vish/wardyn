@@ -9,10 +9,12 @@ Tests for Phase 1 hardening:
 import os
 from datetime import datetime, timezone, timedelta
 
-import pytest
 
 from backend.utils.plans import (
-    PLANS, get_plan, check_scan_quota, validate_scan_request,
+    PLANS,
+    get_plan,
+    check_scan_quota,
+    validate_scan_request,
     should_reset_monthly_counter,
 )
 from backend.utils.legal import TOS_VERSION, TOS_TEXT, PER_SCAN_AUTHORIZATION_NOTICE
@@ -23,16 +25,19 @@ from backend.tools.tool_runner import ToolRunner, DOCKER_IMAGES
 # ENCRYPTION
 # ══════════════════════════════════════════════════════════════════
 
+
 class TestCrypto:
     def setup_method(self):
         # Ensure key is set
         os.environ["AUTOSECAI_ENCRYPTION_KEY"] = "test-key-at-least-16-chars-long"
         # Clear cache
         from backend.utils import crypto
+
         crypto._get_key.cache_clear()
 
     def test_encrypt_roundtrip(self):
         from backend.utils.crypto import encrypt_field, decrypt_field
+
         plain = "my-secret-api-token-abc123"
         encrypted = encrypt_field(plain)
         assert encrypted.startswith("enc:")
@@ -42,36 +47,48 @@ class TestCrypto:
 
     def test_encrypt_empty_string(self):
         from backend.utils.crypto import encrypt_field, decrypt_field
+
         assert encrypt_field("") == ""
         assert decrypt_field("") == ""
 
     def test_decrypt_legacy_plaintext(self):
         """Legacy unencrypted values should pass through."""
         from backend.utils.crypto import decrypt_field
+
         assert decrypt_field("old-plaintext-value") == "old-plaintext-value"
 
     def test_is_encrypted(self):
         from backend.utils.crypto import is_encrypted
+
         assert is_encrypted("enc:ABC123") is True
         assert is_encrypted("plain text") is False
         assert is_encrypted("") is False
 
-    def test_no_key_passthrough(self):
-        """Without a key, encryption is a no-op with warning."""
+    def test_no_key_fails_closed(self):
+        """Without a key, encryption must fail closed."""
+        import pytest
         from backend.utils import crypto
+        from backend.utils.crypto import (
+            EncryptionConfigurationError,
+            encrypt_field,
+            is_configured,
+        )
+
         os.environ.pop("AUTOSECAI_ENCRYPTION_KEY", None)
         crypto._get_key.cache_clear()
-        from backend.utils.crypto import encrypt_field, is_configured
-        assert is_configured() is False
-        assert encrypt_field("hello") == "hello"  # passthrough
-        # Restore for other tests
-        os.environ["AUTOSECAI_ENCRYPTION_KEY"] = "test-key-at-least-16-chars-long"
-        crypto._get_key.cache_clear()
+        try:
+            assert is_configured() is False
+            with pytest.raises(EncryptionConfigurationError):
+                encrypt_field("hello")
+        finally:
+            os.environ["AUTOSECAI_ENCRYPTION_KEY"] = "test-key-at-least-16-chars-long"
+            crypto._get_key.cache_clear()
 
 
 # ══════════════════════════════════════════════════════════════════
 # PLAN TIERS
 # ══════════════════════════════════════════════════════════════════
+
 
 class TestPlanTiers:
     def test_all_plans_defined(self):
@@ -120,12 +137,16 @@ class TestPlanTiers:
         assert "deep" in reason.lower() or "policy" in reason.lower()
 
     def test_pages_limit_enforced(self):
-        allowed, reason = validate_scan_request("free", "standard", 500, 2, has_auth=False)
+        allowed, reason = validate_scan_request(
+            "free", "standard", 500, 2, has_auth=False
+        )
         assert allowed is False
         assert "pages" in reason.lower()
 
     def test_auth_scanning_blocked_on_free(self):
-        allowed, reason = validate_scan_request("free", "standard", 20, 2, has_auth=True)
+        allowed, reason = validate_scan_request(
+            "free", "standard", 20, 2, has_auth=True
+        )
         assert allowed is False
         assert "authenticated" in reason.lower() or "auth" in reason.lower()
 
@@ -137,6 +158,7 @@ class TestPlanTiers:
 # ══════════════════════════════════════════════════════════════════
 # MONTHLY RESET LOGIC
 # ══════════════════════════════════════════════════════════════════
+
 
 class TestMonthlyReset:
     def test_reset_if_none(self):
@@ -155,6 +177,7 @@ class TestMonthlyReset:
 # ══════════════════════════════════════════════════════════════════
 # LEGAL CONSTANTS
 # ══════════════════════════════════════════════════════════════════
+
 
 class TestLegal:
     def test_tos_version_set(self):
@@ -177,6 +200,7 @@ class TestLegal:
 # DOCKER SANDBOX
 # ══════════════════════════════════════════════════════════════════
 
+
 class TestDockerSandbox:
     def test_docker_images_defined(self):
         assert "nmap" in DOCKER_IMAGES
@@ -186,10 +210,13 @@ class TestDockerSandbox:
     def test_wrap_unchanged_when_docker_disabled(self):
         """With USE_DOCKER=false, commands pass through unchanged."""
         import backend.tools.tool_runner as tr
+
         original_docker = tr.USE_DOCKER
         tr.USE_DOCKER = False
         try:
-            wrapped = ToolRunner._wrap_with_docker(["nmap", "-sV", "example.com"], "nmap")
+            wrapped = ToolRunner._wrap_with_docker(
+                ["nmap", "-sV", "example.com"], "nmap"
+            )
             assert wrapped == ["nmap", "-sV", "example.com"]
         finally:
             tr.USE_DOCKER = original_docker
