@@ -19,7 +19,7 @@ from dataclasses import dataclass
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-from backend.vault.backends import VaultBackend
+from backend.vault.backends import KMSBackend, VaultBackend
 
 
 # Associated data binds ciphertext to its purpose — prevents an attacker who
@@ -45,12 +45,35 @@ class VaultService:
     the caller is responsible for persistence so the service stays testable.
     """
 
-    def __init__(self, backend: VaultBackend) -> None:
+    def __init__(
+        self,
+        backend: VaultBackend,
+        decrypt_backends: dict[str, VaultBackend] | None = None,
+    ) -> None:
         self._backend = backend
+        # Routing table for rotated/legacy KEKs so old credentials stay
+        # decryptable after the primary (encryption) key changes.
+        self._decrypt_backends: dict[str, VaultBackend] = dict(decrypt_backends or {})
+        self._decrypt_backends.setdefault(backend.key_id(), backend)
 
     @property
     def kek_id(self) -> str:
         return self._backend.key_id()
+
+    def _backend_for_decrypt(self, kek_id: str) -> VaultBackend:
+        backend = self._decrypt_backends.get(kek_id)
+        if backend is not None:
+            return backend
+        # AWS KMS ciphertexts are self-describing; a rotated/legacy KEK ARN
+        # can be resolved on demand and decrypted if IAM still permits it.
+        if kek_id.startswith("arn:aws:kms:"):
+            backend = KMSBackend(kek_id)
+            self._decrypt_backends[kek_id] = backend
+            return backend
+        raise RuntimeError(
+            f"No KEK backend configured for credential key id {kek_id!r}; "
+            "register the matching decrypt backend before decrypting."
+        )
 
     def encrypt(self, plaintext: bytes) -> EncryptedBlob:
         """Envelope-encrypt a credential. Caller persists the returned blob."""
@@ -79,7 +102,8 @@ class VaultService:
 
     def decrypt(self, blob: EncryptedBlob) -> bytes:
         """Decrypt a credential. Use ONLY inside the scan worker, never logged."""
-        dek = self._backend.unwrap_dek(blob.wrapped_dek)
+        backend = self._backend_for_decrypt(blob.kek_id or self._backend.key_id())
+        dek = backend.unwrap_dek(blob.wrapped_dek)
         try:
             aead = AESGCM(dek)
             return aead.decrypt(blob.nonce, blob.ciphertext, associated_data=_AAD)

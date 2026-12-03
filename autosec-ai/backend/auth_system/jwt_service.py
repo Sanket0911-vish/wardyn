@@ -31,20 +31,49 @@ from loguru import logger
 _ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRY = 1800  # 30 minutes
 REFRESH_TOKEN_EXPIRY = 604800  # 7 days
-_WEAK_SECRET_MARKERS = {"change-me", "changeme", "replace", "default", "secret"}
+_WEAK_SECRET_MARKERS = {
+    "change-me",
+    "changeme",
+    "change_me",
+    "replace",
+    "default",
+    "secret",
+    "password",
+    "placeholder",
+    "example",
+}
+_MIN_SECRET_LENGTH = 32
+_MIN_UNIQUE_CHARS = 10
+
+
+def _is_production(app_env: str) -> bool:
+    return app_env.strip().lower() in {"production", "prod"}
+
+
+def _is_weak_secret(secret: str) -> bool:
+    """Reject short, placeholder-like, or low-entropy signing secrets."""
+    if len(secret) < _MIN_SECRET_LENGTH:
+        return True
+    lowered = secret.lower()
+    if any(marker in lowered for marker in _WEAK_SECRET_MARKERS):
+        return True
+    # Guard against padded/low-entropy values such as "aaaa...a".
+    if len(set(secret)) < _MIN_UNIQUE_CHARS:
+        return True
+    return False
 
 
 def _load_secret_key() -> str:
     """Load JWT secret. Fail closed in production; ephemeral dev fallback."""
     secret = os.getenv("AUTOSECAI_JWT_SECRET", "").strip()
-    app_env = os.getenv("APP_ENV", os.getenv("AUTOSECAI_ENV", "development")).lower()
-    is_prod = app_env in {"production", "prod"}
-    weak = len(secret) < 32 or any(m in secret.lower() for m in _WEAK_SECRET_MARKERS)
+    app_env = os.getenv("APP_ENV", os.getenv("AUTOSECAI_ENV", "development"))
+    is_prod = _is_production(app_env)
 
-    if not secret or weak:
+    if not secret or _is_weak_secret(secret):
         if is_prod:
             raise RuntimeError(
-                "AUTOSECAI_JWT_SECRET must be set to a strong random value (>=32 chars) in production"
+                "AUTOSECAI_JWT_SECRET must be set to a strong random value "
+                "(>=32 chars, sufficient entropy) in production"
             )
         secret = uuid.uuid4().hex + uuid.uuid4().hex
         logger.warning(

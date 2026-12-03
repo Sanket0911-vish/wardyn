@@ -89,16 +89,27 @@ class KMSBackend(VaultBackend):
     on the alias.
     """
 
-    def __init__(self, key_arn: str) -> None:
+    def __init__(self, key_arn: str, region_name: str | None = None) -> None:
         try:
             import boto3
         except ImportError as exc:
             raise RuntimeError(
                 "KMSBackend requires boto3. Install with: pip install boto3"
             ) from exc
-        self._kms = boto3.client("kms")
+        region = (
+            region_name
+            or os.getenv("AWS_REGION")
+            or os.getenv("AWS_DEFAULT_REGION")
+            or ""
+        ).strip()
+        if not region:
+            raise RuntimeError(
+                "KMSBackend requires AWS_REGION (or AWS_DEFAULT_REGION) to be set"
+            )
+        self._kms = boto3.client("kms", region_name=region)
         self._key_arn = key_arn
-        logger.info(f"[vault] KMSBackend ready (arn={key_arn})")
+        self._region = region
+        logger.info(f"[vault] KMSBackend ready (region={region}, arn={key_arn})")
 
     def key_id(self) -> str:
         return self._key_arn
@@ -120,9 +131,49 @@ class KMSBackend(VaultBackend):
         return resp["Plaintext"]
 
 
+def _current_environment() -> str:
+    return (
+        (os.getenv("APP_ENV") or os.getenv("AUTOSECAI_ENV") or "development")
+        .strip()
+        .lower()
+    )
+
+
+def _is_production_env() -> bool:
+    return _current_environment() in {"production", "prod"}
+
+
 def build_backend_from_env() -> VaultBackend:
-    """Pick a backend based on env: AUTOSECAI_VAULT_KMS_ARN > local file."""
+    """Pick a KEK backend from env.
+
+    Production is fail-closed: it must use AWS KMS, because the local file KEK
+    lives on ephemeral disk and would be lost (making credentials
+    unrecoverable) on every restart/redeploy.
+    """
     arn = os.getenv("AUTOSECAI_VAULT_KMS_ARN", "").strip()
+    backend_name = os.getenv("AUTOSECAI_VAULT_BACKEND", "").strip().lower()
+
+    if backend_name == "local":
+        if _is_production_env():
+            raise RuntimeError(
+                "AUTOSECAI_VAULT_BACKEND=local is not allowed in production; "
+                "configure AWS KMS instead."
+            )
+        return LocalDevBackend()
+
+    if backend_name == "kms" and not arn:
+        raise RuntimeError(
+            "AUTOSECAI_VAULT_BACKEND=kms requires AUTOSECAI_VAULT_KMS_ARN to be set."
+        )
+
     if arn:
         return KMSBackend(arn)
+
+    if _is_production_env():
+        raise RuntimeError(
+            "Vault KEK is not configured for production. Set "
+            "AUTOSECAI_VAULT_KMS_ARN to an AWS KMS key ARN; the local file "
+            "backend is ephemeral and would lose access to stored credentials."
+        )
+
     return LocalDevBackend()

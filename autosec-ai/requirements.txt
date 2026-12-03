@@ -11,6 +11,9 @@ lxml==5.3.0
 # Security scanning
 python-owasp-zap-v2.4==0.0.22
 
+# Key management (vault KEK in production)
+boto3>=1.35.0
+
 # AI Agent
 anthropic==0.52.0
 

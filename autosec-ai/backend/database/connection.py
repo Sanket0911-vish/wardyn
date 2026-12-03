@@ -50,6 +50,23 @@ if _in_docker and APP_ENV == "local":
 # ── URL Construction ───────────────────────────────────────────────
 
 
+def _normalize_async_url(url: str) -> str:
+    """Normalize a DB URL to an async-capable SQLAlchemy driver.
+
+    Render supplies ``postgres://`` or ``postgresql://`` connection strings,
+    but the async engine requires the asyncpg dialect. Bare SQLite URLs are
+    mapped to aiosqlite for the same reason.
+    """
+    url = url.strip()
+    if url.startswith("postgres://"):
+        return "postgresql+asyncpg://" + url[len("postgres://") :]
+    if url.startswith("postgresql://"):
+        return "postgresql+asyncpg://" + url[len("postgresql://") :]
+    if url.startswith("sqlite://") and not url.startswith("sqlite+aiosqlite://"):
+        return "sqlite+aiosqlite://" + url[len("sqlite://") :]
+    return url
+
+
 def _build_database_url() -> str:
     """
     Build the database URL from environment variables.
@@ -105,7 +122,7 @@ def _build_database_url() -> str:
     return f"sqlite+aiosqlite:///{db_path}"
 
 
-DATABASE_URL = _build_database_url()
+DATABASE_URL = _normalize_async_url(_build_database_url())
 
 # ── Engine Setup ───────────────────────────────────────────────────
 
@@ -213,6 +230,8 @@ _MIGRATIONS = [
     "ALTER TABLE scan_results ADD COLUMN ticket_reference VARCHAR(255) DEFAULT ''",
     "ALTER TABLE scan_results ADD COLUMN evidence_refs TEXT DEFAULT '[]'",
     "ALTER TABLE scan_results ADD COLUMN evidence_hashes TEXT DEFAULT '[]'",
+    "ALTER TABLE users ADD COLUMN reset_token_hash VARCHAR(64)",
+    "ALTER TABLE users ADD COLUMN reset_token_expires TIMESTAMP WITH TIME ZONE",
 ]
 
 
